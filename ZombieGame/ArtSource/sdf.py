@@ -63,7 +63,7 @@ def face(Q, P, gaunt=0., jaw=0.):
     e = ell(Q, (.082,1.65,-.008), (.012,.033,.02), rot(0,-22,0)); e = smax(e, -ell(Q, (.092,1.652,-.002), (.007,.02,.011)), .006); return smin(d, e, .008)
 def person(P, kind):
     """名前→距離。後に書いたものほど上に重なる服や小物。"""
-    wo = kind == 'zombiew'; z = kind != 'player'
+    wo = kind in ('zombiew', 'woman'); z = kind.startswith('zombie')
     if wo:           # 女性: 左右を逆にし、肩と腰まわりを細くする
         w = 1-.1*ss(1.02,1.2,P[:,1])*(1-ss(1.5,1.56,P[:,1])); w = w-.06*ss(1.55,1.6,P[:,1]); P = P*V(-1,1,1); P[:,0] = P[:,0]/w
     Q = mir(P); G = {}; sd = np.sign(P[:,0])
@@ -80,6 +80,10 @@ def person(P, kind):
         st = smax(j-.0125, np.abs(Q[:,0]-.108-.1*ss(1.27,1.05,t)**1.6)-.02, .004); st = np.where((t > 1.03) & (P[:,2] > -.17), st, 1.); G['strap'] = np.minimum(st, np.maximum(np.maximum(np.abs(Q[:,0]-.085)-.013, bk-.0165), np.maximum(P[:,2]+.13, .0-0*t))); G['roll'] = cone(P, (-.19,1.5,-.215), (.19,1.5,-.215), .062,.062)-.004*np.sin(np.arctan2(P[:,1]-1.5, P[:,2]+.215)*2+ln((P-V(0,1.5,-.215))*V(0,1,1))*220)*(np.abs(P[:,0]) > .19)-.003*fbm(P, V(6,30,30), 2, 9); G['roll2'] = np.maximum(np.abs(Q[:,0]-.1)-.012, np.hypot(P[:,1]-1.5, P[:,2]+.215)-.0705)
         G['boot'] = boot(Q, .13); c = ell(P, (0,1.735,-.012), (.094,.09,.112)); c = smax(c, 1.7-t+.12*(P[:,2]-.02)*0, .01); an = np.arctan2(P[:,0], P[:,2]+.012); G['hat'] = smin(c-.0022*np.cos(an*30)*ss(1.84,1.76,t), smax(ell(P, (0,1.705,-.01), (.1,.2,.117)), np.abs(t-1.72)-.024, .012)-.002*np.cos(an*30), .006)
         hh = smax(ell(P, (0,1.675,-.022), (.086,.1,.1)), np.maximum(P[:,2]-.028+.25*(t-1.7), 1.6-t), .01); G['hair'] = hh-.003*noise(P, V(90,20,90), 5); bd = smax(face(Q, P)-.0065-.003*noise(P, V(120,60,120), 6), np.maximum(t-1.628+.35*np.maximum(.02-Q[:,0],0)*0, np.maximum(1.545-t, .018-P[:,2])), .008); G['beard'] = smax(bd, -ell(P, (0,1.602,.1), (.024,.0085,.03)), .004); G['brow'] = cone(Q, (.017,1.684,.0895), (.047,1.683,.0745), .0045,.0035)
+        if wo:       # 女性: 帽子とひげと荷物をなくし、髪を後ろで結ぶ
+            for k in ('hat','beard','pack','pack2','strap','roll','roll2'): del G[k]
+            hh = smin(ell(P, (0,1.712,-.018), (.087,.092,.107)), ell(P, (.03,1.765,.045), (.045,.028,.045)), .03); hh = smax(hh, 1.63+.9*np.maximum(P[:,2]+.03, 0)-t, .012); hh = smin(hh, cone(Q, (.074,1.715,.03), (.083,1.63,.03), .017,.009), .02)
+            tail = su(.03, ell(P, (0,1.745,-.13), (.036,.036,.04)), cone(P, (0,1.735,-.15), (0,1.6,-.2), .036,.042), cone(P, (0,1.6,-.2), (.01,1.43,-.185), .042,.016)); G['hair'] = smin(hh, tail, .02)-.004*noise(P, V(80,8,80), 5)-.002*noise(P, V(170,14,170), 6)
     else:
         G['zpants'] = legs(Q, P, .002, 7); right = P[:,0] > 0; tear = .29+.05*noise(P, 26, 8)+.03*noise(P, 70, 9); G['zpants'] = np.where(right, smax(G['zpants'], tear-t, .004), G['zpants']); G['skin'] = np.minimum(G['skin'], np.where(right, smin(cone(Q, KN, AK, .056,.038), su(.02, cone(Q, (AK[0],.04,-.055), (AK[0]+.012,.03,.09), .034,.03), ell(Q, (AK[0]+.012,.022,.12), (.042,.02,.04)))-.0, .02), 1.))
         j = smin(chest-.009, sl-.0, .04)-.0065*(fold-.3); hem = (.93-.05*wo)+.045*noise(P, V(17,0,17), 11)+.03*noise(P, V(50,8,50), 12)+.05*np.exp(-((P[:,0]+.1)/.035)**2)*(P[:,2] > 0); j = smax(j, hem-t, .003); cut = np.where(right, -.13+.05*noise(P, 24, 13)+.02*noise(P, 80, 13), .2+.03*noise(P, 40, 14)); j = smax(j, np.where(Q[:,0] > .205, s1-cut, -1.), .003); j = smax(j, -np.where(P[:,2] > 0, ell(P, (-.09,1.17,.115), (.055+.02*0,.042,.06))+.012*noise(P, 45, 15), 1.), .003); j = smax(j, -ell(P, (0,1.5,.03), (.072,.05,.09)), .01)

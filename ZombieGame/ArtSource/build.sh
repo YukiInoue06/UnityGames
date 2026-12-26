@@ -8,8 +8,8 @@ py() { "${PYTHON:-../venv/bin/python}" -W ignore "../$1.py" "${@:2}"; }
 steps=("$@"); [ $# = 0 ] && steps=(people props town unity)
 for step in "${steps[@]}"; do case $step in
   people)  # 人物: 距離関数で彫る → Blenderで軽くして、色と凹凸を焼き付ける
-    py sdf player & py sdf zombie & py sdf zombiew & wait
-    py bake player 6000 1024; py bake zombie 5000 1024; py bake zombiew 5000 1024 ;;
+    py sdf man & py sdf woman & py sdf zombie & py sdf zombiew & wait
+    for k in man woman zombie zombiew; do py bake $k 5000 1024; done ;;
   props)   # 小物: 車や家具を彫り、全部の物の色・つや・凹凸を1枚の画像にまとめる
     py soft Car TrashBag & py soft CarWreck Rock1 & py soft Sofa Rock2 & py soft Bed & wait
     py atlas uv; for i in 0 1 2 3; do py atlas paint $i 4 & done; wait; py atlas ao; py atlas pack

@@ -49,7 +49,7 @@ for n, mt, k in CH:
     else: at += [(4,'f4',g('U')), (5,'u2',g('V'))]
     write_mesh('Town'+n, [at], g('T'))
 # 人物: 骨の付いた1つの体。骨の並びはすべての体で同じ
-BODY = {'Player': 'player', 'ZombieMan': 'zombie', 'ZombieWoman': 'zombiew'}; NAMES = list(JOINTS); PAR = [NAMES.index(JOINTS[k][0]) if JOINTS[k][0] else -1 for k in NAMES]; ARM = math.radians(38); BIND = []
+BODY = {'HumanMan': 'man', 'HumanWoman': 'woman', 'ZombieMan': 'zombie', 'ZombieWoman': 'zombiew'}; NAMES = list(JOINTS); PAR = [NAMES.index(JOINTS[k][0]) if JOINTS[k][0] else -1 for k in NAMES]; ARM = math.radians(38); BIND = []
 for k in NAMES: a = (ARM if 'Right' in k else -ARM) if 'Arm' in k else 0; M = np.eye(4); M[:2,:2] = [[math.cos(a),-math.sin(a)],[math.sin(a),math.cos(a)]]; M[:3,3] = JOINTS[k][1]; BIND.append(M)
 LOC = [np.array(JOINTS[k][1], float) if p < 0 else (np.linalg.inv(BIND[p])@np.append(JOINTS[k][1], 1))[:3] for k, p in zip(NAMES, PAR)]; path = lambda i: ('' if PAR[i] < 0 else path(PAR[i])+'/')+NAMES[i]
 for n, k in BODY.items():
@@ -57,6 +57,9 @@ for n, k in BODY.items():
     for i in range(len(NAMES)): m = ((B == i) & (W > 0)).any(1); q = P[m]@inv[i][:3,:3].T+inv[i][:3,3]; bb.append((q.min(0), q.max(0)) if m.any() else (np.zeros(3), np.zeros(3)))
     N, X, T = d['N'].astype(float).copy(), d['X'].astype(float).copy(), d['T']; fn = np.cross(P[T[:,1]]-P[T[:,0]], P[T[:,2]]-P[T[:,0]]); s = np.zeros_like(N); [np.add.at(s, T[:,i], fn) for i in range(3)]; ln = lambda a: np.linalg.norm(a, axis=1, keepdims=True); m = ln(N)[:,0] < .5; N[m] = s[m]; N[ln(N)[:,0] < 1e-12] = [0,1,0]; N /= ln(N)      # つぶれた面だけに使われる頂点は、法線を周りの面から決める
     x = X[:,:3]-N*(X[:,:3]*N).sum(1)[:,None]; m = ln(x)[:,0] < 1e-3; x[m] = np.cross(N[m], [.31,.52,.79]); X[:,:3] = x/ln(x); X[:,3] = np.where(X[:,3] < 0, -1, 1); write_mesh(n, [[(0,'f4',P),(1,'f4',N),(2,'f4',X)],[(4,'f4',d['U'])],[(12,'f4',W),(13,'i4',B)]], d['T'], (inv, [path(i) for i in range(len(NAMES))], bb))
+
+# バット: 握りが原点で、+Zへ伸びる
+P, N, T = geo.lathe([(.0,-.115),(.026,-.115),(.026,-.095),(.0145,-.085),(.0145,.12),(.032,.38),(.036,.55),(.033,.61),(.018,.635),(.0,.64)], 10); q = lambda a: np.c_[a[:,0], -a[:,2], a[:,1]]; P, N, _, T = geo.Mesh().raw(q(P), q(N), np.zeros((len(P),2)), T).arrays(); write_mesh('Bat', [[(0,'f4',P),(1,'f4',N)]], T)
 
 # ---- テクスチャ ----
 def texture(n, src, repeat=False, alpha=False, normal=False, srgb=True, mips=True, cover=False, size=2048, aniso=4, quality=1):
@@ -133,10 +136,10 @@ meta('Textures', 'DefaultImporter', folder=True); OLD = lambda n: Image.open(f't
 texture('Props', 'Props.png'); texture('PropsNormal', 'PropsN.png', normal=True); texture('Foliage', 'Foliage.png', alpha=True, cover=True, aniso=2); texture('LightGround', 'LightGround.png', aniso=1); texture('LightProps', 'LightProps.png', mips=False, aniso=1)
 for n in ('Grass','Asphalt','Concrete','WoodFloor','Siding','Wallpaper'): texture(n, f'tiles/{n}.png', repeat=True)
 a = np.asarray(OLD('Decals')).astype(float).copy(); h = a.shape[0]//2; b = a[:h,h:]; b[...,:3] = b[...,:3]*[.62,.55,.55]; texture('Decals', Image.fromarray(np.clip(a, 0, 255).astype('u1')), alpha=True)
-SKIN = [('Player','player',(1,)),('ZombieMan','zombie',(1,2,3)),('ZombieWoman','zombiew',(1,2,3))]
+SKIN = [('HumanMan','man',(1,2,3)),('HumanWoman','woman',(1,2,3)),('ZombieMan','zombie',(1,2,3,4)),('ZombieWoman','zombiew',(1,2,3))]      # ZombieMan4は、プレイヤーが動かすゾンビ
 for n, k, looks in SKIN:
-    s = 1024 if n == 'Player' else 512; texture(n+'Normal', Image.open(k+'_n.png').convert('RGB').resize((s,s), Image.LANCZOS), normal=True, size=s, aniso=2)
-    for i in looks: c = np.asarray(Image.open(f'{k}{i}.png')).astype(float); c = c[...,:3]*(.35+.65*c[...,3:]/255); texture(n+(str(i) if len(looks) > 1 else ''), Image.fromarray(np.clip(c, 0, 255).astype('u1')).resize((s,s), Image.LANCZOS), size=s, aniso=2)
+    s = 512; texture(n+'Normal', Image.open(k+'_n.png').convert('RGB').resize((s,s), Image.LANCZOS), normal=True, size=s, aniso=2)
+    for i in looks: c = np.asarray(Image.open(f'{k}{i}.png')).astype(float); c = c[...,:3]*(.35+.65*c[...,3:]/255); texture(n+str(i), Image.fromarray(np.clip(c, 0, 255).astype('u1')).resize((s,s), Image.LANCZOS), size=s, aniso=2)
 
 # ---- 陰影の計算 (シェーダー) と素材 ----
 meta('Shaders', 'DefaultImporter', folder=True)
@@ -156,8 +159,9 @@ def person(n, tex, nm):
     for t, v in (('_BaseMap', tex), ('_MainTex', tex), ('_BumpMap', nm)): one(rf'(    - {t}:\n        m_Texture: )\{{fileID: 0\}}', rf'\g<1>{tref(v)}')
     for c in ('_BaseColor', '_Color'): one(rf'- {c}: \{{.*?\}}', f'- {c}: {{r: 1, g: 1, b: 1, a: 1}}')
     one(r'- _Smoothness: .*', '- _Smoothness: 0.15'); one(r'm_ValidKeywords: \[\]', 'm_ValidKeywords:\n  - _NORMALMAP'); w(f'Materials/{n}.mat', s); meta(f'Materials/{n}.mat', extra='  mainObjectFileID: 2100000\n')
-for n, k, looks in SKIN: [person(n+(str(i) if len(looks) > 1 else ''), n+(str(i) if len(looks) > 1 else ''), n+'Normal') for i in looks]
+for n, k, looks in SKIN: [person(n+str(i), n+str(i), n+'Normal') for i in looks]
 mat = lambda n: f'{{fileID: 2100000, guid: {guid(n+".mat")}, type: 2}}'
+BATC = '{r: 0.62, g: 0.42, b: 0.24, a: 1}'; s = base.replace('m_Name: Jacket', 'm_Name: Bat').replace('&-927252573079854391', '&-'+str(int(guid('Bat/v')[:14], 16))); s = re.sub(r'- (_BaseColor|_Color): \{.*?\}', rf'- \1: {BATC}', s); s = re.sub(r'- _Smoothness: .*', '- _Smoothness: 0.3', s); w('Materials/Bat.mat', s); meta('Materials/Bat.mat', extra='  mainObjectFileID: 2100000\n')
 
 # ---- シーンとプレハブの部品 ----
 HEAD = '  m_ObjectHideFlags: 0\n  m_CorrespondingSourceObject: {fileID: 0}\n  m_PrefabInstance: {fileID: 0}\n  m_PrefabAsset: {fileID: 0}\n'
@@ -182,20 +186,32 @@ def body(ids, father, mesh_, mt):
     return ''.join(o+[gobj(ids('Model'), 'Model', [ids('Model/T'), ids('Model/R')], 2), trans(ids('Model/T'), ids('Model'), (0,0,0), (0,0,0), [], ids('Body/T')), skinned(ids('Model/R'), ids('Model'), mesh_, mt, [ids(j+'/T') for j in NAMES], ids('Hips/T'))])
 def animfields(ids): two = lambda n: ''.join(f'  - {r1(ids(s+" "+n+"/T"))}\n' for s in ('Left','Right')); return f'  hips: {r1(ids("Hips/T"))}\n  torso: {r1(ids("Torso/T"))}\n  head: {r1(ids("Head/T"))}\n  upperArms:\n{two("Upper Arm")}  lowerArms:\n{two("Lower Arm")}  upperLegs:\n{two("Upper Leg")}  lowerLegs:\n{two("Lower Leg")}  sharpness: 16\n'
 
-# ---- ゾンビのプレハブ ----
-pid = lambda k: int(guid('Zombie.prefab/'+k)[:15], 16); pre = subprocess.run(['git','-C',REPO,'show','731c172:ZombieGame/Assets/Prefabs/Zombie.prefab'], capture_output=True, text=True, check=True).stdout; D = {int(i): (c, b) for c, i, b in re.findall(r'^--- !u!(\d+) &(-?\d+)\n(.*?)(?=^--- |\Z)', pre, re.M|re.S)}
-root = D[pid('Zombie')][1].replace(f'  - component: {{fileID: {pid("script")}}}\n', f'  - component: {{fileID: {pid("script")}}}\n  - component: {{fileID: {pid("anim")}}}\n  - component: {{fileID: {pid("look")}}}\n')
-sc = re.sub(r'  model: .*\n  arms: .*\n', f'  body: {r1(pid("anim"))}\n', D[pid('script')][1]); assert '  body:' in sc
-ag = D[pid('agent')][1].replace('m_BaseOffset: 0\n', 'm_BaseOffset: -0.05\n'); assert '-0.05' in ag
-w('Prefabs/Zombie.prefab', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+comp(1, pid('Zombie'), root)+trans(pid('Zombie/T'), pid('Zombie'), (0,0,0), (0,0,0), [pid('Body/T')], 0)+comp(136, pid('cap'), D[pid('cap')][1])+comp(54, pid('rb'), D[pid('rb')][1])+comp(195, pid('agent'), ag)+comp(114, pid('script'), sc)
-  +mono(pid('anim'), pid('Zombie'), guid('BodyAnimator.cs'), animfields(pid))+mono(pid('look'), pid('Zombie'), guid('ZombieLook.cs'), f'  body: {r1(pid("Body/T"))}\n  model: {r1(pid("Model/R"))}\n  bodies:\n'+''.join(f'  - mesh: {mref(n)}\n    outfits:\n'+''.join(f'    - {mat(n+str(q))}\n' for q in (1,2,3)) for n in ('ZombieMan','ZombieWoman'))+'  minScale: 0.94\n  maxScale: 1.06\n')+body(pid, pid('Zombie/T'), 'ZombieMan', 'ZombieMan1'))
+# ---- 人間とゾンビのプレハブ ----
+pre = subprocess.run(['git','-C',REPO,'show','731c172:ZombieGame/Assets/Prefabs/Zombie.prefab'], capture_output=True, text=True, check=True).stdout; D = {int(i): (c, b) for c, i, b in re.findall(r'^--- !u!(\d+) &(-?\d+)\n(.*?)(?=^--- |\Z)', pre, re.M|re.S)}; old = lambda k: int(guid('Zombie.prefab/'+k)[:15], 16)
+fields = lambda **k: ''.join(f'  {a}: {b}\n' for a, b in k.items())
+def health(team, hp): return fields(team=('Zombie','Human').index(team), maxHealth=hp)
+def fighter(ids, g, team, hp, attack):
+    """戦う全員に共通の部品: 体の動き、体力、殴る攻撃、倒れる動き。"""
+    return mono(ids('anim'), g, guid('BodyAnimator.cs'), animfields(ids))+mono(ids('health'), g, guid('Health.cs'), health(team, hp))+mono(ids('attack'), g, guid('MeleeAttack.cs'), fields(**attack))+mono(ids('fall'), g, guid('DeathFall.cs'), fields(body=r1(ids('anim'))))
+PARTS = ('anim','health','attack','fall')
+def prefab(name, looks, hp, npc, attack, bat=False):
+    ids = lambda k: int(guid(f'{name}.prefab/{k}')[:15], 16); g = ids(name); take = lambda k: re.sub(r'm_GameObject: \{fileID: \d+\}', f'm_GameObject: {{fileID: {g}}}', D[old(k)][1]); ag = take('agent').replace('m_BaseOffset: 0\n', 'm_BaseOffset: -0.05\n'); assert '-0.05' in ag
+    first = looks[0]; s = body(ids, ids('T'), first[0], first[1][0])
+    if bat: a = ids('Right Lower Arm/T'); s = s.replace(f'  m_Children: []\n  m_Father: {{fileID: {ids("Right Upper Arm/T")}}}', f'  m_Children:\n  - {{fileID: {ids("Bat/T")}}}\n  m_Father: {{fileID: {ids("Right Upper Arm/T")}}}'); assert str(ids('Bat/T')) in s; s += gobj(ids('Bat'), 'Bat', [ids('Bat/T'), ids('Bat/F'), ids('Bat/R')], 2)+trans(ids('Bat/T'), ids('Bat'), (-.012,-.345,.0), (50,0,0), [], a)+mfilter(ids('Bat/F'), ids('Bat'), 'Bat')+mrender(ids('Bat/R'), ids('Bat'), 'Bat')
+    w(f'Prefabs/{name}.prefab', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+gobj(g, name, [ids(k) for k in ('T','cap','rb','agent','script')+PARTS+('look',)], 2)+trans(ids('T'), g, (0,0,0), (0,0,0), [ids('Body/T')], 0)+comp(136, ids('cap'), take('cap'))+comp(54, ids('rb'), take('rb'))+comp(195, ids('agent'), ag)
+      +mono(ids('script'), g, guid(name+'.cs'), fields(**npc, body=r1(ids('anim'))))+fighter(ids, g, name, hp, attack)
+      +mono(ids('look'), g, guid('BodyLook.cs'), f'  body: {r1(ids("Body/T"))}\n  model: {r1(ids("Model/R"))}\n  bodies:\n'+''.join(f'  - mesh: {mref(m)}\n    outfits:\n'+''.join(f'    - {mat(q)}\n' for q in o) for m, o in looks)+'  minScale: 0.94\n  maxScale: 1.06\n')+s)
+    meta(f'Prefabs/{name}.prefab', 'PrefabImporter'); return g, ids('T')
+looks = lambda *n: [(k, [k+str(i) for i in (1,2,3)]) for k in n]
+PRE = {'Zombie': prefab('Zombie', looks('ZombieMan','ZombieWoman'), 100, dict(viewDistance=9, viewAngle=120, senseDistance=1.5, wanderSpeed=.8, wanderRadius=5, lungeSpeed=2.6, chaseSpeed=2.6, memoryTime=6, angerTime=8), dict(range=1.2, windup=.7, duration=1.4, damage=15)),
+       'Human': prefab('Human', looks('HumanMan','HumanWoman'), 100, dict(viewDistance=9, viewAngle=150, senseDistance=2.5, wanderSpeed=1.3, wanderRadius=6, lungeSpeed=1.5, fleeSpeed=3.6, fleeDistance=7, fleeInterval=.4, calmTime=3, attackInterval=2), dict(range=1.5, windup=.45, duration=.95, damage=7), bat=True)}
 t = (A/'Scripts/GameInput.cs.meta').read_text(); og = re.search(r'guid: (\w+)', t)[1]
-for n in ('BodyAnimator','ZombieLook'): w(f'Scripts/{n}.cs.meta', t.replace(og, guid(n+'.cs')))
+for p in (A/'Scripts').glob('*.cs'): (A/f'Scripts/{p.name}.meta').exists() or w(f'Scripts/{p.name}.meta', t.replace(og, guid(p.name)))
 
 # ---- シーン: 地形とプレイヤーの見た目を入れ替える ----
 hd = re.match(r'%YAML.*?\n%TAG.*?\n', RD)[0]; docs = re.findall(r'^--- !u!(\d+) &(-?\d+)( stripped)?\n(.*?)(?=^--- |\Z)', RD, re.M|re.S); T = {i: b for c, i, s, b in docs if c == '4'}; gof = lambda b: re.search(r'm_GameObject: \{fileID: (\d+)', b)[1]
 def under(i): r = []; [r.extend([k]+under(k)) for k, b in T.items() if re.search(rf'm_Father: \{{fileID: {i}\}}', b)]; return r
-dead = {gof(T[i]) for i in under('100028')+under('100011')}; keep = [(c, i, s, b) for c, i, s, b in docs if i not in dead and not ((g := re.search(r'm_GameObject: \{fileID: (\d+)', b)) and g[1] in dead)]
+dead = {gof(T[i]) for i in under('100028')+under('100011')}|{'200001','200020','200021'}; keep = [(c, i, s, b) for c, i, s, b in docs if i not in dead and c != '1001' and not s and not ((g := re.search(r'm_GameObject: \{fileID: (\d+)', b)) and g[1] in dead)]
 nid = [300000]; idmap = {}
 def new(): nid[0] += 1; return nid[0]
 def pl(k): return idmap.setdefault('P/'+k, None) or idmap.__setitem__('P/'+k, new()) or idmap['P/'+k]
@@ -212,19 +228,29 @@ for g, objs in groups.items():
 gi, ti = new(), new(); gids.append(ti); kids = []        # 見た目: 材質と場所ごとにまとめたメッシュ
 for n, mt, k in CH: i, tr, a, b = new(), new(), new(), new(); kids.append(tr); out += [gobj(i, n, [tr, a, b]), trans(tr, i, (0,0,0), (0,0,0), [], ti), mfilter(a, i, 'Town'+n), mrender(b, i, mt, k in ('solid','tree'))]
 out += [gobj(gi, 'Visuals', [ti]), trans(ti, gi, (0,0,0), (0,0,0), kids, 100028)]
-an, pg, pt, pv = new(), new(), new(), new(); out += [body(pl, 100011, 'Player', 'Player'), mono(an, 100010, guid('BodyAnimator.cs'), animfields(pl)), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
+# 登場人物: (x, z, 向き)
+def instance(i, tr, pre, name, x, z, ry, father):
+    g, t = PRE[pre]; ref = lambda k: f'{{fileID: {k}, guid: {guid(pre+".prefab")}, type: 3}}'; Q = [x.split(': ')[1] for x in quat(0, ry, 0).strip('{}').split(', ')]
+    mods = [(g, 'm_Name', name)]+[(t, 'm_LocalPosition.'+a, f(v)) for a, v in zip('xyz', (x, 0, z))]+[(t, 'm_LocalRotation.'+a, v) for a, v in zip('xyzw', Q)]+[(t, 'm_LocalEulerAnglesHint.'+a, f(v)) for a, v in zip('xyz', (0, ry, 0))]
+    return f'--- !u!1001 &{i}\nPrefabInstance:\n  m_ObjectHideFlags: 0\n  serializedVersion: 2\n  m_Modification:\n    serializedVersion: 3\n    m_TransformParent: {{fileID: {father}}}\n    m_Modifications:\n'+''.join(f'    - target: {ref(k)}\n      propertyPath: {p}\n      value: {v}\n      objectReference: {{fileID: 0}}\n' for k, p, v in mods)+f'    m_RemovedComponents: []\n    m_RemovedGameObjects: []\n    m_AddedGameObjects: []\n    m_AddedComponents: []\n  m_SourcePrefab: {{fileID: 100100000, guid: {guid(pre+".prefab")}, type: 3}}\n--- !u!4 &{tr} stripped\nTransform:\n  m_CorrespondingSourceObject: {ref(t)}\n  m_PrefabInstance: {{fileID: {i}}}\n  m_PrefabAsset: {{fileID: 0}}\n'
+crowds = []
+for pre, name, spots in (('Human', 'Humans', ((-12,13,150),(-4.5,14,200),(9.5,8.3,180),(15,3,300),(10,-9,20),(2,-15,90),(-9,-14,45),(-15,-1,0))), ('Zombie', 'Zombies', ((-16,7,120),(16,14,220),(16,-15,310),(-2.5,-10,60)))):
+    gi, ti = new(), new(); crowds.append(ti); ks = [(new(), new()) for _ in spots]; out += [gobj(gi, name, [ti]), trans(ti, gi, (0,0,0), (0,0,0), [q for _, q in ks], 0)]+[instance(a, b, pre, f'{pre} {n+1}', *p, ti) for n, ((a, b), p) in enumerate(zip(ks, spots))]
+pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, 'ZombieMan', 'ZombieMan4'), fighter(pl, 100010, 'Zombie', 100, dict(range=1.5, windup=.2, duration=.6, damage=34)), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
 def fix(c, i, s, b):
     def one(a, r): nonlocal b; k = re.subn(a, r, b, flags=re.M); assert k[1] == 1, (i, a, k[1]); b = k[0]
     ch = lambda ks: '  m_Children:\n'+''.join(f'  - {{fileID: {k}}}\n' for k in ks)
     if i == '100028': one(r'  m_Children:\n(  - .*\n)+', ch(gids))
     if i == '100011': one(r'  m_Children:\n(  - .*\n)+', ch([pl('Body/T')]))
-    if i == '100010': one(r'(  - component: \{fileID: 200001\}\n)', rf'\g<1>  - component: {{fileID: {an}}}\n')
-    if i == '100013': one(r'(  viewCamera: .*\n)', rf'\g<1>  body: {{fileID: {an}}}\n')
+    if i == '100010': one(r'  - component: \{fileID: 200001\}\n', ''.join(f'  - component: {r1(pl(q))}\n' for q in PARTS))
+    if i == '100013': one(r'  aimSpeed: .*\n', '  lungeSpeed: 5\n  aimDistance: 2.4\n  aimAngle: 220\n'); one(r'(  viewCamera: .*\n)', rf'\g<1>  body: {r1(pl("anim"))}\n')
+    if 'aimLookAhead' in b: one(r'  aimLookAhead: .*\n', '')
+    if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}')
     if i == '100003': one(r'm_BackGroundColor: .*', 'm_BackGroundColor: {r: 0.09, g: 0.11, b: 0.07, a: 1}')
     if i == '100007': one(r'm_LocalRotation: .*', 'm_LocalRotation: '+quat(40,-28,0)); one(r'm_LocalEulerAnglesHint: .*', 'm_LocalEulerAnglesHint: {x: 40, y: -28, z: 0}')
     if i == '100008': one(r'^  m_Color: .*', '  m_Color: {r: 1, g: 0.94, b: 0.855, a: 1}'); one(r'^  m_Intensity: .*', '  m_Intensity: 1.15'); one(r'm_UseColorTemperature: .*', 'm_UseColorTemperature: 0')
     if c == '104': one(r'm_AmbientMode: .*', 'm_AmbientMode: 1'); one(r'm_AmbientSkyColor: .*', 'm_AmbientSkyColor: {r: 0.585, g: 0.63, b: 0.695, a: 1}'); one(r'm_AmbientEquatorColor: .*', 'm_AmbientEquatorColor: {r: 0.56, g: 0.565, b: 0.56, a: 1}'); one(r'm_AmbientGroundColor: .*', 'm_AmbientGroundColor: {r: 0.5, g: 0.48, b: 0.42, a: 1}')
-    if c == '1660057539': b = b.rstrip('\n')+f'\n  - {{fileID: {pt}}}\n'
+    if c == '1660057539': one(r'  - \{fileID: 200021\}\n', ''.join(f'  - {{fileID: {q}}}\n' for q in crowds+[pt]))
     return f'--- !u!{c} &{i}{s}\n{b}'
 k = [fix(*d) for d in keep]; w('Scenes/Main.unity', hd+''.join(k[:-1])+''.join(out)+k[-1])
 

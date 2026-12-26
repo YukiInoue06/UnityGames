@@ -4,8 +4,8 @@ using Random = UnityEngine.Random;
 
 namespace ZombieGame
 {
-    /// <summary>ゾンビごとに、体つき、服の色、背の高さをランダムに変える。</summary>
-    public class ZombieLook : MonoBehaviour
+    /// <summary>1人ごとに、体つき、服の色、背の高さをランダムに変える。</summary>
+    public class BodyLook : MonoBehaviour
     {
         [Serializable]
         private struct Body

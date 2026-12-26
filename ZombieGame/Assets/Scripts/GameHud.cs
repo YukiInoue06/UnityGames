@@ -3,77 +3,140 @@ using UnityEngine.SceneManagement;
 
 namespace ZombieGame
 {
-    /// <summary>体力バーと、攻撃を受けたときの赤い画面、ゲームオーバーの表示とやり直し。</summary>
+    /// <summary>
+    /// 体力バー、残りの人間の数、攻撃を受けたときの赤い画面。
+    /// 人間を全員倒すと勝ち、プレイヤーが倒れると負けになり、結果の表示とやり直しも受け持つ。
+    /// </summary>
     public class GameHud : MonoBehaviour
     {
-        // 倒れた直後の連打で、すぐにやり直してしまわないようにする
+        // 決着がついた直後の連打で、すぐにやり直してしまわないようにする
         private const float RetryDelay = 1f;
         private const float HitFlashTime = 0.4f;
+        // 殴られた相手の頭の上に、体力を出しておく時間
+        private const float EnemyBarTime = 3f;
+        private const float EnemyBarHeight = 2.1f;
 
-        [SerializeField] private PlayerHealth player;
+        [SerializeField] private Health player;
 
         private GUIStyle textStyle;
+        private Camera viewCamera;
+        private bool won;
+        private float endTime = float.PositiveInfinity;
 
-        private float TimeSinceHit => Time.time - player.LastHitTime;
-        private bool CanRetry => player.IsDead && TimeSinceHit >= RetryDelay;
+        private bool IsOver => Time.time >= endTime;
+        private bool CanRetry => Time.time - endTime >= RetryDelay;
+
+        // 画面の短い辺を基準にすると、縦持ちでも横持ちでも同じ大きさになる
+        private static float Unit => Mathf.Min(Screen.width, Screen.height) * 0.01f;
 
         private void Awake()
         {
             useGUILayout = false; // 描くだけなので、配置の計算は省く
+            viewCamera = Camera.main;
         }
 
         private void Update()
         {
-            TouchControls.Hidden = player.IsDead;
+            // 先についた決着を、後から変えない
+            if (!IsOver && (player.IsDead || CountHumans() == 0))
+            {
+                won = !player.IsDead;
+                endTime = Time.time;
+            }
+
+            TouchControls.Hidden = IsOver;
             if (CanRetry && GameInput.Confirm) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        private static int CountHumans()
+        {
+            int count = 0;
+            for (int i = 0; i < Health.All.Count; i++)
+            {
+                if (Health.All[i].Team == Team.Human && !Health.All[i].IsDead) count++;
+            }
+
+            return count;
         }
 
         private void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) return;
 
-            if (player.IsDead)
+            if (IsOver)
             {
-                DrawGameOver();
+                DrawResult();
                 return;
             }
 
-            DrawHealthBar();
-            if (TimeSinceHit < HitFlashTime)
-                DrawScreen(new Color(0.8f, 0f, 0f, 0.4f * (1f - TimeSinceHit / HitFlashTime)));
+            DrawEnemyBars();
+            DrawStatus();
+            float sinceHit = Time.time - player.LastHitTime;
+            if (sinceHit < HitFlashTime) DrawScreen(new Color(0.8f, 0f, 0f, 0.4f * (1f - sinceHit / HitFlashTime)));
         }
 
-        private void DrawHealthBar()
+        private void DrawStatus()
         {
-            // 画面の短い辺を基準にすると、縦持ちでも横持ちでも同じ大きさになる
-            float unit = Mathf.Min(Screen.width, Screen.height) * 0.01f;
             Rect safe = Screen.safeArea;
-            Rect bar = new Rect(safe.xMin + unit * 4f, Screen.height - safe.yMax + unit * 4f, unit * 45f, unit * 4f);
-
-            Draw(new Rect(bar.x - unit * 0.6f, bar.y - unit * 0.6f, bar.width + unit * 1.2f, bar.height + unit * 1.2f),
-                new Color(0f, 0f, 0f, 0.6f));
-            Draw(new Rect(bar.x, bar.y, bar.width * player.Ratio, bar.height), new Color(0.8f, 0.15f, 0.12f));
-        }
-
-        private void DrawGameOver()
-        {
-            float fade = Mathf.Clamp01(TimeSinceHit / RetryDelay);
-            DrawScreen(new Color(0.12f, 0f, 0f, 0.75f * fade));
+            float left = safe.xMin + Unit * 4f;
+            float top = Screen.height - safe.yMax + Unit * 4f;
+            DrawBar(new Rect(left, top, Unit * 45f, Unit * 4f), Unit * 0.6f, player.Ratio, new Color(0.8f, 0.15f, 0.12f));
 
             // WebGLでは標準のフォントに日本語が入っていないため、英語で表示する
-            float unit = Mathf.Min(Screen.width, Screen.height) * 0.01f;
-            float middle = Screen.height * 0.5f;
-            DrawText("GAME OVER", middle - unit * 8f, unit * 13f, new Color(0.9f, 0.2f, 0.15f, fade));
-            if (CanRetry) DrawText("Tap or press Enter to retry", middle + unit * 8f, unit * 5f, Color.white);
+            Rect line = new Rect(left, top + Unit * 6f, Unit * 60f, Unit * 7f);
+            DrawText($"HUMANS LEFT  {CountHumans()}", line, TextAnchor.MiddleLeft, Unit * 5f, Color.white);
         }
 
-        private void DrawText(string text, float centerY, float size, Color color)
+        private void DrawEnemyBars()
         {
-            textStyle ??= new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            for (int i = 0; i < Health.All.Count; i++)
+            {
+                Health enemy = Health.All[i];
+                if (enemy == player || enemy.IsDead || Time.time - enemy.LastHitTime > EnemyBarTime) continue;
+
+                Vector3 head = viewCamera.WorldToScreenPoint(enemy.transform.position + Vector3.up * EnemyBarHeight);
+                Rect bar = new Rect(head.x - Unit * 5f, Screen.height - head.y - Unit, Unit * 10f, Unit * 1.4f);
+                DrawBar(bar, Unit * 0.3f, enemy.Ratio, new Color(0.95f, 0.75f, 0.2f));
+            }
+        }
+
+        private void DrawResult()
+        {
+            float fade = Mathf.Clamp01((Time.time - endTime) / RetryDelay);
+            DrawScreen(won ? new Color(0.02f, 0.06f, 0.01f, 0.7f * fade) : new Color(0.12f, 0f, 0f, 0.75f * fade));
+
+            Color titleColor = won ? new Color(0.55f, 0.85f, 0.25f, fade) : new Color(0.9f, 0.2f, 0.15f, fade);
+            DrawCentered(won ? "YOU WIN" : "GAME OVER", -8f, 13f, titleColor);
+            if (CanRetry) DrawCentered(won ? "Tap or press Enter to play again" : "Tap or press Enter to retry", 8f, 5f, Color.white);
+        }
+
+        private void DrawCentered(string text, float offset, float size, Color color)
+        {
+            float centerY = Screen.height * 0.5f + Unit * offset;
+            Rect line = new Rect(0f, centerY - Unit * size, Screen.width, Unit * size * 2f);
+            DrawText(text, line, TextAnchor.MiddleCenter, Unit * size, color);
+        }
+
+        private void DrawText(string text, Rect rect, TextAnchor anchor, float size, Color color)
+        {
+            textStyle ??= new GUIStyle { fontStyle = FontStyle.Bold };
+            textStyle.alignment = anchor;
             textStyle.fontSize = Mathf.RoundToInt(size);
-            textStyle.normal.textColor = color;
             GUI.color = Color.white;
-            GUI.Label(new Rect(0f, centerY - size, Screen.width, size * 2f), text, textStyle);
+
+            // 明るい地面の上でも読めるように、影を付ける
+            float shadow = Mathf.Max(size * 0.06f, 1f);
+            textStyle.normal.textColor = new Color(0f, 0f, 0f, 0.7f * color.a);
+            GUI.Label(new Rect(rect.x + shadow, rect.y + shadow, rect.width, rect.height), text, textStyle);
+            textStyle.normal.textColor = color;
+            GUI.Label(rect, text, textStyle);
+        }
+
+        private static void DrawBar(Rect bar, float border, float ratio, Color color)
+        {
+            Draw(new Rect(bar.x - border, bar.y - border, bar.width + border * 2f, bar.height + border * 2f),
+                new Color(0f, 0f, 0f, 0.6f));
+            Draw(new Rect(bar.x, bar.y, bar.width * ratio, bar.height), color);
         }
 
         private static void DrawScreen(Color color)

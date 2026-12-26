@@ -1,0 +1,171 @@
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace ZombieGame
+{
+    /// <summary>
+    /// 自分で動く人間とゾンビに共通の部分。うろつく、見つける、殴る、殴られてよろける。
+    /// 全員「Ignore Raycast」レイヤーに置く。互いの体で視線をさえぎらないため。
+    /// </summary>
+    [RequireComponent(typeof(NavMeshAgent), typeof(Health), typeof(MeleeAttack))]
+    public abstract class Npc : MonoBehaviour
+    {
+        private const float EyeHeight = 1.5f;
+        private const float ChestHeight = 1.1f;
+        private const float StaggerTime = 0.35f;
+
+        [Header("見つける")]
+        [Tooltip("見える距離 (m)")]
+        [SerializeField] private float viewDistance = 9f;
+        [Tooltip("見える範囲の角度 (度)。正面を中心に、左右に半分ずつ")]
+        [SerializeField, Range(0f, 360f)] private float viewAngle = 120f;
+        [Tooltip("この距離 (m) より近いと、背後にいても気づく")]
+        [SerializeField] private float senseDistance = 1.5f;
+
+        [Header("うろつく")]
+        [SerializeField] private float wanderSpeed = 0.8f;
+        [Tooltip("一度に歩く、いちばん遠い距離 (m)")]
+        [SerializeField] private float wanderRadius = 5f;
+
+        [Header("攻撃")]
+        [Tooltip("振りかぶりながら踏み込む速さ (m/秒)")]
+        [SerializeField] private float lungeSpeed = 2.6f;
+
+        [Header("見た目")]
+        [SerializeField] private BodyAnimator body;
+
+        private float nextWanderTime;
+
+        protected NavMeshAgent Agent { get; private set; }
+        protected Health Self { get; private set; }
+        protected MeleeAttack Attack { get; private set; }
+
+        private void Start()
+        {
+            Self = GetComponent<Health>();
+            Attack = GetComponent<MeleeAttack>();
+            nextWanderTime = Time.time + Random.Range(0f, 3f);
+
+            // NavMeshができる前に有効だとエラーになるので、プレハブでは無効にしてある
+            Agent = GetComponent<NavMeshAgent>();
+            Agent.enabled = true;
+        }
+
+        private void Update()
+        {
+            if (Self.IsDead) return;
+
+            if (Attack.IsActive)
+            {
+                ContinueAttack();
+            }
+            else if (Time.time - Self.LastHitTime < StaggerTime)
+            {
+                Stop();
+                body.CurrentPose = BodyAnimator.Pose.Hurt;
+            }
+            else
+            {
+                body.CurrentPose = Think();
+            }
+        }
+
+        /// <summary>攻撃中でも、よろけている間でもないときの行動。取る姿勢を返す。</summary>
+        protected abstract BodyAnimator.Pose Think();
+
+        private void ContinueAttack()
+        {
+            if (Attack.IsWindingUp)
+            {
+                Face(Attack.Target);
+                if (Self.DistanceTo(Attack.Target) > MeleeAttack.ClosestDistance)
+                    MoveTo(Attack.Target.transform.position, lungeSpeed);
+                else Stop();
+            }
+
+            if (Attack.Tick()) Stop();
+            body.CurrentPose = Attack.Pose;
+        }
+
+        protected void Wander()
+        {
+            // 着いたら少し立ち止まり、それから次の場所へ向かう
+            if (!HasArrived())
+            {
+                nextWanderTime = Time.time + Random.Range(1f, 4f);
+            }
+            else if (Time.time >= nextWanderTime)
+            {
+                Vector2 offset = Random.insideUnitCircle * wanderRadius;
+                Vector3 target = transform.position + new Vector3(offset.x, 0f, offset.y);
+                if (NavMesh.SamplePosition(target, out NavMeshHit hit, 1f, NavMesh.AllAreas))
+                    MoveTo(hit.position, wanderSpeed);
+            }
+        }
+
+        /// <summary>その場で止まり、少し間を置いてから、またうろつき始める。</summary>
+        protected void Rest(float seconds)
+        {
+            Stop();
+            nextWanderTime = Time.time + seconds;
+        }
+
+        /// <summary>見えている中で、いちばん近い相手。いなければnull。警戒中は、向きを問わず気づく。</summary>
+        protected Health FindNearest(Team team, bool alert)
+        {
+            Health nearest = null;
+            float nearestDistance = viewDistance;
+            for (int i = 0; i < Health.All.Count; i++)
+            {
+                Health other = Health.All[i];
+                if (other.Team != team || other == Self) continue;
+
+                float distance = Self.DistanceTo(other);
+                if (distance > nearestDistance || !CanSee(other, alert)) continue;
+                nearest = other;
+                nearestDistance = distance;
+            }
+
+            return nearest;
+        }
+
+        protected bool CanSee(Health other, bool alert)
+        {
+            if (other.IsDead) return false;
+
+            Vector3 offset = Self.OffsetTo(other);
+            if (offset.magnitude > viewDistance) return false;
+            if (!alert && offset.magnitude > senseDistance
+                && Vector3.Angle(transform.forward, offset) > viewAngle * 0.5f) return false;
+
+            return !Physics.Linecast(
+                transform.position + Vector3.up * EyeHeight,
+                other.transform.position + Vector3.up * ChestHeight);
+        }
+
+        protected void MoveTo(Vector3 destination, float speed)
+        {
+            Agent.speed = speed;
+            Agent.SetDestination(destination);
+        }
+
+        protected void Stop()
+        {
+            Agent.ResetPath();
+            Agent.velocity = Vector3.zero; // すべらずにその場で止める
+        }
+
+        protected bool HasArrived()
+        {
+            return !Agent.pathPending && Agent.remainingDistance <= 0.1f;
+        }
+
+        protected void Face(Health other)
+        {
+            Vector3 direction = Self.OffsetTo(other);
+            if (direction.sqrMagnitude < 0.01f) return;
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation, Quaternion.LookRotation(direction), Agent.angularSpeed * Time.deltaTime);
+        }
+    }
+}

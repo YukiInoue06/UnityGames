@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -5,7 +6,7 @@ using UnityEngine.InputSystem.Controls;
 namespace ZombieGame
 {
     /// <summary>
-    /// スマホ用のタッチ操作。画面の左半分が移動、右半分が構え、右上のボタンがズーム。
+    /// スマホ用のタッチ操作。画面の左半分が移動、右半分が攻撃、右上のボタンがズーム。
     /// 起動時に自動で作られるので、シーンに置く必要はない。値はGameInputから読む。
     /// </summary>
     [DefaultExecutionOrder(-100)] // プレイヤーやカメラが読む前に、その回の値を決めておく
@@ -14,14 +15,19 @@ namespace ZombieGame
         private const float DeadZone = 0.2f;
         private const float RunThreshold = 0.9f;
 
+        private static float lastTouchTime = float.NegativeInfinity;
+
         /// <summary>移動。xが画面の右、yが画面の上。長さは0〜1。</summary>
         public static Vector2 Move { get; private set; }
 
         /// <summary>移動スティックを端まで倒している間はtrue。</summary>
         public static bool Run => Move.magnitude >= RunThreshold;
 
-        /// <summary>構える方向。構えていないときは長さ0。</summary>
-        public static Vector2 Aim { get; private set; }
+        /// <summary>画面の右半分に触れている間はtrue。</summary>
+        public static bool Attack { get; private set; }
+
+        /// <summary>指が触れている間と、離してから少しの間はtrue。ブラウザがタップをクリックとしても送ってくるのを見分ける。</summary>
+        public static bool RecentlyTouched => Time.unscaledTime - lastTouchTime < 1f;
 
         /// <summary>ズームボタンを押した瞬間だけ1 (拡大) か-1 (縮小)。</summary>
         public static float Zoom { get; private set; }
@@ -43,28 +49,32 @@ namespace ZombieGame
         }
 
         private readonly Stick moveStick = new Stick();
-        private readonly Stick aimStick = new Stick();
+        private int attackTouchId;
         private bool visible;
         private Texture2D disc;
+        private Texture2D claw;
 
         // 画面の短い辺を基準にすると、縦持ちでも横持ちでも指に対して同じ大きさになる
         private static float ShortSide => Mathf.Min(Screen.width, Screen.height);
         private static float StickRadius => ShortSide * 0.15f;
+        private static float AttackRadius => ShortSide * 0.13f;
         private static float ButtonRadius => ShortSide * 0.065f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
-            Move = Aim = Vector2.zero;
+            Move = Vector2.zero;
             Zoom = 0f;
-            Tapped = Hidden = false;
+            Attack = Tapped = Hidden = false;
+            lastTouchTime = float.NegativeInfinity;
             DontDestroyOnLoad(new GameObject(nameof(TouchControls), typeof(TouchControls)));
         }
 
         private void Awake()
         {
             visible = Application.isMobilePlatform;
-            disc = CreateDisc(128);
+            disc = CreateTexture(128, DiscShape);
+            claw = CreateTexture(128, ClawShape);
             useGUILayout = false; // 描くだけなので、配置の計算は省く
         }
 
@@ -74,21 +84,31 @@ namespace ZombieGame
             Tapped = false;
             if (Touchscreen.current == null)
             {
-                moveStick.Held = aimStick.Held = false;
+                moveStick.Held = Attack = false;
             }
             else
             {
                 // 離した指を先に片付ける。同じフレームに置かれた別の指が、続けてスティックをつかめる
                 Follow(moveStick);
-                Follow(aimStick);
+                Attack = Attack && IsHeld(attackTouchId);
                 foreach (TouchControl touch in Touchscreen.current.touches)
                 {
+                    if (touch.press.isPressed) lastTouchTime = Time.unscaledTime;
                     if (touch.press.wasPressedThisFrame) Begin(touch);
                 }
             }
 
             Move = moveStick.Value;
-            Aim = aimStick.Value;
+        }
+
+        private static bool IsHeld(int touchId)
+        {
+            foreach (TouchControl touch in Touchscreen.current.touches)
+            {
+                if (touch.press.isPressed && touch.touchId.ReadValue() == touchId) return true;
+            }
+
+            return false;
         }
 
         private static void Follow(Stick stick)
@@ -112,7 +132,12 @@ namespace ZombieGame
 
             if (IsOnButton(position, ZoomInCenter)) Zoom = 1f;
             else if (IsOnButton(position, ZoomOutCenter)) Zoom = -1f;
-            else Grab(position.x < Screen.width * 0.5f ? moveStick : aimStick, touch, position);
+            else if (position.x < Screen.width * 0.5f) Grab(moveStick, touch, position);
+            else
+            {
+                Attack = true;
+                attackTouchId = touch.touchId.ReadValue();
+            }
         }
 
         private static void Grab(Stick stick, TouchControl touch, Vector2 position)
@@ -143,7 +168,7 @@ namespace ZombieGame
             Rect safe = Screen.safeArea;
             float margin = StickRadius * 1.6f;
             DrawStick(moveStick, new Vector2(safe.xMin + margin, safe.yMin + margin));
-            DrawStick(aimStick, new Vector2(safe.xMax - margin, safe.yMin + margin));
+            DrawAttackButton(new Vector2(safe.xMax - margin, safe.yMin + margin));
             DrawZoomButton(ZoomInCenter, true);
             DrawZoomButton(ZoomOutCenter, false);
         }
@@ -155,6 +180,12 @@ namespace ZombieGame
             Vector2 knob = stick.Held ? center + stick.Tilt * StickRadius : center;
             DrawDisc(center, StickRadius, 0.15f);
             DrawDisc(knob, StickRadius * 0.45f, stick.Held ? 0.6f : 0.3f);
+        }
+
+        private void DrawAttackButton(Vector2 center)
+        {
+            DrawDisc(center, AttackRadius, Attack ? 0.5f : 0.25f);
+            Draw(claw, center, Vector2.one * (AttackRadius * 1.5f), Attack ? 1f : 0.8f);
         }
 
         private void DrawZoomButton(Vector2 center, bool plus)
@@ -180,22 +211,42 @@ namespace ZombieGame
             GUI.DrawTexture(rect, texture);
         }
 
-        private static Texture2D CreateDisc(int size)
+        // shapeには中心を0とした-1〜1の位置を渡し、塗るなら正、塗らないなら負の値を返してもらう
+        private static Texture2D CreateTexture(int size, Func<float, float, float> shape)
         {
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Color32[] pixels = new Color32[size * size];
             float radius = size * 0.5f;
             for (int i = 0; i < pixels.Length; i++)
             {
-                float x = i % size + 0.5f - radius;
-                float y = i / size + 0.5f - radius;
-                float edge = Mathf.Clamp01(radius - Mathf.Sqrt(x * x + y * y));
+                float x = (i % size + 0.5f) / radius - 1f;
+                float y = (i / size + 0.5f) / radius - 1f;
+                float edge = Mathf.Clamp01(shape(x, y) * radius);
                 pixels[i] = new Color32(255, 255, 255, (byte)(edge * 255f));
             }
 
             texture.SetPixels32(pixels);
             texture.Apply();
             return texture;
+        }
+
+        private static float DiscShape(float x, float y)
+        {
+            return 1f - Mathf.Sqrt(x * x + y * y);
+        }
+
+        // ななめに並んだ3本の爪あと。まん中が太く、両端がとがる
+        private static float ClawShape(float x, float y)
+        {
+            float best = -1f;
+            for (int i = -1; i <= 1; i++)
+            {
+                float length = i == 0 ? 0.85f : 0.65f;
+                float width = 0.11f * (1f - y * y / (length * length));
+                best = Mathf.Max(best, width - Mathf.Abs(x - i * 0.42f - y * 0.3f));
+            }
+
+            return best;
         }
     }
 }

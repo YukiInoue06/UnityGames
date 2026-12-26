@@ -1,0 +1,120 @@
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace ZombieGame
+{
+    /// <summary>
+    /// 人間。普段は歩き回り、ゾンビを見つけると走って逃げる。
+    /// 手の届く所まで来られると、バットで殴り返す。逃げ場がないときは、向き直って待ちかまえる。
+    /// </summary>
+    public class Human : Npc
+    {
+        private const int EscapeDirections = 12;
+
+        [Header("逃げる")]
+        [Tooltip("プレイヤーの走り(5)より遅く、ゾンビの追う速さ(2.6)より速くしておく")]
+        [SerializeField] private float fleeSpeed = 3.6f;
+        [Tooltip("一度に走る距離 (m)")]
+        [SerializeField] private float fleeDistance = 7f;
+        [Tooltip("逃げる先を選び直す間隔 (秒)")]
+        [SerializeField] private float fleeInterval = 0.4f;
+        [Tooltip("ゾンビが見えなくなってから、落ち着くまでの時間 (秒)")]
+        [SerializeField] private float calmTime = 3f;
+
+        [Header("反撃")]
+        [Tooltip("殴ってから、次に殴れるようになるまでの時間 (秒)")]
+        [SerializeField] private float attackInterval = 2f;
+
+        private Health threat;
+        private float lastThreatTime;
+        private float nextFleeTime;
+        private float nextAttackTime;
+
+        protected override BodyAnimator.Pose Think()
+        {
+            Health seen = FindNearest(Team.Zombie, threat != null);
+            if (seen != null)
+            {
+                threat = seen;
+                lastThreatTime = Time.time;
+                if (Self.DistanceTo(seen) <= Attack.Range && Time.time >= nextAttackTime)
+                {
+                    nextAttackTime = Time.time + attackInterval;
+                    nextFleeTime = 0f; // 殴り終えたら、すぐに逃げ直す
+                    Attack.Begin(seen);
+                    return BodyAnimator.Pose.Windup;
+                }
+            }
+
+            if (threat != null && (threat.IsDead || Time.time - lastThreatTime > calmTime))
+            {
+                threat = null;
+                Rest(1f);
+            }
+
+            if (threat == null) Wander();
+            else Flee();
+            return BodyAnimator.Pose.Stand;
+        }
+
+        private void Flee()
+        {
+            if (Time.time >= nextFleeTime || HasArrived())
+            {
+                nextFleeTime = Time.time + fleeInterval;
+                if (FindEscape(out Vector3 spot)) MoveTo(spot, fleeSpeed);
+                else Stop();
+            }
+
+            if (!Agent.pathPending && !Agent.hasPath) Face(threat);
+        }
+
+        // まわりの方向をひと通り調べ、まっすぐ走って着ける所のうち、ゾンビからいちばん遠くなる所を選ぶ
+        private bool FindEscape(out Vector3 best)
+        {
+            Vector3 position = transform.position;
+            Vector3 away = -Self.OffsetTo(threat).normalized;
+            bool found = false;
+            best = position;
+            // 今より遠くなる所がなければ、追いつめられている
+            float bestDistance = NearestZombieTo(position, position) + 0.5f;
+
+            for (int i = 0; i < EscapeDirections; i++)
+            {
+                Vector3 direction = Quaternion.Euler(0f, i * 360f / EscapeDirections, 0f) * away;
+                Vector3 spot = position + direction * fleeDistance;
+                if (NavMesh.Raycast(position, spot, out NavMeshHit hit, NavMesh.AllAreas)) spot = hit.position;
+
+                float distance = NearestZombieTo(position, spot);
+                if (distance <= bestDistance) continue;
+                best = spot;
+                bestDistance = distance;
+                found = true;
+            }
+
+            return found;
+        }
+
+        // startからendまで走ったときの、近くのゾンビとの距離。途中でぶつかりそうなら0
+        private float NearestZombieTo(Vector3 start, Vector3 end)
+        {
+            float nearest = fleeDistance * 3f;
+            Vector3 path = end - start;
+            path.y = 0f;
+            for (int i = 0; i < Health.All.Count; i++)
+            {
+                Health other = Health.All[i];
+                if (other.Team != Team.Zombie || other.IsDead) continue;
+
+                Vector3 toZombie = Self.OffsetTo(other);
+                // 走り出しの向きにいるゾンビだけを、途中の邪魔とみなす。後ろのゾンビからは離れていく
+                float along = path.sqrMagnitude > 0.01f ? Vector3.Dot(toZombie, path) / path.sqrMagnitude : 0f;
+                if (along > 0f && (toZombie - path * Mathf.Clamp01(along)).magnitude < Attack.Range) return 0f;
+
+                nearest = Mathf.Min(nearest, (toZombie - path).magnitude);
+            }
+
+            return nearest;
+        }
+    }
+}

@@ -1,0 +1,70 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ZombieGame
+{
+    public enum Team { Zombie, Human }
+
+    /// <summary>体力と、ゾンビか人間かの区別。戦う相手はすべてこれを持ち、Allから探せる。</summary>
+    public class Health : MonoBehaviour
+    {
+        private static readonly List<Health> all = new List<Health>();
+
+        [SerializeField] private Team team;
+        [SerializeField] private int maxHealth = 100;
+
+        private int health;
+
+        /// <summary>今シーンにいる全員。倒れた体も含む。</summary>
+        public static IReadOnlyList<Health> All => all;
+
+        public Team Team => team;
+
+        /// <summary>残りの体力の割合 (0〜1)。</summary>
+        public float Ratio => (float)health / maxHealth;
+
+        public bool IsDead => health <= 0;
+
+        /// <summary>最後に攻撃を受けた時刻。まだ受けていなければマイナスの無限大。</summary>
+        public float LastHitTime { get; private set; } = float.NegativeInfinity;
+
+        /// <summary>最後に攻撃してきた相手。</summary>
+        public Health LastAttacker { get; private set; }
+
+        private void Awake()
+        {
+            health = maxHealth;
+        }
+
+        private void OnEnable()
+        {
+            all.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            all.Remove(this);
+        }
+
+        public void TakeDamage(int damage, Health attacker)
+        {
+            if (IsDead) return;
+            health = Mathf.Max(health - damage, 0);
+            LastHitTime = Time.time;
+            LastAttacker = attacker;
+        }
+
+        /// <summary>相手への向きと距離。高さの差は無視する。</summary>
+        public Vector3 OffsetTo(Health other)
+        {
+            Vector3 offset = other.transform.position - transform.position;
+            offset.y = 0f;
+            return offset;
+        }
+
+        public float DistanceTo(Health other)
+        {
+            return OffsetTo(other).magnitude;
+        }
+    }
+}

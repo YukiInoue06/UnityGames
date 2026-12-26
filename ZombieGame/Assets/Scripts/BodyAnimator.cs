@@ -11,13 +11,14 @@ namespace ZombieGame
         public enum Pose
         {
             Stand,
-            Aim,
             /// <summary>ゾンビがうろつく姿勢。背を丸め、首をかしげて、片足を引きずる。</summary>
             Shamble,
             /// <summary>ゾンビが両腕を前に伸ばして追いかける姿勢。</summary>
             Reach,
             Windup,
             Strike,
+            /// <summary>殴られて、のけぞった姿勢。</summary>
+            Hurt,
             Dead
         }
 
@@ -122,12 +123,6 @@ namespace ZombieGame
 
             switch (CurrentPose)
             {
-                case Pose.Aim:
-                    torsoAngle = new Vector3(4f + breath * 0.5f, 0f, 0f);
-                    headAngle = new Vector3(2f, 0f, 0f);
-                    left = new Limb(80f, 9f, 14f);
-                    right = new Limb(80f, -9f, 14f);
-                    break;
                 case Pose.Shamble:
                     torsoAngle = new Vector3(20f + breath * 2f, 8f + sway * 6f, 4f + sway * 5f);
                     headAngle = new Vector3(4f, -10f, -14f + Mathf.Sin(time * 0.9f) * 8f);
@@ -151,6 +146,12 @@ namespace ZombieGame
                     headAngle = new Vector3(-26f, 0f, 0f);
                     left = new Limb(62f, 10f, 6f);
                     right = new Limb(56f, -10f, 6f);
+                    break;
+                case Pose.Hurt:
+                    torsoAngle = new Vector3(-24f, 14f, 0f);
+                    headAngle = new Vector3(-18f, 20f, 0f);
+                    left = new Limb(34f, -34f, 50f);
+                    right = new Limb(22f, 40f, 44f);
                     break;
                 case Pose.Dead:
                     torsoAngle = Vector3.zero;

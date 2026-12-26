@@ -7,12 +7,12 @@ def group(P, kind, chunk=400000):
     K = None; out = []
     for s in range(0, len(P), chunk): G = person(P[s:s+chunk], kind); K = list(G); out.append(np.argmin(np.stack(list(G.values())), 0))
     return np.concatenate(out), K
-def paint(P, N, kind, top=None, pants=None, hair=None):
-    g, K = group(P, kind); P = P*V(-1,1,1) if kind == 'zombiew' else P; z = kind != 'player'; col = np.zeros((len(P),3), F); big = fbm(P, 5, 3, 1); mid = fbm(P, 22, 3, 2); fine = noise(P, 260, 3); y = P[:,1]; Q = mir(P)
+def paint(P, N, kind, top=None, pants=None, hair=None, **colors):
+    g, K = group(P, kind); P = P*V(-1,1,1) if kind in ('zombiew', 'woman') else P; z = kind.startswith('zombie'); col = np.zeros((len(P),3), F); big = fbm(P, 5, 3, 1); mid = fbm(P, 22, 3, 2); fine = noise(P, 260, 3); y = P[:,1]; Q = mir(P)
     for i, k in enumerate(K):
         m = g == i
         if not m.any(): continue
-        b = {'ztop': top, 'zpants': pants, 'hair': hair}.get(k); b = C(*b) if b is not None else BASE['z'+k if z and k in ('skin','eye') else k]; c = np.tile(b, (m.sum(),1)); p = P[m]; f = fine[m][:,None]; mm = mid[m][:,None]; bb = big[m][:,None]
+        b = {'ztop': top, 'zpants': pants, 'hair': hair, **colors}.get(k); b = C(*b) if b is not None else BASE['z'+k if z and k in ('skin','eye') else k]; c = np.tile(b, (m.sum(),1)); p = P[m]; f = fine[m][:,None]; mm = mid[m][:,None]; bb = big[m][:,None]
         if k in ('jacket','jacket2','ztop','zpants','jeans','pack','pack2','roll','hat'): c = c*(1+.10*mm+.10*bb+.07*f)
         if k == 'jeans': c = c*(1+.35*np.exp(-((p[:,1]-.53)/.09)**2)*(N[m][:,2] > .2)*(.6+mid[m]))[:,None]
         if k in ('boot','strap'): c = c*(1+.25*mm+.1*f); c = c+(C(150,112,78)-c)*np.clip(mm*.8-.25, 0, .5)
@@ -33,5 +33,4 @@ def paint(P, N, kind, top=None, pants=None, hair=None):
     return np.clip(col, 0, 1)
 if __name__ == '__main__':
     import sys
-    LOOK = {'player': {}, 'zombie': {}}
     for kind in sys.argv[1:]: d = np.load(kind+'_hi.npz'); np.save(kind+'_col.npy', paint(d['v'], d['n'], kind))

@@ -32,12 +32,11 @@ namespace ZombieGame
         public static bool Run =>
             TouchControls.Run || (Keyboard.current != null && Keyboard.current.shiftKey.isPressed);
 
-        /// <summary>右クリックを押している間、または右スティックを倒している間は構える。</summary>
-        public static bool Aim =>
-            AimStick != Vector2.zero || (Mouse.current != null && Mouse.current.rightButton.isPressed);
-
-        /// <summary>右スティックで構えている方向。xが画面の右、yが画面の上。使っていないときは長さ0。</summary>
-        public static Vector2 AimStick => TouchControls.Aim;
+        /// <summary>左クリックかSpaceを押している間、または画面の右半分に触れている間は攻撃する。</summary>
+        public static bool Attack =>
+            TouchControls.Attack
+            || (!TouchControls.RecentlyTouched && Mouse.current != null && Mouse.current.leftButton.isPressed)
+            || (Keyboard.current != null && Keyboard.current.spaceKey.isPressed);
 
         /// <summary>決定。タップ、左クリック、Enter、Spaceのどれかを押した瞬間だけtrue。</summary>
         public static bool Confirm =>
@@ -45,10 +44,6 @@ namespace ZombieGame
             || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
             || (Keyboard.current != null
                 && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame));
-
-        /// <summary>マウスカーソルの位置 (画面左下が原点のピクセル座標)。</summary>
-        public static Vector2 PointerPosition =>
-            Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
 
         /// <summary>
         /// ホイールの回転かズームボタン。奥に回すか「+」を押すとプラス。

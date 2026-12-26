@@ -1,6 +1,6 @@
 # 見た目の作り方
 
-`Assets` の `Models`、`Textures`、`Materials`、`Main.unity`、`Zombie.prefab` は、ここにあるスクリプトで作っている。Unityはこのフォルダを読まないので、ゲームを動かすだけなら必要ない。
+`Assets` の `Models`、`Textures`、`Materials`、`Main.unity`、`Human.prefab`、`Zombie.prefab` は、ここにあるスクリプトで作っている。Unityはこのフォルダを読まないので、ゲームを動かすだけなら必要ない。
 
 ## 作り直す
 
@@ -12,7 +12,7 @@ python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
 
 Blenderは `bpy` としてPythonに入るので、別にインストールしなくてよい。途中のファイルは `work/` にできる (Gitには入れない)。
 
-**`unity.py` は `Main.unity` と `Zombie.prefab` を丸ごと書き直す。** Unityエディタで変えた内容は消えるので、エディタで手を入れたあとは実行しないこと。
+**`unity.py` は `Main.unity` と、`Human.prefab`、`Zombie.prefab` を丸ごと書き直す。** Unityエディタで変えた内容は消えるので、エディタで手を入れたあとは実行しないこと。
 
 ## ファイル
 
@@ -26,7 +26,7 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 | `atlas.py` | 小物と家具を1枚の画像にまとめる |
 | `layout.py` | **何をどこに置くか。** 当たり判定もここで決める |
 | `town.py` | 町を1つに組み立て、空の光と照り返しを焼き付ける |
-| `unity.py` | Unityのファイルに書き出す |
+| `unity.py` | Unityのファイルに書き出す。人間とゾンビの人数、位置、強さもここで決める |
 
 ## 物を動かすとき
 

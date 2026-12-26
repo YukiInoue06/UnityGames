@@ -8,12 +8,15 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 721120318675946989}
+  - component: {fileID: 204429692514722406}
   - component: {fileID: 342615110721981658}
   - component: {fileID: 365207960618471121}
   - component: {fileID: 942072971620648211}
   - component: {fileID: 1050366791400033681}
   - component: {fileID: 275753619941542063}
+  - component: {fileID: 1129215581446350472}
+  - component: {fileID: 196415174846622853}
+  - component: {fileID: 858393347005911453}
   - component: {fileID: 1043610610685065503}
   m_Layer: 2
   m_Name: Zombie
@@ -22,7 +25,7 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &721120318675946989
+--- !u!4 &204429692514722406
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -125,15 +128,12 @@ MonoBehaviour:
   viewDistance: 9
   viewAngle: 120
   senseDistance: 1.5
-  memoryTime: 6
   wanderSpeed: 0.8
-  chaseSpeed: 3.2
   wanderRadius: 5
-  attackRange: 1.2
-  attackWindup: 0.7
   lungeSpeed: 2.6
-  attackDuration: 1.4
-  attackDamage: 15
+  chaseSpeed: 2.6
+  memoryTime: 6
+  angerTime: 8
   body: {fileID: 275753619941542063}
 --- !u!114 &275753619941542063
 MonoBehaviour:
@@ -163,6 +163,49 @@ MonoBehaviour:
   - {fileID: 121399644774773559}
   - {fileID: 36763366101064510}
   sharpness: 16
+--- !u!114 &1129215581446350472
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 849162754939174053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c542c67f2a323afd0a2d5392ee4cc6e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  team: 0
+  maxHealth: 100
+--- !u!114 &196415174846622853
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 849162754939174053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8602ec8b9e84bc68d112d24a1d609555, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  range: 1.2
+  windup: 0.7
+  duration: 1.4
+  damage: 15
+--- !u!114 &858393347005911453
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 849162754939174053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d528e5007cfc378963a06859427d0f1f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  body: {fileID: 275753619941542063}
 --- !u!114 &1043610610685065503
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -172,7 +215,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 849162754939174053}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f54dc5c2710e59494f16729564c2045f, type: 3}
+  m_Script: {fileID: 11500000, guid: 64b9475751820301e3714c794299902d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   body: {fileID: 766120849251401845}
@@ -221,7 +264,7 @@ Transform:
   m_Children:
   - {fileID: 369754263121002787}
   - {fileID: 840984248888494554}
-  m_Father: {fileID: 721120318675946989}
+  m_Father: {fileID: 204429692514722406}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &336136634602495559
 GameObject:

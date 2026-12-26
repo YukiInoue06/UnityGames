@@ -3,20 +3,25 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// プレイヤーの移動と向き。
-    /// 普段は進む方向を向き、構えている間はカーソルか右スティックの方を向いたまま動く。
+    /// プレイヤーが動かすゾンビ。進む方向を向いて動き、近くの相手に飛びかかって殴る。
+    /// 人間が届く所にいるときは人間を、いなければ他のゾンビをねらう。
     /// </summary>
-    [RequireComponent(typeof(CharacterController), typeof(PlayerHealth))]
+    [RequireComponent(typeof(CharacterController), typeof(Health), typeof(MeleeAttack))]
     public class PlayerController : MonoBehaviour
     {
-        private const float FallTime = 0.4f;
-        // 倒れたときに体が地面に埋まらないように、体の厚みの半分だけ持ち上げる
-        private const float LyingHeight = 0.16f;
+        private const float ChestHeight = 1.1f;
 
         [Header("速さ (m/秒)")]
         [SerializeField] private float walkSpeed = 2.5f;
         [SerializeField] private float runSpeed = 5f;
-        [SerializeField] private float aimSpeed = 1.5f;
+        [Tooltip("殴りながら踏み込む速さ")]
+        [SerializeField] private float lungeSpeed = 5f;
+
+        [Header("ねらい")]
+        [Tooltip("この距離 (m) までの相手に、自動で向き直って飛びかかる")]
+        [SerializeField] private float aimDistance = 2.4f;
+        [Tooltip("自動でねらう範囲の角度 (度)。正面を中心に、左右に半分ずつ")]
+        [SerializeField, Range(0f, 360f)] private float aimAngle = 220f;
 
         [Header("動きの滑らかさ")]
         [Tooltip("目標の速さに近づく勢い (m/秒^2)。小さいほど動き出しと停止が重くなる")]
@@ -30,46 +35,84 @@ namespace ZombieGame
         [SerializeField] private BodyAnimator body;
 
         private CharacterController controller;
-        private PlayerHealth health;
+        private Health health;
+        private MeleeAttack attack;
         private Vector3 horizontalVelocity;
         private float verticalSpeed;
-        private float fallProgress;
-        private Vector3 standingPosition;
-        private Quaternion standingRotation;
-
-        /// <summary>右クリックで構えている間はtrue。</summary>
-        public bool IsAiming { get; private set; }
 
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
-            health = GetComponent<PlayerHealth>();
+            health = GetComponent<Health>();
+            attack = GetComponent<MeleeAttack>();
             if (viewCamera == null) viewCamera = Camera.main;
         }
 
         private void Update()
         {
-            if (health.IsDead)
+            if (health.IsDead) return;
+
+            Vector3 moveDirection = ScreenToGround(GameInput.Move);
+            if (GameInput.Attack && !attack.IsActive) attack.Begin(FindTarget());
+
+            if (attack.IsActive)
             {
-                IsAiming = false;
-                body.CurrentPose = BodyAnimator.Pose.Dead;
-                FallDown();
+                ContinueAttack(moveDirection);
                 return;
             }
 
-            IsAiming = GameInput.Aim;
-            body.CurrentPose = IsAiming ? BodyAnimator.Pose.Aim : BodyAnimator.Pose.Stand;
-
-            Vector3 moveDirection = ScreenToGround(GameInput.Move);
-            Move(moveDirection * CurrentSpeed());
-            Turn(IsAiming ? AimDirection() : moveDirection);
+            bool running = GameInput.Run && moveDirection != Vector3.zero;
+            body.CurrentPose = running ? BodyAnimator.Pose.Reach : BodyAnimator.Pose.Shamble;
+            Move(moveDirection * (running ? runSpeed : walkSpeed));
+            Turn(moveDirection);
         }
 
-        // 構えている間は走れない
-        private float CurrentSpeed()
+        private void ContinueAttack(Vector3 moveDirection)
         {
-            if (IsAiming) return aimSpeed;
-            return GameInput.Run ? runSpeed : walkSpeed;
+            // 空振りになりそうなら、振り下ろすまでの間に近づいた相手をねらい直す
+            if (attack.IsWindingUp && attack.Target == null) attack.Target = FindTarget();
+
+            Vector3 velocity = moveDirection * walkSpeed;
+            if (attack.IsWindingUp && attack.Target != null)
+            {
+                Vector3 offset = health.OffsetTo(attack.Target);
+                velocity = offset.magnitude > MeleeAttack.ClosestDistance ? offset.normalized * lungeSpeed : Vector3.zero;
+                moveDirection = offset;
+            }
+
+            Move(velocity);
+            Turn(moveDirection);
+            attack.Tick();
+            body.CurrentPose = attack.Pose;
+        }
+
+        // 近くて正面にいる相手ほど選ばれやすい。ゾンビは、ねらえる人間がいないときだけ選ぶ
+        private Health FindTarget()
+        {
+            Health best = null;
+            float bestScore = float.PositiveInfinity;
+            for (int i = 0; i < Health.All.Count; i++)
+            {
+                Health other = Health.All[i];
+                if (other == health || other.IsDead) continue;
+
+                Vector3 offset = health.OffsetTo(other);
+                float angle = Vector3.Angle(transform.forward, offset);
+                if (offset.magnitude > aimDistance || angle > aimAngle * 0.5f || IsBehindWall(other)) continue;
+
+                float score = offset.magnitude + angle / 90f + (other.Team == Team.Human ? 0f : 100f);
+                if (score >= bestScore) continue;
+                best = other;
+                bestScore = score;
+            }
+
+            return best;
+        }
+
+        private bool IsBehindWall(Health other)
+        {
+            return Physics.Linecast(
+                transform.position + Vector3.up * ChestHeight, other.transform.position + Vector3.up * ChestHeight);
         }
 
         // 画面の上下左右を、カメラの向きに合わせて地面の上の方向に直す
@@ -93,46 +136,11 @@ namespace ZombieGame
 
         private void Turn(Vector3 direction)
         {
-            // 入力がないときや、カーソルが足元にあるときは今の向きを保つ
+            // 入力がないときは今の向きを保つ
             if (direction.sqrMagnitude < 0.01f) return;
 
             transform.rotation = Quaternion.RotateTowards(
                 transform.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.deltaTime);
-        }
-
-        // 向いている方へ、うつぶせに倒れる
-        private void FallDown()
-        {
-            if (controller.enabled)
-            {
-                // 当たり判定は立った姿勢のものなので、残しておくと倒れた体が地面から押し上げられる
-                controller.enabled = false;
-                standingPosition = transform.position;
-                standingRotation = transform.rotation;
-            }
-
-            fallProgress = Mathf.MoveTowards(fallProgress, 1f, Time.deltaTime / FallTime);
-            transform.SetPositionAndRotation(
-                standingPosition + Vector3.up * (LyingHeight * fallProgress),
-                Quaternion.Slerp(standingRotation, standingRotation * Quaternion.Euler(90f, 0f, 0f), fallProgress));
-        }
-
-        private Vector3 AimDirection()
-        {
-            Vector2 stick = GameInput.AimStick;
-            return stick != Vector2.zero ? ScreenToGround(stick) : DirectionToPointer();
-        }
-
-        // プレイヤーの足元の高さで、カーソルが指している地面への方向
-        private Vector3 DirectionToPointer()
-        {
-            Ray ray = viewCamera.ScreenPointToRay(GameInput.PointerPosition);
-            Plane ground = new Plane(Vector3.up, transform.position);
-            if (!ground.Raycast(ray, out float distance)) return Vector3.zero;
-
-            Vector3 direction = ray.GetPoint(distance) - transform.position;
-            direction.y = 0f;
-            return direction;
         }
     }
 }
