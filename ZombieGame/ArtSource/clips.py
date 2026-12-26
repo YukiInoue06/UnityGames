@@ -91,7 +91,7 @@ def build():
     C['HumanIdle'] = front(curl(loop(take('139_02', .5, 7.5, 0), 3.5, 6), 22, 78), 26).add('Right Hand', x=12)
     C['HumanWalk'] = curl(fit(cycle('07_01', .5, 1.1), 1.3), 22, 78).add('Right Hand', x=30); C['HumanRun'] = curl(fit(cycle('09_01', .37, .75), 3.6), 40, 78)
     s = strike('124_07', 1.6, 3.6, ((0,2.33),(.25,2.52),(.4,2.72),(HIT,2.85),(.62,2.97),(.8,3.16),(1,3.4))); C['HumanSwing'] = above(grip(curl(aim(s, 'Right', .05), 75, 78), 1))
-    C['HumanReady'] = grip(curl(loop(take('124_07', 1.0, 2.35, 0), .8, 1.25).resample(110, True), 75, 78), 1)
+    C['HumanReady'] = grip(curl(loop(take('124_07', 1.0, 2.35, 0), .8, 1.25).resample(110, True), 75, 78), 1); C['HumanReady'].speed = 0
     for k, m in C.items():          # 記録に残った細かな震えをならし、足を地面に合わせる
         if hasattr(m, 'speed'): m.smooth(5 if 'Idle' in k or 'Ready' in k else 1.2, loop=True); m.hips = np.stack([gaussian_filter1d(m.hips[:,i], 5 if 'Idle' in k or 'Ready' in k else 1, mode='wrap') for i in range(3)], 1); plant(m)
     # ---- 共通 ----
