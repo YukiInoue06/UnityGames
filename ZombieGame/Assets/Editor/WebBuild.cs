@@ -16,6 +16,9 @@ namespace ZombieGame.EditorTools
         [MenuItem("ZombieGame/Webビルド")]
         public static void Build()
         {
+            // iPhoneがそのまま読める圧縮形式にする (既定のDXTだと、読み込み時に展開されてメモリを4倍以上使う)
+            EditorUserBuildSettings.webGLBuildSubtarget = WebGLTextureSubtarget.ASTC;
+
             BuildReport report = BuildPipeline.BuildPlayer(
                 EditorBuildSettings.scenes, OutputPath, BuildTarget.WebGL, BuildOptions.None);
 

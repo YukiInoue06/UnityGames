@@ -1,0 +1,36 @@
+"""高精細な原型 → 軽いモデル。色・凹凸・陰影を画像に焼き付け、骨の重みを計算する。"""
+import bpy, numpy as np, sys, math, time
+from sdf import *; import paint as pt
+kind, faces, size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); LOOKS = {'player': [{}], 'zombiew': [dict(top=(70,104,100), pants=(66,64,74), hair=(74,50,34)), dict(top=(158,128,66), pants=(58,66,92), hair=(34,30,30)), dict(top=(142,130,134), pants=(96,60,58), hair=(146,116,74))], 'zombie': [dict(top=(164,158,142), pants=(76,72,80), hair=(62,46,34)), dict(top=(112,50,42), pants=(62,76,104), hair=(120,92,56)), dict(top=(72,92,108), pants=(104,88,66), hair=(36,32,30))]}[kind]
+t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; d = np.load(kind+'_hi.npz'); v, f, n = d['v'], d['f'][:,::-1].copy(), d['n']; sw = [0,2,1]
+from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components          # 小さな破片と、中の空洞を捨てる
+_, cc = connected_components(coo_matrix((np.ones(len(f)*2), (np.r_[f[:,0],f[:,1]], np.r_[f[:,1],f[:,2]])), shape=(len(v),)*2), directed=False); vol = np.bincount(cc[f[:,0]], np.einsum('ij,ij->i', v[f[:,0]], np.cross(v[f[:,1]], v[f[:,2]]))/6); sg = np.sign(vol[np.argmax(np.abs(vol))]); ok = vol*sg > 2e-6; print('parts', len(vol), 'kept', ok.sum(), np.round(np.sort(np.abs(vol))[-5:], 5)); keep = ok[cc]; ix = np.cumsum(keep)-1; f = ix[f[keep[f[:,0]]]]; v, n = v[keep], n[keep]
+m = bpy.data.meshes.new('hi'); m.vertices.add(len(v)); m.vertices.foreach_set('co', v[:,sw].ravel()); m.loops.add(f.size); m.loops.foreach_set('vertex_index', f.ravel().astype('i4')); m.polygons.add(len(f)); m.polygons.foreach_set('loop_start', np.arange(0, f.size, 3, dtype='i4')); m.update(calc_edges=True); m.shade_smooth(); hi = bpy.data.objects.new('hi', m); s.collection.objects.link(hi)
+for i, L in enumerate(LOOKS): c = pt.paint(v, n, kind, **L); lin = np.where(c <= .04045, c/12.92, ((c+.055)/1.055)**2.4); a = m.color_attributes.new(f'C{i}', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.concatenate([lin, np.ones((len(c),1))], 1).astype('f4').ravel())
+lo = hi.copy(); lo.data = m.copy(); lo.name = 'lo'; s.collection.objects.link(lo); bpy.context.view_layer.objects.active = lo; lo.select_set(True); hi.select_set(False)
+g = lo.vertex_groups.new(name='w'); w = 1-.0*v[:,1]; hd = (v[:,1] > 1.53) & (v[:,2] > -.0); 
+for sel, x in ((hd, .25), (~hd, 1.)): g.add(np.flatnonzero(sel).tolist(), x, 'REPLACE')
+md = lo.modifiers.new('d', 'DECIMATE'); md.ratio = faces/len(f); md.vertex_group = 'w'; md.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
+for a in list(lo.data.color_attributes): lo.data.color_attributes.remove(a)
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.delete_loose(); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.004, area_weight=.2); bpy.ops.object.mode_set(mode='OBJECT'); lo.data.shade_smooth(); print('lo', len(lo.data.polygons), f'{time.time()-t0:.0f}s', flush=True)
+s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; b = s.render.bake; b.use_selected_to_active = True; b.cage_extrusion = .014; b.max_ray_distance = .03; b.margin = 8; b.use_clear = True; s.view_settings.view_transform = 'Standard'
+M = bpy.data.materials.new('lo'); M.use_nodes = True; T = M.node_tree; tex = T.nodes.new('ShaderNodeTexImage'); T.nodes.active = tex; lo.data.materials.clear(); lo.data.materials.append(M); H = bpy.data.materials.new('hi'); H.use_nodes = True; N = H.node_tree; em = N.nodes.new('ShaderNodeEmission'); vc = N.nodes.new('ShaderNodeVertexColor'); N.links.new(vc.outputs[0], em.inputs[0]); N.links.new(em.outputs[0], N.nodes['Material Output'].inputs[0]); m.materials.append(H)
+hi.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo
+def bake(name, typ, data, spp): im = bpy.data.images.new(name, size, size, is_data=data, float_buffer=False); im.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; tex.image = im; s.cycles.samples = spp; bpy.ops.object.bake(type=typ); a = np.empty(size*size*4, 'f4'); im.pixels.foreach_get(a); print(name, f'{time.time()-t0:.0f}s', flush=True); return a.reshape(size, size, 4)[::-1,:,:3]
+from PIL import Image
+sv = lambda a, p: Image.fromarray((np.clip(a, 0, 1)*255+.5).astype('u1')).save(p)
+nm = bake('N', 'NORMAL', True, 1); sv(nm, f'{kind}_n.png'); w = bpy.data.worlds.new('w'); s.world = w; w.light_settings.distance = .35; ao = bake('AO', 'AO', True, 24); ao = ao[...,:1]; from scipy.ndimage import gaussian_filter; ao = gaussian_filter(ao, (.8,.8,0)); ao = np.clip(ao*1.12, 0, 1); sv(np.repeat(ao, 3, 2), f'{kind}_ao.png')
+for i in range(len(LOOKS)):
+    vc.layer_name = f'C{i}'; c = bake(f'C{i}', 'EMIT', False, 4)
+    if c.max() <= 1: sv(np.concatenate([c, ao], 2), f'{kind}{i+1}.png')
+# ---- 書き出し: 面の角ごとの UV を頂点に分け、骨の重みを付ける ----
+L = lo.data; L.calc_loop_triangles(); nl = len(L.loops); vi = np.empty(nl, 'i4'); L.loops.foreach_get('vertex_index', vi); uv = np.empty(nl*2, 'f4'); L.uv_layers.active.data.foreach_get('uv', uv); co = np.empty(len(L.vertices)*3, 'f4'); L.vertices.foreach_get('co', co); no = np.empty(nl*3, 'f4'); L.corner_normals.foreach_get('vector', no); L.calc_tangents(); tg = np.empty(nl*3, 'f4'); L.loops.foreach_get('tangent', tg); bs = np.empty(nl, 'f4'); L.loops.foreach_get('bitangent_sign', bs); tr = np.empty(len(L.loop_triangles)*3, 'i4'); L.loop_triangles.foreach_get('loops', tr)
+key = np.concatenate([co.reshape(-1,3)[vi][:,sw], no.reshape(-1,3)[:,sw], uv.reshape(-1,2), tg.reshape(-1,3)[:,sw], -bs[:,None]], 1).round(5); q, inv = np.unique(key, axis=0, return_inverse=True); P = q[:,:3].astype(F); tri = inv.ravel()[tr].reshape(-1,3)[:,::-1]
+J = {k: np.array(p) for k, (_, p) in JOINTS.items()}; names = list(J); WRs = V(*WR); seg = {'Hips': ((0,.86,0),(0,.97,0),.13), 'Torso': ((0,1.06,0),(0,1.4,0),.13), 'Head': ((0,1.545,0),(0,1.75,0),.07)}
+for nme, sg in (('Left',-1),('Right',1)): x = V(sg,1,1); seg[nme+' Upper Arm'] = (V(*SH)*x+AD*x*.04, V(*EL)*x, .06); seg[nme+' Lower Arm'] = (V(*EL)*x, (V(*WR)+AD*.15)*x, .05); seg[nme+' Upper Leg'] = (V(*HIP)*x-V(0,.05,0), V(*KN)*x, .075); seg[nme+' Lower Leg'] = (V(*KN)*x, V(*AK)*x-V(0,.06,-.02), .055)
+D = np.stack([cone(P, *[tuple(e) for e in seg[k][:2]], seg[k][2], seg[k][2]) for k in names], 1); gi, K = pt.group(P, kind)
+for i, k in enumerate(names):
+    if 'Left' in k: D[P[:,0] > .02, i] = 9
+    if 'Right' in k: D[P[:,0] < -.02, i] = 9
+W = np.exp(-(D-D.min(1, keepdims=True))/.02); rigid = {'pack','pack2','roll','roll2'}; r = np.isin(gi, [K.index(k) for k in K if k in rigid]) & (P[:,2] < -.1); W[r] = np.eye(len(names))[names.index('Torso')]; hd = np.isin(gi, [K.index(k) for k in K if k in {'hat','hair','beard','brow','eye','teeth'}]) | (P[:,1] > 1.57); W[hd] = np.eye(len(names))[names.index('Head')]
+o = np.argsort(-W, 1)[:,:4]; w4 = np.take_along_axis(W, o, 1); w4 /= w4.sum(1, keepdims=True); np.savez(kind+'_lo.npz', P=P, N=q[:,3:6], U=q[:,6:8], X=q[:,8:12], T=tri, B=o, W=w4, names=names, J=np.array([J[k] for k in names]), parent=[names.index(JOINTS[k][0]) if JOINTS[k][0] else -1 for k in names]); print(kind, 'verts', len(P), 'tris', len(tri), f'{time.time()-t0:.0f}s')
