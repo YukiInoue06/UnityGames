@@ -9,6 +9,10 @@ namespace ZombieGame
     [RequireComponent(typeof(CharacterController), typeof(PlayerHealth))]
     public class PlayerController : MonoBehaviour
     {
+        private const float FallTime = 0.4f;
+        // 倒れたときに体が地面に埋まらないように、体の半径の分だけ持ち上げる
+        private const float LyingHeight = 0.3f;
+
         [Header("速さ (m/秒)")]
         [SerializeField] private float walkSpeed = 2.5f;
         [SerializeField] private float runSpeed = 5f;
@@ -28,7 +32,9 @@ namespace ZombieGame
         private PlayerHealth health;
         private Vector3 horizontalVelocity;
         private float verticalSpeed;
-        private Quaternion? lyingRotation;
+        private float fallProgress;
+        private Vector3 standingPosition;
+        private Quaternion standingRotation;
 
         /// <summary>右クリックで構えている間はtrue。</summary>
         public bool IsAiming { get; private set; }
@@ -45,7 +51,6 @@ namespace ZombieGame
             if (health.IsDead)
             {
                 IsAiming = false;
-                Move(Vector3.zero);
                 FallDown();
                 return;
             }
@@ -95,9 +100,18 @@ namespace ZombieGame
         // 向いている方へ、うつぶせに倒れる
         private void FallDown()
         {
-            lyingRotation ??= Quaternion.Euler(90f, transform.eulerAngles.y, 0f);
-            transform.rotation = Quaternion.RotateTowards(
-                transform.rotation, lyingRotation.Value, 240f * Time.deltaTime);
+            if (controller.enabled)
+            {
+                // 当たり判定は立った姿勢のものなので、残しておくと倒れた体が地面から押し上げられる
+                controller.enabled = false;
+                standingPosition = transform.position;
+                standingRotation = transform.rotation;
+            }
+
+            fallProgress = Mathf.MoveTowards(fallProgress, 1f, Time.deltaTime / FallTime);
+            transform.SetPositionAndRotation(
+                standingPosition + Vector3.up * (LyingHeight * fallProgress),
+                Quaternion.Slerp(standingRotation, standingRotation * Quaternion.Euler(90f, 0f, 0f), fallProgress));
         }
 
         private Vector3 AimDirection()
