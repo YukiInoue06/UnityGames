@@ -24,12 +24,12 @@ namespace ZombieGame
 
         private void Update()
         {
+            TouchControls.Hidden = player.IsDead;
             if (CanRetry && GameInput.Confirm) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
         private void OnGUI()
         {
-            GUI.depth = -1; // タッチ操作の表示より手前に描く
             if (Event.current.type != EventType.Repaint) return;
 
             if (player.IsDead)

@@ -26,6 +26,9 @@ namespace ZombieGame
         /// <summary>ズームボタンを押した瞬間だけ1 (拡大) か-1 (縮小)。</summary>
         public static float Zoom { get; private set; }
 
+        /// <summary>trueの間はスティックとボタンを描かない。タップは受け付ける。</summary>
+        public static bool Hidden { get; set; }
+
         /// <summary>画面のどこかに新しく指が触れた瞬間だけtrue。</summary>
         public static bool Tapped { get; private set; }
 
@@ -54,7 +57,7 @@ namespace ZombieGame
         {
             Move = Aim = Vector2.zero;
             Zoom = 0f;
-            Tapped = false;
+            Tapped = Hidden = false;
             DontDestroyOnLoad(new GameObject(nameof(TouchControls), typeof(TouchControls)));
         }
 
@@ -135,7 +138,7 @@ namespace ZombieGame
 
         private void OnGUI()
         {
-            if (!visible || Event.current.type != EventType.Repaint) return;
+            if (!visible || Hidden || Event.current.type != EventType.Repaint) return;
 
             Rect safe = Screen.safeArea;
             float margin = StickRadius * 1.6f;

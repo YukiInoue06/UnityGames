@@ -17,6 +17,8 @@ namespace ZombieGame
         private const float PlayerChestHeight = 1.1f;
         // 体がめり込まないように、これより近くへは踏み込まない
         private const float ClosestDistance = 0.9f;
+        // 腕を振り下ろした姿勢を見せておく時間
+        private const float StrikeTime = 0.3f;
 
         [Header("見つける")]
         [Tooltip("見える距離 (m)")]
@@ -47,8 +49,7 @@ namespace ZombieGame
         [SerializeField] private int attackDamage = 15;
 
         [Header("見た目")]
-        [SerializeField] private Transform model;
-        [SerializeField] private Transform arms;
+        [SerializeField] private BodyAnimator body;
 
         private NavMeshAgent agent;
         private PlayerHealth player;
@@ -58,12 +59,10 @@ namespace ZombieGame
         private float nextWanderTime;
         private float attackStartTime;
         private bool attackLanded;
-        private float swayOffset;
 
         private void Start()
         {
             player = FindAnyObjectByType<PlayerHealth>();
-            swayOffset = Random.value * 10f;
             nextWanderTime = Time.time + Random.Range(0f, 3f);
 
             // NavMeshができる前に有効だとエラーになるので、プレハブでは無効にしてある
@@ -221,30 +220,23 @@ namespace ZombieGame
                 transform.rotation, Quaternion.LookRotation(direction), agent.angularSpeed * Time.deltaTime);
         }
 
-        // 気づくと腕を前に上げる。攻撃では体を反らしてから前に倒す
         private void Animate()
         {
-            float armAngle = state == State.Wander ? 75f : 0f;
-            float lean = 0f;
-            if (state == State.Attack)
+            switch (state)
             {
-                float elapsed = Time.time - attackStartTime;
-                if (elapsed < attackWindup)
-                {
-                    armAngle = -50f;
-                    lean = -15f;
-                }
-                else if (elapsed < attackWindup + 0.25f)
-                {
-                    armAngle = 20f;
-                    lean = 30f;
-                }
+                case State.Wander:
+                    body.CurrentPose = BodyAnimator.Pose.Shamble;
+                    break;
+                case State.Chase:
+                    body.CurrentPose = BodyAnimator.Pose.Reach;
+                    break;
+                case State.Attack:
+                    float elapsed = Time.time - attackStartTime;
+                    if (elapsed < attackWindup) body.CurrentPose = BodyAnimator.Pose.Windup;
+                    else if (elapsed < attackWindup + StrikeTime) body.CurrentPose = BodyAnimator.Pose.Strike;
+                    else body.CurrentPose = BodyAnimator.Pose.Reach;
+                    break;
             }
-
-            float sway = Mathf.Sin((Time.time + swayOffset) * 6f) * 5f * Mathf.Clamp01(agent.velocity.magnitude);
-            float blend = 1f - Mathf.Exp(-15f * Time.deltaTime);
-            arms.localRotation = Quaternion.Slerp(arms.localRotation, Quaternion.Euler(armAngle, 0f, 0f), blend);
-            model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.Euler(lean, 0f, sway), blend);
         }
     }
 }

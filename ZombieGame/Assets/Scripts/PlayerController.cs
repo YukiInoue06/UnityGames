@@ -10,8 +10,8 @@ namespace ZombieGame
     public class PlayerController : MonoBehaviour
     {
         private const float FallTime = 0.4f;
-        // 倒れたときに体が地面に埋まらないように、体の半径の分だけ持ち上げる
-        private const float LyingHeight = 0.3f;
+        // 倒れたときに体が地面に埋まらないように、体の厚みの半分だけ持ち上げる
+        private const float LyingHeight = 0.16f;
 
         [Header("速さ (m/秒)")]
         [SerializeField] private float walkSpeed = 2.5f;
@@ -27,6 +27,7 @@ namespace ZombieGame
 
         [Header("参照")]
         [SerializeField] private Camera viewCamera;
+        [SerializeField] private BodyAnimator body;
 
         private CharacterController controller;
         private PlayerHealth health;
@@ -51,11 +52,13 @@ namespace ZombieGame
             if (health.IsDead)
             {
                 IsAiming = false;
+                body.CurrentPose = BodyAnimator.Pose.Dead;
                 FallDown();
                 return;
             }
 
             IsAiming = GameInput.Aim;
+            body.CurrentPose = IsAiming ? BodyAnimator.Pose.Aim : BodyAnimator.Pose.Stand;
 
             Vector3 moveDirection = ScreenToGround(GameInput.Move);
             Move(moveDirection * CurrentSpeed());
