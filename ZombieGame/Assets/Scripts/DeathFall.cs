@@ -70,6 +70,9 @@ namespace ZombieGame
             Rigidbody mass = item.gameObject.AddComponent<Rigidbody>();
             mass.linearVelocity = body.Velocity * 0.6f + Vector3.up;
             mass.angularVelocity = Random.insideUnitSphere * 6f;
+            // 細長いので、軸のまわりに速く回ると、コマのように斜めに立ったまま倒れなくなる
+            mass.maxAngularVelocity = 7f;
+            mass.angularDamping = 1.5f;
 
             // 地面に落ち着いたら、ただの置き物にする
             Destroy(mass, 3f);
