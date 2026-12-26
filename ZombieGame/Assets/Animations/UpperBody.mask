@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!319 &31900000
+AvatarMask:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: UpperBody
+  m_Mask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
+  m_Elements:
+  - m_Path: 
+    m_Weight: 1
+  - m_Path: Hips
+    m_Weight: 0
+  - m_Path: Hips/Spine
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Neck
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Neck/Head
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Left Shoulder
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Left Shoulder/Left Upper Arm
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Left Shoulder/Left Upper Arm/Left Lower Arm
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Left Shoulder/Left Upper Arm/Left Lower Arm/Left Hand
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Left Shoulder/Left Upper Arm/Left Lower Arm/Left Hand/Left Fingers
+    m_Weight: 1
+  - m_Path: Hips/Left Upper Leg
+    m_Weight: 0
+  - m_Path: Hips/Left Upper Leg/Left Lower Leg
+    m_Weight: 0
+  - m_Path: Hips/Left Upper Leg/Left Lower Leg/Left Foot
+    m_Weight: 0
+  - m_Path: Hips/Left Upper Leg/Left Lower Leg/Left Foot/Left Toes
+    m_Weight: 0
+  - m_Path: Hips/Spine/Chest/Right Shoulder
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Right Shoulder/Right Upper Arm
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Right Shoulder/Right Upper Arm/Right Lower Arm
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Right Shoulder/Right Upper Arm/Right Lower Arm/Right Hand
+    m_Weight: 1
+  - m_Path: Hips/Spine/Chest/Right Shoulder/Right Upper Arm/Right Lower Arm/Right Hand/Right Fingers
+    m_Weight: 1
+  - m_Path: Hips/Right Upper Leg
+    m_Weight: 0
+  - m_Path: Hips/Right Upper Leg/Right Lower Leg
+    m_Weight: 0
+  - m_Path: Hips/Right Upper Leg/Right Lower Leg/Right Foot
+    m_Weight: 0
+  - m_Path: Hips/Right Upper Leg/Right Lower Leg/Right Foot/Right Toes
+    m_Weight: 0

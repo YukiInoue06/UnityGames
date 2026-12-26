@@ -30,7 +30,7 @@ namespace ZombieGame
         private float nextFleeTime;
         private float nextAttackTime;
 
-        protected override BodyAnimator.Pose Think()
+        protected override Health Think()
         {
             Health seen = FindNearest(Team.Zombie, threat != null);
             if (seen != null)
@@ -42,7 +42,7 @@ namespace ZombieGame
                     nextAttackTime = Time.time + attackInterval;
                     nextFleeTime = 0f; // 殴り終えたら、すぐに逃げ直す
                     Attack.Begin(seen);
-                    return BodyAnimator.Pose.Windup;
+                    return threat;
                 }
             }
 
@@ -54,7 +54,7 @@ namespace ZombieGame
 
             if (threat == null) Wander();
             else Flee();
-            return BodyAnimator.Pose.Stand;
+            return threat;
         }
 
         private void Flee()

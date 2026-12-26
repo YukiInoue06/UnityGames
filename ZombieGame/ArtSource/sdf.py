@@ -29,7 +29,6 @@ def rot(x=0, y=0, z=0):
 
 A = math.radians(38); SH = (.19,1.425,-.005); EL = (SH[0]+.275*math.sin(A), SH[1]-.275*math.cos(A), -.005); WR = (EL[0]+.255*math.sin(A), EL[1]-.255*math.cos(A), .005); AD = V(math.sin(A), -math.cos(A), 0); AN = V(math.cos(A), math.sin(A), 0)
 HIP = (.098,.9,0); KN = (.108,.48,.012); AK = (.112,.09,-.02)
-JOINTS = {'Hips': (None,(0,.94,0)), 'Torso': ('Hips',(0,1.0,0)), 'Head': ('Torso',(0,1.5,.01)), **{f'{n} {k}': (p and (p if p in ('Torso','Hips') else f'{n} {p}'), (s*q[0],q[1],q[2])) for n, s in (('Left',-1),('Right',1)) for k, p, q in (('Upper Arm','Torso',SH),('Lower Arm','Upper Arm',EL),('Upper Leg','Hips',HIP),('Lower Leg','Upper Leg',KN))}}
 def mir(P): Q = P.copy(); Q[:,0] = np.abs(Q[:,0]); return Q
 def ridge(n): return 1-np.abs(n)*2
 def limbfold(P, seed, along=26., around=9., side=1):

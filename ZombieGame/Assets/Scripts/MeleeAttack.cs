@@ -12,9 +12,6 @@ namespace ZombieGame
         /// <summary>体がめり込まないように、これより近くへは踏み込まない。</summary>
         public const float ClosestDistance = 0.9f;
 
-        // 腕を振り下ろした姿勢を見せておく時間
-        private const float StrikeTime = 0.3f;
-
         [Tooltip("この距離 (m) まで近づくと攻撃を始める")]
         [SerializeField] private float range = 1.2f;
         [Tooltip("振りかぶってから当たるまでの時間 (秒)。この間に離れればよけられる")]
@@ -28,6 +25,12 @@ namespace ZombieGame
 
         public float Range => range;
 
+        /// <summary>振りかぶってから当たるまでの時間 (秒)。</summary>
+        public float Windup => windup;
+
+        /// <summary>最後に攻撃を始めた時刻。まだ始めていなければマイナスの無限大。</summary>
+        public float StartTime => startTime;
+
         /// <summary>攻撃を始めてから、終わるまでの間はtrue。</summary>
         public bool IsActive => Time.time - startTime < duration;
 
@@ -37,11 +40,17 @@ namespace ZombieGame
         /// <summary>ねらっている相手。いなければnullで、空振りになる。</summary>
         public Health Target { get; set; }
 
-        /// <summary>攻撃中の今の姿勢。</summary>
-        public BodyAnimator.Pose Pose =>
-            IsWindingUp ? BodyAnimator.Pose.Windup
-            : Time.time - startTime < windup + StrikeTime ? BodyAnimator.Pose.Strike
-            : BodyAnimator.Pose.Reach;
+        /// <summary>攻撃の進み具合。0で始まり、0.5で当たり、1で終わる。</summary>
+        public float Progress
+        {
+            get
+            {
+                float time = Time.time - startTime;
+                return time < windup
+                    ? 0.5f * time / windup
+                    : 0.5f + 0.5f * Mathf.Clamp01((time - windup) / (duration - windup));
+            }
+        }
 
         private void Awake()
         {

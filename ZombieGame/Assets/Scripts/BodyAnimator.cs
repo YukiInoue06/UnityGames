@@ -3,180 +3,269 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// 人の体を動かす。歩く・走る動きは、実際に進んだ速さに合わせて関節の角度を計算する。
-    /// それ以外の姿勢は、外から CurrentPose で指定する。
+    /// 体の動きを選ぶ。Animatorに入っている動き (人の動きを記録したもの) を、進む速さや攻撃に合わせて切り替え、
+    /// その上に、相手を見る首の動き、勢いによる体の傾き、殴られた反動を足す。
     /// </summary>
     public class BodyAnimator : MonoBehaviour
     {
-        public enum Pose
-        {
-            Stand,
-            /// <summary>ゾンビがうろつく姿勢。背を丸め、首をかしげて、片足を引きずる。</summary>
-            Shamble,
-            /// <summary>ゾンビが両腕を前に伸ばして追いかける姿勢。</summary>
-            Reach,
-            Windup,
-            Strike,
-            /// <summary>殴られて、のけぞった姿勢。</summary>
-            Hurt,
-            Dead
-        }
+        // Animator Controllerの状態の名前
+        private static readonly int Idle = Animator.StringToHash("Idle");
+        private static readonly int Ready = Animator.StringToHash("Ready");
+        private static readonly int Move = Animator.StringToHash("Move");
+        private static readonly int AttackRight = Animator.StringToHash("AttackRight");
+        private static readonly int AttackLeft = Animator.StringToHash("AttackLeft");
+        private static readonly int StaggerBack = Animator.StringToHash("StaggerBack");
+        private static readonly int StaggerForward = Animator.StringToHash("StaggerForward");
 
-        // どの向きの角度も、Xはマイナスで前、Zは左右の開き
-        private struct Limb
-        {
-            public Vector3 Upper;
-            public float Bend;
+        // Animator Controllerのパラメーターの名前
+        private static readonly int SpeedParameter = Animator.StringToHash("Speed");
+        private static readonly int MoveRateParameter = Animator.StringToHash("MoveRate");
+        private static readonly int StyleParameter = Animator.StringToHash("Style");
+        private static readonly int ReachParameter = Animator.StringToHash("Reach");
+        private static readonly int RightTimeParameter = Animator.StringToHash("RightTime");
+        private static readonly int LeftTimeParameter = Animator.StringToHash("LeftTime");
 
-            public Limb(float forward, float side, float bend)
-            {
-                Upper = new Vector3(-forward, 0f, side);
-                Bend = bend;
-            }
-        }
+        private const int WholeBody = 0;
+        private const int UpperBody = 1;
+        private const float EyeHeight = 1.55f;
+        // 足の裏が地面に付いているときの、つま先の骨の高さ
+        private const float ToeHeight = 0.035f;
 
+        [SerializeField] private Animator animator;
         [SerializeField] private Transform hips;
-        [SerializeField] private Transform torso;
+        [SerializeField] private Transform chest;
+        [SerializeField] private Transform neck;
         [SerializeField] private Transform head;
+        [SerializeField] private Transform[] toes;
 
-        [Header("腕と脚 (左、右の順)")]
-        [SerializeField] private Transform[] upperArms;
-        [SerializeField] private Transform[] lowerArms;
-        [SerializeField] private Transform[] upperLegs;
-        [SerializeField] private Transform[] lowerLegs;
+        [Header("歩き方")]
+        [Tooltip("いちばん遅い歩きの動きが、足をすべらせずに進む速さ (m/秒)")]
+        [SerializeField] private float slowestSpeed = 0.8f;
+        [Tooltip("いちばん速い走りの動きが、足をすべらせずに進む速さ (m/秒)")]
+        [SerializeField] private float fastestSpeed = 5f;
+        [Tooltip("ゾンビのゆっくりした歩き方の種類 (0〜2)。マイナスなら1人ごとに変える")]
+        [SerializeField] private int style = -1;
 
-        [Tooltip("姿勢が切り替わる速さ。大きいほどきびきび動く")]
-        [SerializeField] private float sharpness = 16f;
+        private Health health;
+        private MeleeAttack attack;
 
+        private int state;
         private Vector3 lastPosition;
-        private Vector3 hipsRest;
+        private Vector3 velocity;
+        private Vector3 laggingVelocity;
         private float speed;
-        private float phase;
+        private float blendSpeed;
         private float timeOffset;
 
-        public Pose CurrentPose { get; set; }
+        private float attackStart;
+        private bool attacksWithLeft;
+        private float hitTime;
+        private Vector3 recoil;
+        private Vector3 recoilSpeed;
+
+        private float deathTime = float.PositiveInfinity;
+
+        private Vector3 gaze = Vector3.forward;
+        private float gazeWeight;
+
+        /// <summary>気にしている相手。顔を向け、身構える。いなければnull。</summary>
+        public Health Focus { get; set; }
+
+        /// <summary>殴られてよろけている間はtrueにする。</summary>
+        public bool IsStaggering { get; set; }
+
+        /// <summary>今進んでいる向きと速さ。</summary>
+        public Vector3 Velocity => velocity;
 
         private void Awake()
         {
+            health = GetComponent<Health>();
+            attack = GetComponent<MeleeAttack>();
+            attackStart = attack.StartTime;
+            hitTime = health.LastHitTime;
             lastPosition = transform.position;
-            hipsRest = hips.localPosition;
-            // 何体も並んだときに、動きがそろわないようにする
-            timeOffset = Random.value * 10f;
-            phase = Random.value * Mathf.PI * 2f;
         }
 
-        // 移動が終わった後の位置から速さを求めるため、LateUpdateで動かす
+        private void Start()
+        {
+            // 何体も並んだときに、動きがそろわないようにする
+            timeOffset = Random.value * 10f;
+            state = Idle;
+            animator.Play(Idle, WholeBody, Random.value);
+            animator.SetFloat(StyleParameter, style >= 0 ? style : Random.Range(0, 3));
+        }
+
+        // 移動とAnimatorが終わった後に、骨の向きを足す
         private void LateUpdate()
         {
             if (Time.deltaTime <= 0f) return;
-            float blend = 1f - Mathf.Exp(-sharpness * Time.deltaTime);
+            if (Time.time - deathTime > 4f)
+            {
+                // 倒れ終わった体はもう動かないので、計算をやめる。最後の姿勢はそのまま残る
+                animator.enabled = false;
+                enabled = false;
+                return;
+            }
 
-            Vector3 step = transform.position - lastPosition;
+            MeasureVelocity();
+            NoticeHit();
+            if (!health.IsDead) ChooseState();
+            LeanBody();
+            TurnHead();
+            Recoil();
+            KeepFeetAboveGround();
+        }
+
+        /// <summary>倒れる動きを始める。その後は、ほかの動きに切り替わらない。</summary>
+        public void Die(string deathState)
+        {
+            deathTime = Time.time;
+            state = Animator.StringToHash(deathState);
+            animator.CrossFadeInFixedTime(state, 0.1f, WholeBody);
+        }
+
+        private void MeasureVelocity()
+        {
+            Vector3 moved = transform.position - lastPosition;
             lastPosition = transform.position;
-            step.y = 0f;
-            speed = Mathf.Lerp(speed, step.magnitude / Time.deltaTime, blend);
-
-            // 速いほど歩幅が広い。1周で左右1歩ずつ進む
-            float stride = 0.9f + 0.34f * speed;
-            phase = Mathf.Repeat(phase + speed / stride * Mathf.PI * 2f * Time.deltaTime, Mathf.PI * 2f);
-
-            ApplyLegs(blend);
-            ApplyUpperBody(blend);
+            moved.y = 0f;
+            velocity = Vector3.Lerp(velocity, moved / Time.deltaTime, 1f - Mathf.Exp(-18f * Time.deltaTime));
+            speed = velocity.magnitude;
         }
 
-        private void ApplyLegs(float blend)
+        // ---- 動きの切り替え ----
+        private void ChooseState()
         {
-            float moving = CurrentPose == Pose.Dead ? 0f : Mathf.Clamp01(speed / 0.4f);
-            float swing = Mathf.Min(14f + 6.5f * speed, 48f) * moving;
-            float lift = Mathf.Min(24f + 11f * speed, 80f) * moving;
-
-            for (int side = 0; side < 2; side++)
+            bool legsRun = false;
+            if (attack.IsActive)
             {
-                float angle = phase + side * Mathf.PI;
-                // うろつくゾンビは右足を引きずる
-                float effort = CurrentPose == Pose.Shamble && side == 1 ? 0.45f : 1f;
-                Limb leg = new Limb(
-                    swing * effort * Mathf.Sin(angle),
-                    Outward(side, CurrentPose == Pose.Dead ? 10f : 2f),
-                    lift * effort * Mathf.Max(0f, Mathf.Cos(angle)) + 3f);
-                Set(upperLegs[side], leg.Upper, blend);
-                Set(lowerLegs[side], new Vector3(leg.Bend, 0f, 0f), blend);
+                if (attack.StartTime != attackStart) BeginAttack();
+                animator.SetFloat(attacksWithLeft ? LeftTimeParameter : RightTimeParameter, attack.Progress);
+                // 相手に飛びかかる間は全身で殴り、歩き続けているときは、脚は歩かせたまま上半身だけで殴る
+                bool pouncing = attack.Target != null && Time.time - attackStart < 0.3f;
+                legsRun = animator.layerCount > UpperBody && !pouncing && speed > 1f;
             }
 
-            // 脚を開いているときほど腰が下がる
-            float drop = swing / 48f * 0.09f * Mathf.Pow(Mathf.Sin(phase), 2f);
-            hips.localPosition = Vector3.Lerp(hips.localPosition, hipsRest + Vector3.down * drop, blend);
-        }
+            float fade = state == AttackLeft || state == AttackRight ? 0.3f : 0.2f;
+            if (attack.IsActive && !legsRun) Enter(attacksWithLeft ? AttackLeft : AttackRight, attack.Windup * 0.4f);
+            else if (IsStaggering) Enter(IsPushedForward() ? StaggerForward : StaggerBack, 0.1f);
+            else if (speed > 0.15f) Enter(Move, fade);
+            else Enter(Focus != null && animator.HasState(WholeBody, Ready) ? Ready : Idle, fade);
 
-        private void ApplyUpperBody(float blend)
-        {
-            float time = Time.time + timeOffset;
-            float sway = Mathf.Sin(phase);
-            float breath = Mathf.Sin(time * 1.7f);
-            float armSwing = Mathf.Min(speed * 11f, 46f);
-            float running = Mathf.InverseLerp(2.8f, 4.5f, speed);
-
-            Vector3 torsoAngle = new Vector3(2f + speed * 2.2f + breath, sway * Mathf.Min(speed * 3f, 9f), 0f);
-            Vector3 headAngle = new Vector3(-speed * 1.6f, -torsoAngle.y * 0.6f, 0f);
-            Limb left = new Limb(-sway * armSwing, -6f - breath, 14f + 70f * running);
-            Limb right = new Limb(sway * armSwing, 6f + breath, 14f + 70f * running);
-
-            switch (CurrentPose)
+            if (animator.layerCount > UpperBody)
             {
-                case Pose.Shamble:
-                    torsoAngle = new Vector3(20f + breath * 2f, 8f + sway * 6f, 4f + sway * 5f);
-                    headAngle = new Vector3(4f, -10f, -14f + Mathf.Sin(time * 0.9f) * 8f);
-                    left = new Limb(12f - sway * 8f, -6f, 14f);
-                    right = new Limb(26f + sway * 6f, 8f, 36f);
-                    break;
-                case Pose.Reach:
-                    torsoAngle = new Vector3(16f, sway * 9f, sway * 4f);
-                    headAngle = new Vector3(-14f, 0f, 8f);
-                    left = new Limb(92f + Mathf.Sin(time * 5f) * 7f, 6f, 8f);
-                    right = new Limb(78f + Mathf.Sin(time * 4.3f) * 8f, -8f, 26f);
-                    break;
-                case Pose.Windup:
-                    torsoAngle = new Vector3(-14f, 0f, 0f);
-                    headAngle = new Vector3(6f, 0f, 0f);
-                    left = new Limb(150f, 8f, 34f);
-                    right = new Limb(158f, -8f, 40f);
-                    break;
-                case Pose.Strike:
-                    torsoAngle = new Vector3(36f, 0f, 0f);
-                    headAngle = new Vector3(-26f, 0f, 0f);
-                    left = new Limb(62f, 10f, 6f);
-                    right = new Limb(56f, -10f, 6f);
-                    break;
-                case Pose.Hurt:
-                    torsoAngle = new Vector3(-24f, 14f, 0f);
-                    headAngle = new Vector3(-18f, 20f, 0f);
-                    left = new Limb(34f, -34f, 50f);
-                    right = new Limb(22f, 40f, 44f);
-                    break;
-                case Pose.Dead:
-                    torsoAngle = Vector3.zero;
-                    headAngle = new Vector3(0f, 65f, 0f);
-                    left = new Limb(0f, -128f, 24f);
-                    right = new Limb(0f, 58f, 30f);
-                    break;
+                animator.SetLayerWeight(UpperBody, Mathf.MoveTowards(
+                    animator.GetLayerWeight(UpperBody), legsRun ? 1f : 0f, Time.deltaTime / 0.12f));
             }
 
-            Set(torso, torsoAngle, blend);
-            Set(head, headAngle, blend);
-            Set(upperArms[0], left.Upper, blend);
-            Set(upperArms[1], right.Upper, blend);
-            Set(lowerArms[0], new Vector3(-left.Bend, 0f, 0f), blend);
-            Set(lowerArms[1], new Vector3(-right.Bend, 0f, 0f), blend);
+            // 歩きと走りの混ぜ方は、なだらかに変える。その分ずれた足の速さは、動きの再生の速さで合わせる
+            float size = animator.transform.localScale.y;
+            float wanted = Mathf.Clamp(speed, slowestSpeed, fastestSpeed);
+            blendSpeed = speed < 0.15f && state != Move ? wanted : Mathf.MoveTowards(blendSpeed, wanted, 10f * Time.deltaTime);
+            animator.SetFloat(SpeedParameter, blendSpeed);
+            animator.SetFloat(MoveRateParameter, Mathf.Clamp(speed / blendSpeed, 0.4f, 1.8f) / size);
+            animator.SetFloat(ReachParameter, Focus != null ? 1f : 0f, 0.15f, Time.deltaTime);
         }
 
-        private static float Outward(int side, float angle)
+        private void Enter(int next, float fade)
         {
-            return side == 0 ? -angle : angle;
+            if (state == next) return;
+            state = next;
+            animator.CrossFadeInFixedTime(next, fade, WholeBody);
         }
 
-        private static void Set(Transform joint, Vector3 angles, float blend)
+        private void BeginAttack()
         {
-            joint.localRotation = Quaternion.Slerp(joint.localRotation, Quaternion.Euler(angles), blend);
+            attackStart = attack.StartTime;
+            attacksWithLeft = !attacksWithLeft; // 左右の腕で交互に殴る
+            if (animator.layerCount > UpperBody)
+                animator.CrossFadeInFixedTime(attacksWithLeft ? AttackLeft : AttackRight, 0.08f, UpperBody);
+        }
+
+        // ---- 上に足す動き ----
+        private void NoticeHit()
+        {
+            if (health.LastHitTime == hitTime) return;
+            hitTime = health.LastHitTime;
+            recoilSpeed += PushDirection() * 260f;
+            if (state == StaggerBack || state == StaggerForward) state = 0; // よろけている間に殴られたら、最初からやり直す
+        }
+
+        /// <summary>最後に殴られて、押された向き。</summary>
+        private Vector3 PushDirection()
+        {
+            return health.LastAttacker != null ? health.LastAttacker.OffsetTo(health).normalized : -transform.forward;
+        }
+
+        private bool IsPushedForward()
+        {
+            return Vector3.Dot(PushDirection(), transform.forward) > 0f;
+        }
+
+        // 殴られた向きへ、上半身がばねのように揺れる
+        private void Recoil()
+        {
+            float step = Mathf.Min(Time.deltaTime, 0.03f);
+            recoilSpeed += (recoil * -220f - recoilSpeed * 15f) * step;
+            recoil += recoilSpeed * step;
+            if (recoil.sqrMagnitude < 0.01f) return;
+            Tilt(chest, recoil * 0.8f);
+            Tilt(neck, recoil * 0.5f);
+            Tilt(head, recoil * 0.7f);
+        }
+
+        // 走り出し、止まる、曲がる、の勢いに合わせて体を傾ける。足が地面にもぐらないように、半分は胸だけを傾ける
+        private void LeanBody()
+        {
+            laggingVelocity = Vector3.Lerp(laggingVelocity, velocity, 1f - Mathf.Exp(-6f * Time.deltaTime));
+            Vector3 lean = Vector3.ClampMagnitude((velocity - laggingVelocity) * 1.4f, 5f);
+            if (health.IsDead) lean = Vector3.zero;
+            Vector3 local = transform.InverseTransformDirection(lean);
+            animator.transform.localRotation = Quaternion.AngleAxis(local.magnitude, Vector3.Cross(Vector3.up, local));
+            Tilt(chest, lean * 1.2f);
+        }
+
+        // 動きが切り替わる途中で、つま先が地面より下がったら、その分だけ体を持ち上げる
+        private void KeepFeetAboveGround()
+        {
+            float ground = transform.position.y + ToeHeight;
+            float sink = Mathf.Max(ground - toes[0].position.y, ground - toes[1].position.y);
+            if (sink > 0f && !health.IsDead) hips.position += Vector3.up * sink;
+        }
+
+        private static void Tilt(Transform bone, Vector3 degrees)
+        {
+            bone.rotation = Quaternion.AngleAxis(degrees.magnitude, Vector3.Cross(Vector3.up, degrees)) * bone.rotation;
+        }
+
+        // 相手の方へ顔を向ける。真後ろの相手には、ときどき振り返るだけにする
+        private void TurnHead()
+        {
+            bool looking = Focus != null && !health.IsDead && !IsStaggering;
+            if (looking)
+            {
+                Vector3 toFocus = Focus.transform.position + Vector3.up * EyeHeight - head.position;
+                if (Vector3.Angle(transform.forward, toFocus) > 100f) looking = (Time.time + timeOffset) % 1.8f < 0.7f;
+                Vector3 wanted = Vector3.RotateTowards(transform.forward, toFocus.normalized, 80f * Mathf.Deg2Rad, 0f);
+                gaze = Vector3.Slerp(gaze, transform.InverseTransformDirection(wanted), 1f - Mathf.Exp(-9f * Time.deltaTime));
+            }
+            gazeWeight = Mathf.MoveTowards(gazeWeight, looking ? 0.85f : 0f, Time.deltaTime / (health.IsDead ? 0.15f : 0.3f));
+            if (gazeWeight <= 0f)
+            {
+                gaze = Vector3.forward;
+                return;
+            }
+            Vector3 direction = transform.TransformDirection(gaze);
+            Aim(chest, direction, gazeWeight * 0.2f);
+            Aim(neck, direction, gazeWeight * 0.5f);
+            Aim(head, direction, gazeWeight);
+        }
+
+        // 骨はどれも、立った姿勢で+Zが正面になっている
+        private void Aim(Transform bone, Vector3 direction, float weight)
+        {
+            Quaternion turn = Quaternion.FromToRotation(head.forward, direction);
+            bone.rotation = Quaternion.Slerp(Quaternion.identity, turn, weight) * bone.rotation;
         }
     }
 }

@@ -1,6 +1,6 @@
 # 見た目の作り方
 
-`Assets` の `Models`、`Textures`、`Materials`、`Main.unity`、`Human.prefab`、`Zombie.prefab` は、ここにあるスクリプトで作っている。Unityはこのフォルダを読まないので、ゲームを動かすだけなら必要ない。
+`Assets` の `Animations`、`Models`、`Textures`、`Materials`、`Main.unity`、`Human.prefab`、`Zombie.prefab` は、ここにあるスクリプトで作っている。Unityはこのフォルダを読まないので、ゲームを動かすだけなら必要ない。
 
 ## 作り直す
 
@@ -8,17 +8,23 @@
 python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
 ./build.sh            # 全部
 ./build.sh town unity # 配置だけ変えたとき
+./build.sh motion unity # 動きだけ変えたとき
 ```
 
 Blenderは `bpy` としてPythonに入るので、別にインストールしなくてよい。途中のファイルは `work/` にできる (Gitには入れない)。
 
-**`unity.py` は `Main.unity` と、`Human.prefab`、`Zombie.prefab` を丸ごと書き直す。** Unityエディタで変えた内容は消えるので、エディタで手を入れたあとは実行しないこと。
+**`unity.py` は `Main.unity` と、`Human.prefab`、`Zombie.prefab`、`Animations` の中身を丸ごと書き直す。** Unityエディタで変えた内容は消えるので、エディタで手を入れたあとは実行しないこと。
 
 ## ファイル
 
 | ファイル | 内容 |
 | --- | --- |
 | `sdf.py` `paint.py` `bake.py` | 人物。形を彫る、色を塗る、軽いモデルにして色と凹凸を焼き付け、骨の重みを付ける |
+| `rig.py` | 人の骨組み (23本) と、骨に合わせて皮膚が動く割合 |
+| `mocap.py` | 人の動きの記録を読み、このゲームの体格に移し替える道具 |
+| `fall.py` | 倒れる動き。力の抜けた体を、物理計算 (MuJoCo) で倒す |
+| `clips.py` | **どの記録のどこを、どの動きに使うか。** くり返せる形にする、足のすべりを止める、武器を握らせる、もここでする |
+| `anims.py` | 動きを、Unityのアニメーションクリップと Animator Controller に書き出す |
 | `soft.py` | 車、ソファ、ベッド、岩、ゴミ袋 |
 | `geo.py` `models.py` `parts.py` | 箱や筒で組む小物と家具、その素材 (木、塗装、金属、布など) |
 | `leaf.py` | 木、茂み、草 |
@@ -27,6 +33,18 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 | `layout.py` | **何をどこに置くか。** 当たり判定もここで決める |
 | `town.py` | 町を1つに組み立て、空の光と照り返しを焼き付ける |
 | `unity.py` | Unityのファイルに書き出す。人間とゾンビの人数、位置、強さもここで決める |
+
+## 動きを変えるとき
+
+- 動きの切り替えは `Assets/Scripts/BodyAnimator.cs` が決める。`Animator Controller` には状態だけがあり、矢印 (Transition) はない。
+- 攻撃の動きは、**ちょうど真ん中で当たる**ように作ってある。当たるまでの時間を `MeleeAttack` で変えても、見た目は自動で合う。
+- 歩きと走りは、左足がいちばん前に出た時を先頭にそろえてある。そろえないと、混ぜたときに足がもつれる。
+
+### 動きの記録の出典
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+BVH形式に変換されたもの (github.com/una-dinosauria/cmu-mocap) を使っている。記録そのものはリポジトリに入れず、`build.sh` が `work/cmu` に取ってくる。
 
 ## 物を動かすとき
 

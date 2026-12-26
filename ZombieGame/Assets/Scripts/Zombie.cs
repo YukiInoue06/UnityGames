@@ -21,7 +21,7 @@ namespace ZombieGame
         private Vector3 lastSeenPosition;
         private float lastSeenTime;
 
-        protected override BodyAnimator.Pose Think()
+        protected override Health Think()
         {
             Health seen = FindTarget();
             if (seen != null)
@@ -31,13 +31,13 @@ namespace ZombieGame
                 lastSeenTime = Time.time;
                 MoveTo(lastSeenPosition, chaseSpeed);
                 if (Self.DistanceTo(seen) <= Attack.Range) Attack.Begin(seen);
-                return BodyAnimator.Pose.Reach;
+                return target;
             }
 
             if (target == null)
             {
                 Wander();
-                return BodyAnimator.Pose.Shamble;
+                return null;
             }
 
             // 攻撃で足を止めた後に見失ったときは、最後に見た場所へ歩き直す
@@ -49,7 +49,7 @@ namespace ZombieGame
                 Rest(1f);
             }
 
-            return BodyAnimator.Pose.Reach;
+            return target;
         }
 
         private Health FindTarget()

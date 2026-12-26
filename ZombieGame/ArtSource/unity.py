@@ -3,8 +3,8 @@ import hashlib, math, re, shutil, sys, subprocess
 from pathlib import Path
 import numpy as np
 import json, zlib
-import layout as L, geo
-from sdf import JOINTS
+import layout as L, geo, anims
+from rig import NAMES, PARENT as PAR, J, BAT
 from PIL import Image
 A = Path(sys.argv[1]); REPO = str(Path(__file__).resolve().parents[2])
 guid = lambda k: hashlib.md5(('unitygames/ZombieGame/'+k).encode()).hexdigest()
@@ -49,11 +49,9 @@ for n, mt, k in CH:
     else: at += [(4,'f4',g('U')), (5,'u2',g('V'))]
     write_mesh('Town'+n, [at], g('T'))
 # 人物: 骨の付いた1つの体。骨の並びはすべての体で同じ
-BODY = {'HumanMan': 'man', 'HumanWoman': 'woman', 'ZombieMan': 'zombie', 'ZombieWoman': 'zombiew'}; NAMES = list(JOINTS); PAR = [NAMES.index(JOINTS[k][0]) if JOINTS[k][0] else -1 for k in NAMES]; ARM = math.radians(38); BIND = []
-for k in NAMES: a = (ARM if 'Right' in k else -ARM) if 'Arm' in k else 0; M = np.eye(4); M[:2,:2] = [[math.cos(a),-math.sin(a)],[math.sin(a),math.cos(a)]]; M[:3,3] = JOINTS[k][1]; BIND.append(M)
-LOC = [np.array(JOINTS[k][1], float) if p < 0 else (np.linalg.inv(BIND[p])@np.append(JOINTS[k][1], 1))[:3] for k, p in zip(NAMES, PAR)]; path = lambda i: ('' if PAR[i] < 0 else path(PAR[i])+'/')+NAMES[i]
+BODY = {'HumanMan': 'man', 'HumanWoman': 'woman', 'ZombieMan': 'zombie', 'ZombieWoman': 'zombiew'}; LOC = [J[i]-(J[p] if p >= 0 else 0) for i, p in enumerate(PAR)]; path = anims.path
 for n, k in BODY.items():
-    d = np.load(k+'_lo.npz'); assert [str(x) for x in d['names']] == NAMES and np.allclose(d['J'], [JOINTS[q][1] for q in NAMES]); P, W, B = d['P'], d['W'], d['B']; W = np.where(W < .004, 0, W); W = W/W.sum(1, keepdims=True); inv = [np.linalg.inv(b) for b in BIND]; bb = []
+    d = np.load(k+'_lo.npz'); assert [str(x) for x in d['names']] == NAMES and np.allclose(d['J'], J); P, W, B = d['P'], d['W'], d['B']; W = np.where(W < .004, 0, W); W = W/W.sum(1, keepdims=True); inv = [np.block([[np.eye(3), -j[:,None]], [np.zeros((1,3)), np.ones((1,1))]]) for j in J]; bb = []
     for i in range(len(NAMES)): m = ((B == i) & (W > 0)).any(1); q = P[m]@inv[i][:3,:3].T+inv[i][:3,3]; bb.append((q.min(0), q.max(0)) if m.any() else (np.zeros(3), np.zeros(3)))
     N, X, T = d['N'].astype(float).copy(), d['X'].astype(float).copy(), d['T']; fn = np.cross(P[T[:,1]]-P[T[:,0]], P[T[:,2]]-P[T[:,0]]); s = np.zeros_like(N); [np.add.at(s, T[:,i], fn) for i in range(3)]; ln = lambda a: np.linalg.norm(a, axis=1, keepdims=True); m = ln(N)[:,0] < .5; N[m] = s[m]; N[ln(N)[:,0] < 1e-12] = [0,1,0]; N /= ln(N)      # つぶれた面だけに使われる頂点は、法線を周りの面から決める
     x = X[:,:3]-N*(X[:,:3]*N).sum(1)[:,None]; m = ln(x)[:,0] < 1e-3; x[m] = np.cross(N[m], [.31,.52,.79]); X[:,:3] = x/ln(x); X[:,3] = np.where(X[:,3] < 0, -1, 1); write_mesh(n, [[(0,'f4',P),(1,'f4',N),(2,'f4',X)],[(4,'f4',d['U'])],[(12,'f4',W),(13,'i4',B)]], d['T'], (inv, [path(i) for i in range(len(NAMES))], bb))
@@ -163,6 +161,8 @@ for n, k, looks in SKIN: [person(n+str(i), n+str(i), n+'Normal') for i in looks]
 mat = lambda n: f'{{fileID: 2100000, guid: {guid(n+".mat")}, type: 2}}'
 BATC = '{r: 0.62, g: 0.42, b: 0.24, a: 1}'; s = base.replace('m_Name: Jacket', 'm_Name: Bat').replace('&-927252573079854391', '&-'+str(int(guid('Bat/v')[:14], 16))); s = re.sub(r'- (_BaseColor|_Color): \{.*?\}', rf'- \1: {BATC}', s); s = re.sub(r'- _Smoothness: .*', '- _Smoothness: 0.3', s); w('Materials/Bat.mat', s); meta('Materials/Bat.mat', extra='  mainObjectFileID: 2100000\n')
 
+anims.write(w, meta, guid)
+
 # ---- シーンとプレハブの部品 ----
 HEAD = '  m_ObjectHideFlags: 0\n  m_CorrespondingSourceObject: {fileID: 0}\n  m_PrefabInstance: {fileID: 0}\n  m_PrefabAsset: {fileID: 0}\n'
 scene = (A/'Scenes/Main.unity').read_text(encoding='utf-8'); RD = subprocess.run(['git','-C',REPO,'show','731c172:ZombieGame/Assets/Scenes/Main.unity'], capture_output=True, text=True, check=True).stdout
@@ -179,27 +179,27 @@ def collider(i, g, c):
 def mono(i, g, sg, fields): return comp(114, i, f'MonoBehaviour:\n{HEAD}  m_GameObject: {{fileID: {g}}}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {{fileID: 11500000, guid: {sg}, type: 3}}\n  m_Name: \n  m_EditorClassIdentifier: \n{fields}')
 r1 = lambda i: f'{{fileID: {i}}}'
 def skinned(i, g, n, mt, bones, root): b = re.sub(r'm_GameObject: \{fileID: \d+\}', f'm_GameObject: {{fileID: {g}}}', rend); b = re.sub(r'(m_Materials:\n  - )\{.*?\}', rf'\g<1>{mat(mt)}', b); b = b.replace('MeshRenderer:\n', 'SkinnedMeshRenderer:\n', 1); b = re.sub(r'  m_AdditionalVertexStreams: .*\n', '', b); return comp(137, i, b+f'  serializedVersion: 2\n  m_Quality: 0\n  m_UpdateWhenOffscreen: 0\n  m_SkinnedMotionVectors: 1\n  m_Mesh: {mref(n)}\n  m_Bones:\n'+''.join(f'  - {r1(k)}\n' for k in bones)+f'  m_BlendShapeWeights: []\n  m_RootBone: {r1(root)}\n  m_AABB:\n    m_Center: {{x: 0, y: 0, z: 0}}\n    m_Extent: {{x: 1.3, y: 1.3, z: 1.3}}\n  m_DirtyAABB: 0\n')
-def body(ids, father, mesh_, mt):
+def body(ids, father, mesh_, mt, ctrl, bat=False):
     """関節の階層と、それに合わせて曲がる体を書き出す。"""
-    o = [gobj(ids('Body'), 'Body', [ids('Body/T')], 2), trans(ids('Body/T'), ids('Body'), (0,0,0), (0,0,0), [ids('Hips/T'), ids('Model/T')], father)]
-    for i, j in enumerate(NAMES): o += [gobj(ids(j), j, [ids(j+'/T')], 2), trans(ids(j+'/T'), ids(j), LOC[i], (0,0,0), [ids(NAMES[k]+'/T') for k in range(len(NAMES)) if PAR[k] == i], ids((NAMES[PAR[i]] if PAR[i] >= 0 else 'Body')+'/T'))]
+    o = [gobj(ids('Body'), 'Body', [ids('Body/T'), ids('Body/A')], 2), trans(ids('Body/T'), ids('Body'), (0,0,0), (0,0,0), [ids('Hips/T'), ids('Model/T')], father), anims.animator(ids('Body/A'), ids('Body'), guid(ctrl+'.controller'))]
+    for i, j in enumerate(NAMES): o += [gobj(ids(j), j, [ids(j+'/T')], 2), trans(ids(j+'/T'), ids(j), LOC[i], (0,0,0), [ids(NAMES[k]+'/T') for k in range(len(NAMES)) if PAR[k] == i]+[ids('Bat/T')]*(bat and j == 'Right Hand'), ids((NAMES[PAR[i]] if PAR[i] >= 0 else 'Body')+'/T'))]
+    if bat: o += [gobj(ids('Bat'), 'Bat', [ids('Bat/T'), ids('Bat/F'), ids('Bat/R')], 2), trans(ids('Bat/T'), ids('Bat'), BAT[0], BAT[1], [], ids('Right Hand/T')), mfilter(ids('Bat/F'), ids('Bat'), 'Bat'), mrender(ids('Bat/R'), ids('Bat'), 'Bat')]
     return ''.join(o+[gobj(ids('Model'), 'Model', [ids('Model/T'), ids('Model/R')], 2), trans(ids('Model/T'), ids('Model'), (0,0,0), (0,0,0), [], ids('Body/T')), skinned(ids('Model/R'), ids('Model'), mesh_, mt, [ids(j+'/T') for j in NAMES], ids('Hips/T'))])
-def animfields(ids): two = lambda n: ''.join(f'  - {r1(ids(s+" "+n+"/T"))}\n' for s in ('Left','Right')); return f'  hips: {r1(ids("Hips/T"))}\n  torso: {r1(ids("Torso/T"))}\n  head: {r1(ids("Head/T"))}\n  upperArms:\n{two("Upper Arm")}  lowerArms:\n{two("Lower Arm")}  upperLegs:\n{two("Upper Leg")}  lowerLegs:\n{two("Lower Leg")}  sharpness: 16\n'
+def animfields(ids, slow, fast, style): return fields(animator=r1(ids('Body/A')), hips=r1(ids('Hips/T')), chest=r1(ids('Chest/T')), neck=r1(ids('Neck/T')), head=r1(ids('Head/T')), toes=''.join(f'\n  - {r1(ids(s+" Toes/T"))}' for s in ('Left','Right')), slowestSpeed=slow, fastestSpeed=fast, style=style)
 
 # ---- 人間とゾンビのプレハブ ----
 pre = subprocess.run(['git','-C',REPO,'show','731c172:ZombieGame/Assets/Prefabs/Zombie.prefab'], capture_output=True, text=True, check=True).stdout; D = {int(i): (c, b) for c, i, b in re.findall(r'^--- !u!(\d+) &(-?\d+)\n(.*?)(?=^--- |\Z)', pre, re.M|re.S)}; old = lambda k: int(guid('Zombie.prefab/'+k)[:15], 16)
 fields = lambda **k: ''.join(f'  {a}: {b}\n' for a, b in k.items())
 def health(team, hp): return fields(team=('Zombie','Human').index(team), maxHealth=hp)
-def fighter(ids, g, team, hp, attack):
+def fighter(ids, g, team, hp, attack, style=-1, bat=False):
     """戦う全員に共通の部品: 体の動き、体力、殴る攻撃、倒れる動き。"""
-    return mono(ids('anim'), g, guid('BodyAnimator.cs'), animfields(ids))+mono(ids('health'), g, guid('Health.cs'), health(team, hp))+mono(ids('attack'), g, guid('MeleeAttack.cs'), fields(**attack))+mono(ids('fall'), g, guid('DeathFall.cs'), fields(body=r1(ids('anim'))))
+    return mono(ids('anim'), g, guid('BodyAnimator.cs'), animfields(ids, *((.8, 5) if team == 'Zombie' else (1.3, 3.6)), style))+mono(ids('health'), g, guid('Health.cs'), health(team, hp))+mono(ids('attack'), g, guid('MeleeAttack.cs'), fields(**attack))+mono(ids('fall'), g, guid('DeathFall.cs'), fields(body=r1(ids('anim')), weapon=r1(ids('Bat/T') if bat else 0)))
 PARTS = ('anim','health','attack','fall')
 def prefab(name, looks, hp, npc, attack, bat=False):
     ids = lambda k: int(guid(f'{name}.prefab/{k}')[:15], 16); g = ids(name); take = lambda k: re.sub(r'm_GameObject: \{fileID: \d+\}', f'm_GameObject: {{fileID: {g}}}', D[old(k)][1]); ag = take('agent').replace('m_BaseOffset: 0\n', 'm_BaseOffset: -0.05\n'); assert '-0.05' in ag
-    first = looks[0]; s = body(ids, ids('T'), first[0], first[1][0])
-    if bat: a = ids('Right Lower Arm/T'); s = s.replace(f'  m_Children: []\n  m_Father: {{fileID: {ids("Right Upper Arm/T")}}}', f'  m_Children:\n  - {{fileID: {ids("Bat/T")}}}\n  m_Father: {{fileID: {ids("Right Upper Arm/T")}}}'); assert str(ids('Bat/T')) in s; s += gobj(ids('Bat'), 'Bat', [ids('Bat/T'), ids('Bat/F'), ids('Bat/R')], 2)+trans(ids('Bat/T'), ids('Bat'), (-.012,-.345,.0), (50,0,0), [], a)+mfilter(ids('Bat/F'), ids('Bat'), 'Bat')+mrender(ids('Bat/R'), ids('Bat'), 'Bat')
+    first = looks[0]; s = body(ids, ids('T'), first[0], first[1][0], name, bat)
     w(f'Prefabs/{name}.prefab', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+gobj(g, name, [ids(k) for k in ('T','cap','rb','agent','script')+PARTS+('look',)], 2)+trans(ids('T'), g, (0,0,0), (0,0,0), [ids('Body/T')], 0)+comp(136, ids('cap'), take('cap'))+comp(54, ids('rb'), take('rb'))+comp(195, ids('agent'), ag)
-      +mono(ids('script'), g, guid(name+'.cs'), fields(**npc, body=r1(ids('anim'))))+fighter(ids, g, name, hp, attack)
+      +mono(ids('script'), g, guid(name+'.cs'), fields(**npc, body=r1(ids('anim'))))+fighter(ids, g, name, hp, attack, bat=bat)
       +mono(ids('look'), g, guid('BodyLook.cs'), f'  body: {r1(ids("Body/T"))}\n  model: {r1(ids("Model/R"))}\n  bodies:\n'+''.join(f'  - mesh: {mref(m)}\n    outfits:\n'+''.join(f'    - {mat(q)}\n' for q in o) for m, o in looks)+'  minScale: 0.94\n  maxScale: 1.06\n')+s)
     meta(f'Prefabs/{name}.prefab', 'PrefabImporter'); return g, ids('T')
 looks = lambda *n: [(k, [k+str(i) for i in (1,2,3)]) for k in n]
@@ -236,7 +236,7 @@ def instance(i, tr, pre, name, x, z, ry, father):
 crowds = []
 for pre, name, spots in (('Human', 'Humans', ((-12,13,150),(-4.5,14,200),(9.5,8.3,180),(15,3,300),(10,-9,20),(2,-15,90),(-9,-14,45),(-15,-1,0))), ('Zombie', 'Zombies', ((-16,7,120),(16,14,220),(16,-15,310),(-2.5,-10,60)))):
     gi, ti = new(), new(); crowds.append(ti); ks = [(new(), new()) for _ in spots]; out += [gobj(gi, name, [ti]), trans(ti, gi, (0,0,0), (0,0,0), [q for _, q in ks], 0)]+[instance(a, b, pre, f'{pre} {n+1}', *p, ti) for n, ((a, b), p) in enumerate(zip(ks, spots))]
-pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, 'ZombieMan', 'ZombieMan4'), fighter(pl, 100010, 'Zombie', 100, dict(range=1.5, windup=.2, duration=.6, damage=34)), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
+pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, 'ZombieMan', 'ZombieMan4', 'Zombie'), fighter(pl, 100010, 'Zombie', 100, dict(range=1.5, windup=.2, duration=.6, damage=34), style=0), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
 def fix(c, i, s, b):
     def one(a, r): nonlocal b; k = re.subn(a, r, b, flags=re.M); assert k[1] == 1, (i, a, k[1]); b = k[0]
     ch = lambda ks: '  m_Children:\n'+''.join(f'  - {{fileID: {k}}}\n' for k in ks)

@@ -62,7 +62,7 @@ namespace ZombieGame
             }
 
             bool running = GameInput.Run && moveDirection != Vector3.zero;
-            body.CurrentPose = running ? BodyAnimator.Pose.Reach : BodyAnimator.Pose.Shamble;
+            body.Focus = FindTarget(); // 近くの獲物に顔を向け、だれをねらっているか分かるようにする
             Move(moveDirection * (running ? runSpeed : walkSpeed));
             Turn(moveDirection);
         }
@@ -83,7 +83,7 @@ namespace ZombieGame
             Move(velocity);
             Turn(moveDirection);
             attack.Tick();
-            body.CurrentPose = attack.Pose;
+            body.Focus = attack.Target;
         }
 
         // 近くて正面にいる相手ほど選ばれやすい。ゾンビは、ねらえる人間がいないときだけ選ぶ

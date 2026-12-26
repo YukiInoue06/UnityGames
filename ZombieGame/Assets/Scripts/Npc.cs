@@ -55,23 +55,14 @@ namespace ZombieGame
         {
             if (Self.IsDead) return;
 
-            if (Attack.IsActive)
-            {
-                ContinueAttack();
-            }
-            else if (Time.time - Self.LastHitTime < StaggerTime)
-            {
-                Stop();
-                body.CurrentPose = BodyAnimator.Pose.Hurt;
-            }
-            else
-            {
-                body.CurrentPose = Think();
-            }
+            body.IsStaggering = !Attack.IsActive && Time.time - Self.LastHitTime < StaggerTime;
+            if (Attack.IsActive) ContinueAttack();
+            else if (body.IsStaggering) Stop();
+            else body.Focus = Think();
         }
 
-        /// <summary>攻撃中でも、よろけている間でもないときの行動。取る姿勢を返す。</summary>
-        protected abstract BodyAnimator.Pose Think();
+        /// <summary>攻撃中でも、よろけている間でもないときの行動。気にしている相手を返す。いなければnull。</summary>
+        protected abstract Health Think();
 
         private void ContinueAttack()
         {
@@ -84,7 +75,6 @@ namespace ZombieGame
             }
 
             if (Attack.Tick()) Stop();
-            body.CurrentPose = Attack.Pose;
         }
 
         protected void Wander()

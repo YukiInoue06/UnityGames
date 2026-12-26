@@ -1,6 +1,6 @@
 """高精細な原型 → 軽いモデル。色・凹凸・陰影を画像に焼き付け、骨の重みを計算する。"""
 import bpy, numpy as np, sys, math, time
-from sdf import *; import paint as pt
+from sdf import *; import paint as pt, rig
 kind, faces, size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); LOOKS = {'man': [{}, dict(jacket=(116,54,46), jacket2=(88,42,38), jeans=(58,56,60), hat=(52,60,78), hair=(40,32,28), beard=(44,34,28)), dict(jacket=(164,128,62), jacket2=(130,98,46), jeans=(70,82,62), hat=(60,78,58), hair=(120,84,50), beard=(118,82,48))],
   'woman': [dict(jacket=(168,72,88), jacket2=(134,56,72), hair=(92,54,32)), dict(jacket=(196,190,176), jacket2=(150,146,136), jeans=(48,52,66), hair=(38,30,28)), dict(jacket=(66,118,98), jacket2=(48,92,78), jeans=(104,92,76), hair=(176,132,72))],
   'zombiew': [dict(top=(70,104,100), pants=(66,64,74), hair=(74,50,34)), dict(top=(158,128,66), pants=(58,66,92), hair=(34,30,30)), dict(top=(142,130,134), pants=(96,60,58), hair=(146,116,74))], 'zombie': [dict(top=(164,158,142), pants=(76,72,80), hair=(62,46,34)), dict(top=(112,50,42), pants=(62,76,104), hair=(120,92,56)), dict(top=(72,92,108), pants=(104,88,66), hair=(36,32,30)), dict(top=(214,104,30), pants=(200,96,30), hair=(30,28,28))]}[kind]      # zombieの4番目は、プレイヤーが動かすゾンビ
@@ -28,11 +28,4 @@ for i in range(len(LOOKS)):
 # ---- 書き出し: 面の角ごとの UV を頂点に分け、骨の重みを付ける ----
 L = lo.data; L.calc_loop_triangles(); nl = len(L.loops); vi = np.empty(nl, 'i4'); L.loops.foreach_get('vertex_index', vi); uv = np.empty(nl*2, 'f4'); L.uv_layers.active.data.foreach_get('uv', uv); co = np.empty(len(L.vertices)*3, 'f4'); L.vertices.foreach_get('co', co); no = np.empty(nl*3, 'f4'); L.corner_normals.foreach_get('vector', no); L.calc_tangents(); tg = np.empty(nl*3, 'f4'); L.loops.foreach_get('tangent', tg); bs = np.empty(nl, 'f4'); L.loops.foreach_get('bitangent_sign', bs); tr = np.empty(len(L.loop_triangles)*3, 'i4'); L.loop_triangles.foreach_get('loops', tr)
 key = np.concatenate([co.reshape(-1,3)[vi][:,sw], no.reshape(-1,3)[:,sw], uv.reshape(-1,2), tg.reshape(-1,3)[:,sw], -bs[:,None]], 1).round(5); q, inv = np.unique(key, axis=0, return_inverse=True); P = q[:,:3].astype(F); tri = inv.ravel()[tr].reshape(-1,3)[:,::-1]
-J = {k: np.array(p) for k, (_, p) in JOINTS.items()}; names = list(J); WRs = V(*WR); seg = {'Hips': ((0,.86,0),(0,.97,0),.13), 'Torso': ((0,1.06,0),(0,1.4,0),.13), 'Head': ((0,1.545,0),(0,1.75,0),.07)}
-for nme, sg in (('Left',-1),('Right',1)): x = V(sg,1,1); seg[nme+' Upper Arm'] = (V(*SH)*x+AD*x*.04, V(*EL)*x, .06); seg[nme+' Lower Arm'] = (V(*EL)*x, (V(*WR)+AD*.15)*x, .05); seg[nme+' Upper Leg'] = (V(*HIP)*x-V(0,.05,0), V(*KN)*x, .075); seg[nme+' Lower Leg'] = (V(*KN)*x, V(*AK)*x-V(0,.06,-.02), .055)
-D = np.stack([cone(P, *[tuple(e) for e in seg[k][:2]], seg[k][2], seg[k][2]) for k in names], 1); gi, K = pt.group(P, kind)
-for i, k in enumerate(names):
-    if 'Left' in k: D[P[:,0] > .02, i] = 9
-    if 'Right' in k: D[P[:,0] < -.02, i] = 9
-W = np.exp(-(D-D.min(1, keepdims=True))/.02); rigid = {'pack','pack2','roll','roll2'}; r = np.isin(gi, [K.index(k) for k in K if k in rigid]) & (P[:,2] < -.1); W[r] = np.eye(len(names))[names.index('Torso')]; hd = np.isin(gi, [K.index(k) for k in K if k in {'hat','hair','beard','brow','eye','teeth'}]) | (P[:,1] > 1.57); W[hd] = np.eye(len(names))[names.index('Head')]
-o = np.argsort(-W, 1)[:,:4]; w4 = np.take_along_axis(W, o, 1); w4 /= w4.sum(1, keepdims=True); np.savez(kind+'_lo.npz', P=P, N=q[:,3:6], U=q[:,6:8], X=q[:,8:12], T=tri, B=o, W=w4, names=names, J=np.array([J[k] for k in names]), parent=[names.index(JOINTS[k][0]) if JOINTS[k][0] else -1 for k in names]); print(kind, 'verts', len(P), 'tris', len(tri), f'{time.time()-t0:.0f}s')
+B, W = rig.weights(P, tri, kind); np.savez(kind+'_lo.npz', P=P, N=q[:,3:6], U=q[:,6:8], X=q[:,8:12], T=tri, B=B, W=W, names=rig.NAMES, J=rig.J, parent=rig.PARENT); print(kind, 'verts', len(P), 'tris', len(tri), f'{time.time()-t0:.0f}s')
