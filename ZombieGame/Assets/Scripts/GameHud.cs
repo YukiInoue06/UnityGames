@@ -155,15 +155,18 @@ namespace ZombieGame
             DrawLine("STAND STILL TO ABSORB", above, 4f, LifeColor);
         }
 
-        // もらった経験値を、プレイヤーの頭の上に浮かび上がらせる
+        // もらった経験値を、プレイヤーの頭の上に浮かび上がらせる。レベルが上がったときは、その知らせの下に並べる
         private void DrawGain()
         {
             float t = (Time.time - level.LastGainTime) / GainTextTime;
             if (t >= 1f) return;
-            Vector2 above = ToGui(player.transform.position + Vector3.up * MarkerHeight);
-            DrawLine($"+{level.LastGain} EXP", above + Vector2.down * (Unit * 6f * t), 5f,
+            Vector2 above = ToGui(player.transform.position + Vector3.up * MarkerHeight) + Vector2.down * (Unit * 6f * t);
+            if (level.LastLevelUpTime == level.LastGainTime) above = LevelUpCenter + Vector2.up * (Unit * 15.5f);
+            DrawLine($"+{level.LastGain} EXP", above, 5f,
                 new Color(LifeColor.r, LifeColor.g, LifeColor.b, Mathf.Min(1f, (1f - t) * 3f)));
         }
+
+        private static Vector2 LevelUpCenter => new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - Unit * 33f);
 
         private void DrawLevelUp()
         {
@@ -172,9 +175,8 @@ namespace ZombieGame
             float alpha = Mathf.Min(1f, (LevelUpTime - time) * 2f);
             // 出た瞬間だけ大きくして、すぐに落ち着かせる
             float pop = 1f + 0.5f * Mathf.Clamp01(1f - time / 0.2f);
-            Vector2 center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - Unit * 27f);
-            DrawLine($"LEVEL {level.Level}", center, 10f * pop, new Color(HumanColor.r, HumanColor.g, HumanColor.b, alpha));
-            DrawLine(level.GainText, center + Vector2.up * (Unit * 9f), 3.6f, new Color(1f, 1f, 1f, alpha));
+            DrawLine($"LEVEL {level.Level}", LevelUpCenter, 10f * pop, new Color(HumanColor.r, HumanColor.g, HumanColor.b, alpha));
+            DrawLine(level.GainText, LevelUpCenter + Vector2.up * (Unit * 9f), 3.6f, new Color(1f, 1f, 1f, alpha));
         }
 
         // 画面の座標は下が0、GUIの座標は上が0なので、上下を入れ替える
