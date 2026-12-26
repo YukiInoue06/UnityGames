@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -73,8 +72,8 @@ namespace ZombieGame
         private void Awake()
         {
             visible = Application.isMobilePlatform;
-            disc = CreateTexture(128, DiscShape);
-            claw = CreateTexture(128, ClawShape);
+            disc = GuiShape.Create(128, DiscShape);
+            claw = GuiShape.Create(128, ClawShape);
             useGUILayout = false; // 描くだけなので、配置の計算は省く
         }
 
@@ -209,25 +208,6 @@ namespace ZombieGame
                 center.x - size.x * 0.5f, Screen.height - center.y - size.y * 0.5f, size.x, size.y);
             GUI.color = new Color(1f, 1f, 1f, alpha);
             GUI.DrawTexture(rect, texture);
-        }
-
-        // shapeには中心を0とした-1〜1の位置を渡し、塗るなら正、塗らないなら負の値を返してもらう
-        private static Texture2D CreateTexture(int size, Func<float, float, float> shape)
-        {
-            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            Color32[] pixels = new Color32[size * size];
-            float radius = size * 0.5f;
-            for (int i = 0; i < pixels.Length; i++)
-            {
-                float x = (i % size + 0.5f) / radius - 1f;
-                float y = (i / size + 0.5f) / radius - 1f;
-                float edge = Mathf.Clamp01(shape(x, y) * radius);
-                pixels[i] = new Color32(255, 255, 255, (byte)(edge * 255f));
-            }
-
-            texture.SetPixels32(pixels);
-            texture.Apply();
-            return texture;
         }
 
         private static float DiscShape(float x, float y)

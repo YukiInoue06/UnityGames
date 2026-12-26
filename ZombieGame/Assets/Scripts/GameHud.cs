@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 namespace ZombieGame
 {
     /// <summary>
-    /// 体力バー、残りの人間の数、攻撃を受けたときの赤い画面。
+    /// 体力バー、残りの人間の数と居場所の目印、攻撃を受けたときの赤い画面。
     /// 人間を全員倒すと勝ち、プレイヤーが倒れると負けになり、結果の表示とやり直しも受け持つ。
     /// </summary>
     public class GameHud : MonoBehaviour
@@ -15,11 +15,17 @@ namespace ZombieGame
         // 殴られた相手の頭の上に、体力を出しておく時間
         private const float EnemyBarTime = 3f;
         private const float EnemyBarHeight = 2.1f;
+        private const float MarkerHeight = 2.4f;
+        // だれかが倒れて人数が減ったことに気づけるように、数字を大きく光らせておく時間
+        private const float CountFlashTime = 0.8f;
 
         [SerializeField] private Health player;
 
         private GUIStyle textStyle;
         private Camera viewCamera;
+        private Texture2D arrow;
+        private int humansLeft;
+        private float lastFallTime = float.NegativeInfinity;
         private bool won;
         private float endTime = float.PositiveInfinity;
 
@@ -33,12 +39,17 @@ namespace ZombieGame
         {
             useGUILayout = false; // 描くだけなので、配置の計算は省く
             viewCamera = Camera.main;
+            arrow = GuiShape.Create(64, ArrowShape);
         }
 
         private void Update()
         {
+            int count = CountHumans();
+            if (count < humansLeft) lastFallTime = Time.time;
+            humansLeft = count;
+
             // 先についた決着を、後から変えない
-            if (!IsOver && (player.IsDead || CountHumans() == 0))
+            if (!IsOver && (player.IsDead || humansLeft == 0))
             {
                 won = !player.IsDead;
                 endTime = Time.time;
@@ -69,6 +80,7 @@ namespace ZombieGame
                 return;
             }
 
+            DrawHumanMarkers();
             DrawEnemyBars();
             DrawStatus();
             float sinceHit = Time.time - player.LastHitTime;
@@ -84,7 +96,48 @@ namespace ZombieGame
 
             // WebGLでは標準のフォントに日本語が入っていないため、英語で表示する
             Rect line = new Rect(left, top + Unit * 6f, Unit * 60f, Unit * 7f);
-            DrawText($"HUMANS LEFT  {CountHumans()}", line, TextAnchor.MiddleLeft, Unit * 5f, Color.white);
+            float flash = 1f - Mathf.Clamp01((Time.time - lastFallTime) / CountFlashTime);
+            DrawText($"HUMANS LEFT  {humansLeft}", line, TextAnchor.MiddleLeft, Unit * (5f + 1.5f * flash),
+                Color.Lerp(Color.white, new Color(1f, 0.8f, 0.1f), flash));
+        }
+
+        // 生きている人間の頭の上に目印を出す。木や家の陰にいても見える。画面の外にいれば、画面の端からその方向を指す
+        private void DrawHumanMarkers()
+        {
+            Rect safe = Screen.safeArea;
+            float margin = Unit * 4f;
+            Vector2 center = new Vector2(safe.center.x, Screen.height - safe.center.y);
+            Vector2 reach = new Vector2(safe.width * 0.5f - margin, safe.height * 0.5f - margin);
+
+            for (int i = 0; i < Health.All.Count; i++)
+            {
+                Health human = Health.All[i];
+                if (human.Team != Team.Human || human.IsDead) continue;
+
+                Vector3 head = viewCamera.WorldToScreenPoint(human.transform.position + Vector3.up * MarkerHeight);
+                Vector2 offset = new Vector2(head.x, Screen.height - head.y) - center;
+                // 1を超えた分だけ画面の外にいる
+                float outside = Mathf.Max(Mathf.Abs(offset.x) / reach.x, Mathf.Abs(offset.y) / reach.y);
+                if (outside <= 1f) DrawArrow(center + offset, 0f, Unit * 3f);
+                else DrawArrow(center + offset / outside, Vector2.SignedAngle(Vector2.up, offset), Unit * 5f);
+            }
+        }
+
+        // angleは、下向きから時計回りに測った角度
+        private void DrawArrow(Vector2 center, float angle, float size)
+        {
+            Matrix4x4 matrix = GUI.matrix;
+            GUIUtility.RotateAroundPivot(angle, center);
+            float border = size * 0.25f;
+            Draw(arrow, center, size + border * 2f, new Color(0f, 0f, 0f, 0.6f));
+            Draw(arrow, center, size, new Color(1f, 0.8f, 0.1f));
+            GUI.matrix = matrix;
+        }
+
+        // 下向きの三角
+        private static float ArrowShape(float x, float y)
+        {
+            return Mathf.Min(0.8f - y, (y + 0.9f) * 0.45f - Mathf.Abs(x) * 0.9f);
         }
 
         private void DrawEnemyBars()
@@ -142,6 +195,12 @@ namespace ZombieGame
         private static void DrawScreen(Color color)
         {
             Draw(new Rect(0f, 0f, Screen.width, Screen.height), color);
+        }
+
+        private static void Draw(Texture texture, Vector2 center, float size, Color color)
+        {
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size), texture);
         }
 
         private static void Draw(Rect rect, Color color)
