@@ -91,7 +91,7 @@ namespace ZombieGame
         {
             Leap.Tick();
             Face(Leap.Direction);
-            Agent.Move(Leap.Velocity * Time.deltaTime);
+            Agent.Move(Self.StepAroundBodies(Leap.Velocity * Time.deltaTime));
         }
 
         protected void Wander()

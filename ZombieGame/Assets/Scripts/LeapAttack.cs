@@ -33,6 +33,7 @@ namespace ZombieGame
         private Health self;
         private MeleeAttack attack;
         private float startTime = float.NegativeInfinity;
+        private Vector3 flightVelocity;
         private bool tookOff;
         private bool landed;
 
@@ -101,6 +102,8 @@ namespace ZombieGame
             {
                 if (!tookOff || (homing && HasTarget)) AimAtLanding(timeToLand);
                 tookOff = true;
+                // 画面の更新が遅くて、次までの間に着地するときは、着地までの分だけ進む
+                Velocity = flightVelocity * Mathf.Min(timeToLand / Time.deltaTime, 1f);
             }
             else if (!landed)
             {
@@ -125,7 +128,7 @@ namespace ZombieGame
             }
 
             float fastest = range / flight;
-            Velocity = Direction * Mathf.Clamp(distance / timeToLand, 0f, fastest);
+            flightVelocity = Direction * Mathf.Clamp(distance / timeToLand, 0f, fastest);
         }
 
         private Health FindVictim()

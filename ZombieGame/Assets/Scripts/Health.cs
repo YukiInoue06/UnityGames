@@ -8,6 +8,11 @@ namespace ZombieGame
     /// <summary>体力と、ゾンビか人間かの区別。戦う相手はすべてこれを持ち、Allから探せる。</summary>
     public class Health : MonoBehaviour
     {
+        // 体のまん中どうしが、これより近づかないようにする (m)
+        private const float BodySpace = 0.6f;
+        // 重なってしまったときに、離れる速さ (m/秒)
+        private const float PartSpeed = 2f;
+
         private static readonly List<Health> all = new List<Health>();
 
         [SerializeField] private Team team;
@@ -77,6 +82,25 @@ namespace ZombieGame
         public float DistanceTo(Health other)
         {
             return OffsetTo(other).magnitude;
+        }
+
+        /// <summary>1回に進む分を、生きているほかの者の体に重ならないように直す。もう重なっていれば、少しずつ離れる。</summary>
+        public Vector3 StepAroundBodies(Vector3 step)
+        {
+            for (int i = 0; i < all.Count; i++)
+            {
+                Health other = all[i];
+                if (other == this || other.IsDead) continue;
+
+                Vector3 offset = OffsetTo(other);
+                float distance = offset.magnitude;
+                Vector3 toOther = distance > 0.01f ? offset / distance : transform.forward;
+                float room = Mathf.Max(distance - BodySpace, -PartSpeed * Time.deltaTime);
+                float approach = Vector3.Dot(step, toOther);
+                if (approach > room) step -= toOther * (approach - room);
+            }
+
+            return step;
         }
     }
 }

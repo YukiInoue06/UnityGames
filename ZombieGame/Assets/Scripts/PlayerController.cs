@@ -55,6 +55,8 @@ namespace ZombieGame
             attack = GetComponent<MeleeAttack>();
             leap = GetComponent<LeapAttack>();
             absorber = GetComponent<Absorber>();
+            // ほかの者の体に触れると、段差とまちがえて上に登り、柵も越えてしまう。体どうしは自分でよける
+            controller.excludeLayers = 1 << gameObject.layer;
             if (viewCamera == null) viewCamera = Camera.main;
         }
 
@@ -199,7 +201,8 @@ namespace ZombieGame
             if (controller.isGrounded) verticalSpeed = -1f;
             verticalSpeed -= gravity * Time.deltaTime;
 
-            controller.Move((horizontalVelocity + Vector3.up * verticalSpeed) * Time.deltaTime);
+            Vector3 step = health.StepAroundBodies(horizontalVelocity * Time.deltaTime);
+            controller.Move(step + Vector3.up * (verticalSpeed * Time.deltaTime));
         }
 
         private void Turn(Vector3 direction)
