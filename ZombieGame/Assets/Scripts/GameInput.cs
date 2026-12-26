@@ -39,6 +39,13 @@ namespace ZombieGame
         /// <summary>右スティックで構えている方向。xが画面の右、yが画面の上。使っていないときは長さ0。</summary>
         public static Vector2 AimStick => TouchControls.Aim;
 
+        /// <summary>決定。タップ、左クリック、Enter、Spaceのどれかを押した瞬間だけtrue。</summary>
+        public static bool Confirm =>
+            TouchControls.Tapped
+            || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            || (Keyboard.current != null
+                && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame));
+
         /// <summary>マウスカーソルの位置 (画面左下が原点のピクセル座標)。</summary>
         public static Vector2 PointerPosition =>
             Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;

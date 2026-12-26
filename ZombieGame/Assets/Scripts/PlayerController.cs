@@ -6,7 +6,7 @@ namespace ZombieGame
     /// プレイヤーの移動と向き。
     /// 普段は進む方向を向き、構えている間はカーソルか右スティックの方を向いたまま動く。
     /// </summary>
-    [RequireComponent(typeof(CharacterController))]
+    [RequireComponent(typeof(CharacterController), typeof(PlayerHealth))]
     public class PlayerController : MonoBehaviour
     {
         [Header("速さ (m/秒)")]
@@ -25,8 +25,10 @@ namespace ZombieGame
         [SerializeField] private Camera viewCamera;
 
         private CharacterController controller;
+        private PlayerHealth health;
         private Vector3 horizontalVelocity;
         private float verticalSpeed;
+        private Quaternion? lyingRotation;
 
         /// <summary>右クリックで構えている間はtrue。</summary>
         public bool IsAiming { get; private set; }
@@ -34,11 +36,20 @@ namespace ZombieGame
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            health = GetComponent<PlayerHealth>();
             if (viewCamera == null) viewCamera = Camera.main;
         }
 
         private void Update()
         {
+            if (health.IsDead)
+            {
+                IsAiming = false;
+                Move(Vector3.zero);
+                FallDown();
+                return;
+            }
+
             IsAiming = GameInput.Aim;
 
             Vector3 moveDirection = ScreenToGround(GameInput.Move);
@@ -79,6 +90,14 @@ namespace ZombieGame
 
             transform.rotation = Quaternion.RotateTowards(
                 transform.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.deltaTime);
+        }
+
+        // 向いている方へ、うつぶせに倒れる
+        private void FallDown()
+        {
+            lyingRotation ??= Quaternion.Euler(90f, transform.eulerAngles.y, 0f);
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation, lyingRotation.Value, 240f * Time.deltaTime);
         }
 
         private Vector3 AimDirection()

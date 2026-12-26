@@ -26,6 +26,9 @@ namespace ZombieGame
         /// <summary>ズームボタンを押した瞬間だけ1 (拡大) か-1 (縮小)。</summary>
         public static float Zoom { get; private set; }
 
+        /// <summary>画面のどこかに新しく指が触れた瞬間だけtrue。</summary>
+        public static bool Tapped { get; private set; }
+
         private class Stick
         {
             public bool Held;
@@ -51,6 +54,7 @@ namespace ZombieGame
         {
             Move = Aim = Vector2.zero;
             Zoom = 0f;
+            Tapped = false;
             DontDestroyOnLoad(new GameObject(nameof(TouchControls), typeof(TouchControls)));
         }
 
@@ -64,6 +68,7 @@ namespace ZombieGame
         private void Update()
         {
             Zoom = 0f;
+            Tapped = false;
             if (Touchscreen.current == null)
             {
                 moveStick.Held = aimStick.Held = false;
@@ -99,6 +104,7 @@ namespace ZombieGame
         private void Begin(TouchControl touch)
         {
             visible = true;
+            Tapped = true;
             Vector2 position = touch.startPosition.ReadValue();
 
             if (IsOnButton(position, ZoomInCenter)) Zoom = 1f;
