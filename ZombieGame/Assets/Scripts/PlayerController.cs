@@ -4,7 +4,7 @@ namespace ZombieGame
 {
     /// <summary>
     /// プレイヤーの移動と向き。
-    /// 普段は進む方向を向き、構えている間はカーソルの方を向いたまま動く。
+    /// 普段は進む方向を向き、構えている間はカーソルか右スティックの方を向いたまま動く。
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
@@ -43,7 +43,7 @@ namespace ZombieGame
 
             Vector3 moveDirection = ScreenToGround(GameInput.Move);
             Move(moveDirection * CurrentSpeed());
-            Turn(IsAiming ? DirectionToPointer() : moveDirection);
+            Turn(IsAiming ? AimDirection() : moveDirection);
         }
 
         // 構えている間は走れない
@@ -79,6 +79,12 @@ namespace ZombieGame
 
             transform.rotation = Quaternion.RotateTowards(
                 transform.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.deltaTime);
+        }
+
+        private Vector3 AimDirection()
+        {
+            Vector2 stick = GameInput.AimStick;
+            return stick != Vector2.zero ? ScreenToGround(stick) : DirectionToPointer();
         }
 
         // プレイヤーの足元の高さで、カーソルが指している地面への方向

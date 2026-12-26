@@ -72,11 +72,18 @@ namespace ZombieGame
             transform.SetPositionAndRotation(focus - rotation * Vector3.forward * distance, rotation);
         }
 
+        // スティックは、倒した分だけ画面の短い辺の端に向かって視界をずらす。
         // カーソルの地面上の位置から求めると、カメラが動くたびに行き先も動いてしまう。
         // そのため、画面の中心からどれだけ離れているかだけを使う。
         private Vector3 AimOffset()
         {
             Vector2 pointer = GameInput.PointerPosition;
+            if (GameInput.AimStick != Vector2.zero)
+            {
+                Vector2 center = new Vector2(Screen.width, Screen.height) * 0.5f;
+                pointer = center + GameInput.AimStick * Mathf.Min(center.x, center.y);
+            }
+
             float x = Mathf.Clamp(pointer.x / Screen.width * 2f - 1f, -1f, 1f);
             float y = Mathf.Clamp(pointer.y / Screen.height * 2f - 1f, -1f, 1f);
 
