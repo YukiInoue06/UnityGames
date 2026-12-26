@@ -13,7 +13,8 @@ namespace ZombieGame
         private const float HurtTime = 0.5f;
         // 吸い終わって立ち上がってから、次の体を吸い始めるまでの時間
         private const float RestTime = 0.5f;
-        private const float WaistHeight = 0.7f;
+        // 殴れる相手を決める高さと同じ。低い壁やベッドごしなら届く
+        private const float ChestHeight = 1.1f;
         // かざした両手が、ちょうど体の上に来る距離
         private const float ReachDistance = 0.65f;
         // 物にじゃまされて近づききれないときは、この時間 (秒) で歩み寄るのをあきらめ、そこから吸う
@@ -111,8 +112,17 @@ namespace ZombieGame
             Vector3 offset = remains.Center - transform.position;
             offset.y = 0f;
             distance = offset.magnitude;
-            Vector3 waist = transform.position + Vector3.up * WaistHeight;
-            return remains.IsReady && distance <= range && !Physics.Linecast(waist, waist + offset);
+            if (!remains.IsReady || distance > range) return false;
+
+            // 壁ぎわで倒れると腰が壁にめり込むことがあるので、立っていた場所が見えていてもよい
+            return !IsBehindWall(remains.Center) || !IsBehindWall(remains.transform.position);
+        }
+
+        private bool IsBehindWall(Vector3 position)
+        {
+            Vector3 eye = transform.position + Vector3.up * ChestHeight;
+            position.y = eye.y;
+            return Physics.Linecast(eye, position);
         }
 
         private void EmitGlow()
