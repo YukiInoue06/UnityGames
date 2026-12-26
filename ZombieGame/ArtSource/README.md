@@ -1,6 +1,6 @@
 # 見た目の作り方
 
-`Assets` の `Animations`、`Models`、`Textures`、`Materials`、`Main.unity`、`Human.prefab`、`Zombie.prefab` は、ここにあるスクリプトで作っている。Unityはこのフォルダを読まないので、ゲームを動かすだけなら必要ない。
+`Assets` の `Animations`、`Models`、`Textures`、`Materials`、`Main.unity`、`Human.prefab`、`StrongHuman.prefab`、`Zombie.prefab` は、ここにあるスクリプトで作っている。Unityはこのフォルダを読まないので、ゲームを動かすだけなら必要ない。
 
 ## 作り直す
 
@@ -13,7 +13,7 @@ python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
 
 Blenderは `bpy` としてPythonに入るので、別にインストールしなくてよい。途中のファイルは `work/` にできる (Gitには入れない)。
 
-**`unity.py` は `Main.unity` と、`Human.prefab`、`Zombie.prefab`、`Animations` の中身を丸ごと書き直す。** Unityエディタで変えた内容は消えるので、エディタで手を入れたあとは実行しないこと。
+**`unity.py` は `Main.unity` と、`Human.prefab`、`StrongHuman.prefab`、`Zombie.prefab`、`Animations` の中身を丸ごと書き直す。** Unityエディタで変えた内容は消えるので、エディタで手を入れたあとは実行しないこと。
 
 ## ファイル
 
@@ -38,6 +38,7 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 
 - 動きの切り替えは `Assets/Scripts/BodyAnimator.cs` が決める。`Animator Controller` には状態だけがあり、矢印 (Transition) はない。
 - 攻撃の動きは、**ちょうど真ん中で当たる**ように作ってある。当たるまでの時間を `MeleeAttack` で変えても、見た目は自動で合う。
+- 飛びつきの動きは、**1/3で飛び出し、2/3で着地する**ように作ってある。かがむ、飛ぶ、立ち直る時間を `LeapAttack` で変えても、見た目は自動で合う。
 - 歩きと走りは、左足がいちばん前に出た時を先頭にそろえてある。そろえないと、混ぜたときに足がもつれる。
 
 ### 動きの記録の出典

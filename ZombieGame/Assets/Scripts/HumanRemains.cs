@@ -14,6 +14,8 @@ namespace ZombieGame
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly Color DrainedColor = new Color(0.12f, 0.15f, 0.09f);
 
+        [Tooltip("吸い取った者がもらえる経験値")]
+        [SerializeField] private int experience = 10;
         [Tooltip("足元に原点がある体の根元")]
         [SerializeField] private Transform body;
         [SerializeField] private Transform hips;
@@ -29,6 +31,8 @@ namespace ZombieGame
 
         /// <summary>倒れていて、吸い取れる状態ならtrue。</summary>
         public bool IsReady => health.IsDead && hips.position.y - transform.position.y < LyingHeight;
+
+        public int Experience => experience;
 
         /// <summary>吸い取られた割合 (0〜1)。途中でやめても、そこから続けられる。</summary>
         public float Drained { get; private set; }

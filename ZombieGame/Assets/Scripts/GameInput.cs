@@ -38,6 +38,12 @@ namespace ZombieGame
             || (!TouchControls.RecentlyTouched && Mouse.current != null && Mouse.current.leftButton.isPressed)
             || (Keyboard.current != null && Keyboard.current.spaceKey.isPressed);
 
+        /// <summary>E か右クリックを押している間、または飛びつきのボタンに触れている間は飛びつく。</summary>
+        public static bool Leap =>
+            TouchControls.Leap
+            || (!TouchControls.RecentlyTouched && Mouse.current != null && Mouse.current.rightButton.isPressed)
+            || (Keyboard.current != null && Keyboard.current.eKey.isPressed);
+
         /// <summary>決定。タップ、左クリック、Enter、Spaceのどれかを押した瞬間だけtrue。</summary>
         public static bool Confirm =>
             TouchControls.Tapped

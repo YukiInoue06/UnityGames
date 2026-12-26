@@ -54,6 +54,11 @@ namespace ZombieGame
             LastAttacker = attacker;
         }
 
+        public void Heal(int amount)
+        {
+            if (!IsDead) health = Mathf.Min(health + amount, maxHealth);
+        }
+
         /// <summary>体力の上限を上げる。増えた分だけ、今の体力も増える。</summary>
         public void RaiseMax(int amount)
         {

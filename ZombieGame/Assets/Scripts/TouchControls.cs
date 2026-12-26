@@ -5,7 +5,8 @@ using UnityEngine.InputSystem.Controls;
 namespace ZombieGame
 {
     /// <summary>
-    /// スマホ用のタッチ操作。画面の左半分が移動、右半分が攻撃、右上のボタンがズーム。
+    /// スマホ用のタッチ操作。画面の左半分が移動、右半分が攻撃、右下の小さいボタンが飛びつき、右上のボタンがズーム。
+    /// 見た目は小さく描き、反応する範囲はそれより広くとる。
     /// 起動時に自動で作られるので、シーンに置く必要はない。値はGameInputから読む。
     /// </summary>
     [DefaultExecutionOrder(-100)] // プレイヤーやカメラが読む前に、その回の値を決めておく
@@ -22,8 +23,17 @@ namespace ZombieGame
         /// <summary>移動スティックを端まで倒している間はtrue。</summary>
         public static bool Run => Move.magnitude >= RunThreshold;
 
-        /// <summary>画面の右半分に触れている間はtrue。</summary>
+        /// <summary>画面の右半分の、ほかのボタンのない所に触れている間はtrue。</summary>
         public static bool Attack { get; private set; }
+
+        /// <summary>飛びつきのボタンに触れている間はtrue。</summary>
+        public static bool Leap { get; private set; }
+
+        /// <summary>次に飛びつけるようになるまでの、たまり具合 (0〜1)。ボタンの見た目に使う。</summary>
+        public static float LeapCharge { get; set; } = 1f;
+
+        /// <summary>タッチで操作していて、ボタンを描いているならtrue。キーボードとマウスだけのときはfalse。</summary>
+        public static bool Visible { get; private set; }
 
         /// <summary>指が触れている間と、離してから少しの間はtrue。ブラウザがタップをクリックとしても送ってくるのを見分ける。</summary>
         public static bool RecentlyTouched => Time.unscaledTime - lastTouchTime < 1f;
@@ -49,31 +59,38 @@ namespace ZombieGame
 
         private readonly Stick moveStick = new Stick();
         private int attackTouchId;
-        private bool visible;
+        private int leapTouchId;
         private Texture2D disc;
         private Texture2D claw;
+        private Texture2D pounce;
 
         // 画面の短い辺を基準にすると、縦持ちでも横持ちでも指に対して同じ大きさになる
         private static float ShortSide => Mathf.Min(Screen.width, Screen.height);
-        private static float StickRadius => ShortSide * 0.15f;
-        private static float AttackRadius => ShortSide * 0.13f;
-        private static float ButtonRadius => ShortSide * 0.065f;
+        private static float StickRadius => ShortSide * 0.1f;
+        private static float AttackRadius => ShortSide * 0.075f;
+        private static float LeapRadius => ShortSide * 0.06f;
+        private static float ZoomRadius => ShortSide * 0.04f;
+        // スティックは、描いた大きさより大きく倒せる。小さすぎると、歩きと走りを使い分けにくい
+        private static float StickTravel => ShortSide * 0.15f;
+        private static float LabelSize => ShortSide * 0.024f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
             Move = Vector2.zero;
             Zoom = 0f;
-            Attack = Tapped = Hidden = false;
+            Attack = Leap = Tapped = Hidden = false;
+            LeapCharge = 1f;
             lastTouchTime = float.NegativeInfinity;
             DontDestroyOnLoad(new GameObject(nameof(TouchControls), typeof(TouchControls)));
         }
 
         private void Awake()
         {
-            visible = Application.isMobilePlatform;
+            Visible = Application.isMobilePlatform;
             disc = GuiShape.Create(128, GuiShape.Disc);
             claw = GuiShape.Create(128, ClawShape);
+            pounce = GuiShape.Create(128, PounceShape);
             useGUILayout = false; // 描くだけなので、配置の計算は省く
         }
 
@@ -83,13 +100,14 @@ namespace ZombieGame
             Tapped = false;
             if (Touchscreen.current == null)
             {
-                moveStick.Held = Attack = false;
+                moveStick.Held = Attack = Leap = false;
             }
             else
             {
                 // 離した指を先に片付ける。同じフレームに置かれた別の指が、続けてスティックをつかめる
                 Follow(moveStick);
                 Attack = Attack && IsHeld(attackTouchId);
+                Leap = Leap && IsHeld(leapTouchId);
                 foreach (TouchControl touch in Touchscreen.current.touches)
                 {
                     if (touch.press.isPressed) lastTouchTime = Time.unscaledTime;
@@ -119,18 +137,23 @@ namespace ZombieGame
                 if (!touch.press.isPressed || touch.touchId.ReadValue() != stick.TouchId) continue;
                 stick.Held = true;
                 stick.Tilt = Vector2.ClampMagnitude(
-                    (touch.position.ReadValue() - stick.Origin) / StickRadius, 1f);
+                    (touch.position.ReadValue() - stick.Origin) / StickTravel, 1f);
             }
         }
 
         private void Begin(TouchControl touch)
         {
-            visible = true;
+            Visible = true;
             Tapped = true;
             Vector2 position = touch.startPosition.ReadValue();
 
-            if (IsOnButton(position, ZoomInCenter)) Zoom = 1f;
-            else if (IsOnButton(position, ZoomOutCenter)) Zoom = -1f;
+            if (IsOnButton(position, ZoomInCenter, ZoomRadius * 1.6f)) Zoom = 1f;
+            else if (IsOnButton(position, ZoomOutCenter, ZoomRadius * 1.6f)) Zoom = -1f;
+            else if (IsOnButton(position, LeapCenter, LeapRadius * 1.6f))
+            {
+                Leap = true;
+                leapTouchId = touch.touchId.ReadValue();
+            }
             else if (position.x < Screen.width * 0.5f) Grab(moveStick, touch, position);
             else
             {
@@ -148,26 +171,32 @@ namespace ZombieGame
             stick.Tilt = Vector2.zero;
         }
 
-        // ボタンは指で押しやすいように、見た目より少し広く反応させる
-        private static bool IsOnButton(Vector2 position, Vector2 center)
+        private static bool IsOnButton(Vector2 position, Vector2 center, float radius)
         {
-            return (position - center).magnitude <= ButtonRadius * 1.3f;
+            return (position - center).magnitude <= radius;
         }
 
-        // ノッチや角の丸みを避けて、右上に縦に並べる
-        private static Vector2 ZoomInCenter =>
-            Screen.safeArea.max - new Vector2(ButtonRadius * 1.8f, ButtonRadius * 1.8f);
+        // どれも、ノッチや角の丸みを避けて置く
+        private static Vector2 StickCenter =>
+            Screen.safeArea.min + Vector2.one * (ShortSide * 0.19f);
 
-        private static Vector2 ZoomOutCenter => ZoomInCenter - new Vector2(0f, ButtonRadius * 2.7f);
+        private static Vector2 AttackCenter =>
+            new Vector2(Screen.safeArea.xMax - ShortSide * 0.15f, Screen.safeArea.yMin + ShortSide * 0.17f);
+
+        // 右手の親指が、攻撃のボタンから自然に動く、左上に置く
+        private static Vector2 LeapCenter => AttackCenter + new Vector2(-ShortSide * 0.19f, ShortSide * 0.06f);
+
+        private static Vector2 ZoomInCenter => Screen.safeArea.max - Vector2.one * (ShortSide * 0.08f);
+
+        private static Vector2 ZoomOutCenter => ZoomInCenter - new Vector2(0f, ShortSide * 0.13f);
 
         private void OnGUI()
         {
-            if (!visible || Hidden || Event.current.type != EventType.Repaint) return;
+            if (!Visible || Hidden || Event.current.type != EventType.Repaint) return;
 
-            Rect safe = Screen.safeArea;
-            float margin = StickRadius * 1.6f;
-            DrawStick(moveStick, new Vector2(safe.xMin + margin, safe.yMin + margin));
-            DrawAttackButton(new Vector2(safe.xMax - margin, safe.yMin + margin));
+            DrawStick(moveStick, StickCenter);
+            DrawAttackButton(AttackCenter);
+            DrawLeapButton(LeapCenter);
             DrawZoomButton(ZoomInCenter, true);
             DrawZoomButton(ZoomOutCenter, false);
         }
@@ -179,19 +208,40 @@ namespace ZombieGame
             Vector2 knob = stick.Held ? center + stick.Tilt * StickRadius : center;
             DrawDisc(center, StickRadius, 0.15f);
             DrawDisc(knob, StickRadius * 0.45f, stick.Held ? 0.6f : 0.3f);
+            if (!stick.Held) DrawLabel("MOVE", center, StickRadius, 0.8f);
         }
 
         private void DrawAttackButton(Vector2 center)
         {
             DrawDisc(center, AttackRadius, Attack ? 0.5f : 0.25f);
             Draw(claw, center, Vector2.one * (AttackRadius * 1.5f), Attack ? 1f : 0.8f);
+            DrawLabel("ATTACK", center, AttackRadius, 0.8f);
+        }
+
+        // 使った後は暗くなり、中の丸が元の大きさに戻ると、また飛びつける
+        private void DrawLeapButton(Vector2 center)
+        {
+            bool ready = LeapCharge >= 1f;
+            DrawDisc(center, LeapRadius, Leap ? 0.5f : ready ? 0.25f : 0.1f);
+            if (!ready) DrawDisc(center, LeapRadius * LeapCharge, 0.12f);
+            Draw(pounce, center, Vector2.one * (LeapRadius * 1.5f), ready ? 0.8f : 0.3f);
+            DrawLabel("LEAP", center, LeapRadius, ready ? 0.8f : 0.4f);
+        }
+
+        // ボタンのすぐ下に、小さく名前を書く
+        private static void DrawLabel(string text, Vector2 center, float radius, float alpha)
+        {
+            float width = LabelSize * 8f;
+            Rect line = new Rect(
+                center.x - width * 0.5f, Screen.height - center.y + radius + LabelSize * 0.3f, width, LabelSize * 1.4f);
+            GuiText.Draw(text, line, TextAnchor.MiddleCenter, LabelSize, new Color(1f, 1f, 1f, alpha));
         }
 
         private void DrawZoomButton(Vector2 center, bool plus)
         {
-            float length = ButtonRadius * 0.9f;
-            float thickness = ButtonRadius * 0.16f;
-            DrawDisc(center, ButtonRadius, 0.25f);
+            float length = ZoomRadius * 0.9f;
+            float thickness = ZoomRadius * 0.16f;
+            DrawDisc(center, ZoomRadius, 0.25f);
             Draw(Texture2D.whiteTexture, center, new Vector2(length, thickness), 0.8f);
             if (plus) Draw(Texture2D.whiteTexture, center, new Vector2(thickness, length), 0.8f);
         }
@@ -208,6 +258,16 @@ namespace ZombieGame
                 center.x - size.x * 0.5f, Screen.height - center.y - size.y * 0.5f, size.x, size.y);
             GUI.color = new Color(1f, 1f, 1f, alpha);
             GUI.DrawTexture(rect, texture);
+        }
+
+        // 弧を描いて右下へ飛ぶ矢印
+        private static float PounceShape(float x, float y)
+        {
+            Vector2 point = new Vector2(x + 0.1f, y + 0.45f);
+            float arc = point.y > 0f ? 0.1f - Mathf.Abs(point.magnitude - 0.62f) : -1f;
+            // 矢じりは、弧の右の端に付いた下向きの三角
+            float tip = Mathf.Min(0.12f - point.y, (point.y + 0.35f) * 0.6f - Mathf.Abs(point.x - 0.62f));
+            return Mathf.Max(arc, tip);
         }
 
         // ななめに並んだ3本の爪あと。まん中が太く、両端がとがる

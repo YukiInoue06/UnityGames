@@ -3,15 +3,16 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// プレイヤーが動かすゾンビ。進む方向を向いて動き、近くの相手に飛びかかって殴る。
-    /// 人間が届く所にいるときは人間を、いなければ他のゾンビをねらう。
+    /// プレイヤーが動かすゾンビ。進む方向を向いて動き、近くの相手に踏み込んで殴る。離れた相手には飛びつく。
     /// 倒れた人間のそばで立ち止まると吸い取る。
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(Health), typeof(MeleeAttack))]
-    [RequireComponent(typeof(Absorber))]
+    [RequireComponent(typeof(LeapAttack), typeof(Absorber))]
     public class PlayerController : MonoBehaviour
     {
         private const float ChestHeight = 1.1f;
+        // 殴っている間に押された飛びつきのボタンを、覚えておく時間 (秒)
+        private const float LeapMemory = 0.35f;
 
         [Header("速さ (m/秒)")]
         [SerializeField] private float walkSpeed = 2.5f;
@@ -20,10 +21,12 @@ namespace ZombieGame
         [SerializeField] private float lungeSpeed = 5f;
 
         [Header("ねらい")]
-        [Tooltip("この距離 (m) までの相手に、自動で向き直って飛びかかる")]
+        [Tooltip("この距離 (m) までの相手に、自動で向き直って殴りかかる")]
         [SerializeField] private float aimDistance = 2.4f;
         [Tooltip("自動でねらう範囲の角度 (度)。正面を中心に、左右に半分ずつ")]
         [SerializeField, Range(0f, 360f)] private float aimAngle = 220f;
+        [Tooltip("飛びつくときに、自動でねらう範囲の角度 (度)")]
+        [SerializeField, Range(0f, 360f)] private float leapAngle = 140f;
 
         [Header("動きの滑らかさ")]
         [Tooltip("目標の速さに近づく勢い (m/秒^2)。小さいほど動き出しと停止が重くなる")]
@@ -39,15 +42,18 @@ namespace ZombieGame
         private CharacterController controller;
         private Health health;
         private MeleeAttack attack;
+        private LeapAttack leap;
         private Absorber absorber;
         private Vector3 horizontalVelocity;
         private float verticalSpeed;
+        private float leapUntil = float.NegativeInfinity;
 
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
+            leap = GetComponent<LeapAttack>();
             absorber = GetComponent<Absorber>();
             if (viewCamera == null) viewCamera = Camera.main;
         }
@@ -63,9 +69,17 @@ namespace ZombieGame
             if (health.IsDead) return;
 
             Vector3 moveDirection = ScreenToGround(GameInput.Move);
-            if (GameInput.Attack && !attack.IsActive) attack.Begin(FindTarget());
+            BeginAttacks(moveDirection);
 
-            absorber.Tick(moveDirection == Vector3.zero && !attack.IsActive && (absorber.IsDraining || !IsHumanNear()));
+            // 目の前に戦える相手がいる間は、勝手に吸い取りに行かない
+            bool attacking = attack.IsActive || leap.IsActive;
+            absorber.Tick(moveDirection == Vector3.zero && !attacking && (absorber.IsDraining || FindTarget() == null));
+            if (leap.IsActive)
+            {
+                ContinueLeap();
+                return;
+            }
+
             if (attack.IsActive)
             {
                 ContinueAttack(moveDirection);
@@ -82,6 +96,30 @@ namespace ZombieGame
             body.Focus = FindTarget(); // 近くの獲物に顔を向け、だれをねらっているか分かるようにする
             Move(moveDirection * (running ? runSpeed : walkSpeed));
             Turn(moveDirection);
+        }
+
+        private void BeginAttacks(Vector3 moveDirection)
+        {
+            if (GameInput.Leap) leapUntil = Time.time + LeapMemory;
+            if (attack.IsActive || leap.IsActive) return;
+
+            if (Time.time < leapUntil && leap.IsReady)
+            {
+                leapUntil = float.NegativeInfinity;
+                // 移動の向きを入れていれば、その向きの相手をねらう
+                Vector3 forward = moveDirection != Vector3.zero ? moveDirection : transform.forward;
+                leap.Begin(FindTarget(leap.Range, leapAngle, forward), forward);
+            }
+            else if (GameInput.Attack) attack.Begin(FindTarget());
+        }
+
+        private void ContinueLeap()
+        {
+            leap.Tick();
+            horizontalVelocity = leap.Velocity; // 飛び出しと着地は一瞬なので、なめらかにはしない
+            Move(leap.Velocity);
+            Turn(leap.Direction);
+            body.Focus = leap.Target;
         }
 
         private void ContinueAttack(Vector3 moveDirection)
@@ -114,8 +152,10 @@ namespace ZombieGame
             body.Focus = null;
         }
 
-        // 近くて正面にいる相手ほど選ばれやすい。ゾンビは、ねらえる人間がいないときだけ選ぶ
-        private Health FindTarget()
+        private Health FindTarget() => FindTarget(aimDistance, aimAngle, transform.forward);
+
+        // 近くて正面にいる相手ほど選ばれやすい
+        private Health FindTarget(float distance, float angleRange, Vector3 forward)
         {
             Health best = null;
             float bestScore = float.PositiveInfinity;
@@ -125,23 +165,16 @@ namespace ZombieGame
                 if (other == health || other.IsDead) continue;
 
                 Vector3 offset = health.OffsetTo(other);
-                float angle = Vector3.Angle(transform.forward, offset);
-                if (offset.magnitude > aimDistance || angle > aimAngle * 0.5f || IsBehindWall(other)) continue;
+                float angle = Vector3.Angle(forward, offset);
+                if (offset.magnitude > distance || angle > angleRange * 0.5f || IsBehindWall(other)) continue;
 
-                float score = offset.magnitude + angle / 90f + (other.Team == Team.Human ? 0f : 100f);
+                float score = offset.magnitude + angle / 90f;
                 if (score >= bestScore) continue;
                 best = other;
                 bestScore = score;
             }
 
             return best;
-        }
-
-        // 目の前に戦える人間がいる間は、勝手に吸い取りに行かない
-        private bool IsHumanNear()
-        {
-            Health target = FindTarget();
-            return target != null && target.Team == Team.Human;
         }
 
         private bool IsBehindWall(Health other)

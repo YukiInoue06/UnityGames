@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 196415174846622853}
   - component: {fileID: 858393347005911453}
   - component: {fileID: 1043610610685065503}
+  - component: {fileID: 662491526295053959}
   m_Layer: 2
   m_Name: Zombie
   m_TagString: Untagged
@@ -133,7 +134,12 @@ MonoBehaviour:
   lungeSpeed: 2.6
   chaseSpeed: 2.6
   memoryTime: 6
-  angerTime: 8
+  angerTime: 5
+  smellInterval: 15
+  smellSpeed: 1.6
+  leapDistance: 2.2
+  healDelay: 4
+  healSpeed: 5
   body: {fileID: 275753619941542063}
 --- !u!114 &275753619941542063
 MonoBehaviour:
@@ -171,7 +177,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 0
-  maxHealth: 100
+  maxHealth: 130
 --- !u!114 &196415174846622853
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -202,6 +208,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   body: {fileID: 275753619941542063}
   weapon: {fileID: 0}
+--- !u!114 &662491526295053959
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 849162754939174053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b02340b0c358997cad585fe5a36d5b3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  range: 4
+  freeDistance: 3
+  crouch: 0.6
+  flight: 0.45
+  recovery: 0.7
+  power: 1.5
+  cooldown: 7
+  homing: 0
 --- !u!114 &1043610610685065503
 MonoBehaviour:
   m_ObjectHideFlags: 0

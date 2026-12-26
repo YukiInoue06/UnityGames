@@ -40,10 +40,14 @@ namespace ZombieGame
         protected Health Self { get; private set; }
         protected MeleeAttack Attack { get; private set; }
 
+        /// <summary>飛びつき攻撃。できない者はnull。</summary>
+        protected LeapAttack Leap { get; private set; }
+
         private void Start()
         {
             Self = GetComponent<Health>();
             Attack = GetComponent<MeleeAttack>();
+            Leap = GetComponent<LeapAttack>();
             nextWanderTime = Time.time + Random.Range(0f, 3f);
 
             // NavMeshができる前に有効だとエラーになるので、プレハブでは無効にしてある
@@ -55,11 +59,16 @@ namespace ZombieGame
         {
             if (Self.IsDead) return;
 
-            body.IsStaggering = !Attack.IsActive && Time.time - Self.LastHitTime < StaggerTime;
-            if (Attack.IsActive) ContinueAttack();
+            bool leaping = Leap != null && Leap.IsActive;
+            body.IsStaggering = !Attack.IsActive && !leaping && Time.time - Self.LastHitTime < StaggerTime;
+            if (leaping) ContinueLeap();
+            else if (Attack.IsActive) ContinueAttack();
             else if (body.IsStaggering) Stop();
             else body.Focus = Think();
         }
+
+        /// <summary>戦う相手かどうか。</summary>
+        protected abstract bool IsEnemy(Health other);
 
         /// <summary>攻撃中でも、よろけている間でもないときの行動。気にしている相手を返す。いなければnull。</summary>
         protected abstract Health Think();
@@ -75,6 +84,14 @@ namespace ZombieGame
             }
 
             if (Attack.Tick()) Stop();
+        }
+
+        // 地面に沿って進むので、壁や物は飛び越えない
+        private void ContinueLeap()
+        {
+            Leap.Tick();
+            Face(Leap.Direction);
+            Agent.Move(Leap.Velocity * Time.deltaTime);
         }
 
         protected void Wander()
@@ -100,15 +117,15 @@ namespace ZombieGame
             nextWanderTime = Time.time + seconds;
         }
 
-        /// <summary>見えている中で、いちばん近い相手。いなければnull。警戒中は、向きを問わず気づく。</summary>
-        protected Health FindNearest(Team team, bool alert)
+        /// <summary>見えている中で、いちばん近い敵。いなければnull。警戒中は、向きを問わず気づく。</summary>
+        protected Health FindNearestEnemy(bool alert)
         {
             Health nearest = null;
             float nearestDistance = viewDistance;
             for (int i = 0; i < Health.All.Count; i++)
             {
                 Health other = Health.All[i];
-                if (other.Team != team || other == Self) continue;
+                if (other == Self || !IsEnemy(other)) continue;
 
                 float distance = Self.DistanceTo(other);
                 if (distance > nearestDistance || !CanSee(other, alert)) continue;
@@ -152,7 +169,11 @@ namespace ZombieGame
 
         protected void Face(Health other)
         {
-            Vector3 direction = Self.OffsetTo(other);
+            Face(Self.OffsetTo(other));
+        }
+
+        private void Face(Vector3 direction)
+        {
             if (direction.sqrMagnitude < 0.01f) return;
             transform.rotation = Quaternion.RotateTowards(
                 transform.rotation, Quaternion.LookRotation(direction), Agent.angularSpeed * Time.deltaTime);

@@ -17,6 +17,7 @@ namespace ZombieGame
         private static readonly int StaggerBack = Animator.StringToHash("StaggerBack");
         private static readonly int StaggerForward = Animator.StringToHash("StaggerForward");
         private static readonly int Absorb = Animator.StringToHash("Absorb");
+        private static readonly int Leap = Animator.StringToHash("Leap");
 
         // Animator Controllerのパラメーターの名前
         private static readonly int SpeedParameter = Animator.StringToHash("Speed");
@@ -26,6 +27,7 @@ namespace ZombieGame
         private static readonly int RightTimeParameter = Animator.StringToHash("RightTime");
         private static readonly int LeftTimeParameter = Animator.StringToHash("LeftTime");
         private static readonly int AbsorbTimeParameter = Animator.StringToHash("AbsorbTime");
+        private static readonly int LeapTimeParameter = Animator.StringToHash("LeapTime");
 
         private const int WholeBody = 0;
         private const int UpperBody = 1;
@@ -50,6 +52,7 @@ namespace ZombieGame
 
         private Health health;
         private MeleeAttack attack;
+        private LeapAttack leap; // 飛びつけるのはゾンビだけなので、人間ではnull
 
         private int state;
         private Vector3 lastPosition;
@@ -86,9 +89,11 @@ namespace ZombieGame
         {
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
+            leap = GetComponent<LeapAttack>();
             attackStart = attack.StartTime;
             hitTime = health.LastHitTime;
             lastPosition = transform.position;
+            blendSpeed = slowestSpeed;
         }
 
         private void Start()
@@ -115,6 +120,7 @@ namespace ZombieGame
             MeasureVelocity();
             NoticeHit();
             if (!health.IsDead) ChooseState();
+            else FadeUpperBody(false); // 殴りかけた腕が、倒れた後も残らないようにする
             LeanBody();
             TurnHead();
             Recoil();
@@ -141,6 +147,9 @@ namespace ZombieGame
         // ---- 動きの切り替え ----
         private void ChooseState()
         {
+            bool leaping = leap != null && leap.IsActive;
+            if (leaping) animator.SetFloat(LeapTimeParameter, leap.Progress);
+
             bool legsRun = false;
             if (attack.IsActive)
             {
@@ -153,27 +162,32 @@ namespace ZombieGame
 
             if (AbsorbProgress >= 0f) animator.SetFloat(AbsorbTimeParameter, AbsorbProgress);
 
-            float fade = state == AttackLeft || state == AttackRight ? 0.3f : 0.2f;
+            float fade = state == AttackLeft || state == AttackRight || state == Leap ? 0.3f : 0.2f;
             if (state == Absorb && speed < 0.15f) fade = 0.45f; // 吸い終わったら、ゆっくり立ち上がる
-            if (attack.IsActive && !legsRun) Enter(attacksWithLeft ? AttackLeft : AttackRight, attack.Windup * 0.4f);
+            if (leaping) Enter(Leap, 0.08f);
+            else if (attack.IsActive && !legsRun) Enter(attacksWithLeft ? AttackLeft : AttackRight, attack.Windup * 0.4f);
             else if (IsStaggering) Enter(IsPushedForward() ? StaggerForward : StaggerBack, 0.1f);
             else if (AbsorbProgress >= 0f) Enter(Absorb, 0.25f);
             else if (speed > 0.15f) Enter(Move, fade);
             else Enter(Focus != null && animator.HasState(WholeBody, Ready) ? Ready : Idle, fade);
 
-            if (animator.layerCount > UpperBody)
-            {
-                animator.SetLayerWeight(UpperBody, Mathf.MoveTowards(
-                    animator.GetLayerWeight(UpperBody), legsRun ? 1f : 0f, Time.deltaTime / 0.12f));
-            }
+            FadeUpperBody(legsRun);
 
             // 歩きと走りの混ぜ方は、なだらかに変える。その分ずれた足の速さは、動きの再生の速さで合わせる
             float size = animator.transform.localScale.y;
             float wanted = Mathf.Clamp(speed, slowestSpeed, fastestSpeed);
-            blendSpeed = speed < 0.15f && state != Move ? wanted : Mathf.MoveTowards(blendSpeed, wanted, 10f * Time.deltaTime);
+            blendSpeed = Mathf.MoveTowards(blendSpeed, wanted, 10f * Time.deltaTime);
             animator.SetFloat(SpeedParameter, blendSpeed);
             animator.SetFloat(MoveRateParameter, Mathf.Clamp(speed / blendSpeed, 0.4f, 1.8f) / size);
             animator.SetFloat(ReachParameter, Focus != null ? 1f : 0f, 0.15f, Time.deltaTime);
+        }
+
+        // 上半身だけで殴る動きを、なめらかに重ねたり外したりする
+        private void FadeUpperBody(bool visible)
+        {
+            if (animator.layerCount <= UpperBody) return;
+            animator.SetLayerWeight(UpperBody, Mathf.MoveTowards(
+                animator.GetLayerWeight(UpperBody), visible ? 1f : 0f, Time.deltaTime / 0.12f));
         }
 
         private void Enter(int next, float fade)
@@ -239,7 +253,7 @@ namespace ZombieGame
         {
             float ground = transform.position.y + ToeHeight;
             float sink = Mathf.Max(ground - toes[0].position.y, ground - toes[1].position.y);
-            if (sink > 0f && !health.IsDead) hips.position += Vector3.up * sink;
+            if (sink > 0f) hips.position += Vector3.up * sink;
         }
 
         private static void Tilt(Transform bone, Vector3 degrees)

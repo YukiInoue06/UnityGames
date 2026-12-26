@@ -28,8 +28,6 @@ namespace ZombieGame
         [SerializeField] private float range = 2.3f;
         [Tooltip("1人を吸い取るのにかかる時間 (秒)")]
         [SerializeField] private float duration = 1.6f;
-        [Tooltip("1人からもらえる経験値")]
-        [SerializeField] private int experience = 10;
 
         private Health health;
         private PlayerLevel level;
@@ -136,6 +134,7 @@ namespace ZombieGame
             Count++;
             restUntil = Time.time + RestTime;
             glow.Burst(Target.Center);
+            int experience = Target.Experience;
             Target.Vanish();
             Target = null;
             IsDraining = false;

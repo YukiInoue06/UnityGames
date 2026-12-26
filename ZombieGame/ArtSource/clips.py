@@ -47,8 +47,8 @@ def ease(points, n):
 def strike(n, t0, t1, points, frames=61, face=0):
     m = take(n, t0, t1, face); r = m.at((ease(points, frames)-t0)*FPS); return r
 def aim(m, side, near):
-    """当たる瞬間の手が正面に来るように回す。体の中心は、真ん中からnearだけ前まで。残りの踏み込みは、ゲームの移動に任せる。"""
-    i = round((len(m)-1)*HIT); _, p = m.world(); d = p[i,IX[side+' Hand']]-p[i,0]; m.turn(-np.degrees(np.arctan2(d[0], d[2]))); m.hips[:,[0,2]] -= m.hips[0,[0,2]]
+    """当たる瞬間の手が正面に来るように回す (回した角度はyawに残す)。体の中心は、真ん中からnearだけ前まで。残りの踏み込みは、ゲームの移動に任せる。"""
+    i = round((len(m)-1)*HIT); _, p = m.world(); d = p[i,IX[side+' Hand']]-p[i,0]; m.yaw = -np.degrees(np.arctan2(d[0], d[2])); m.turn(m.yaw); m.hips[:,[0,2]] -= m.hips[0,[0,2]]
     t = np.linspace(0, 1, len(m)); go = m.hips[i].copy(); m.hips[:,2] -= (go[2]-near)*np.interp(t, [0,HIT,1], [0,1,1]); m.hips[:,0] -= go[0]*np.interp(t, [0,HIT,1], [0,1,1]); late = np.clip((t-HIT)/(1-HIT), 0, 1); m.hips[:,2] -= (m.hips[-1,2]-near)*late*late*(3-2*late); return m
 def front(m, lift=0):
     """胸がいつも正面を向くように回し、うつむきすぎを直す。"""
@@ -80,6 +80,18 @@ def absorb(n=97):
     for s, k in SIDES: h = p[:,IX[s+' Hand']].copy(); g = np.stack([k*(.15+.02*beat), .40-.2*t+.025*beat*k, .56+.03*np.cos(t*2*np.pi*4.5)*k*draw], 1); reach(m, s, ARM, h+(g-h)*(draw*.9)[:,None])
     for s in f: reach(m, s, LEG, f[s])
     return above(plant(curl(m, 18+18*draw, 18+18*draw)))
+JUMP, LAND = 1/3, 2/3                                # 飛びつきの、踏み切りと着地の時刻
+def leap(n=73):
+    """かがんで力をため、両手を伸ばして飛びかかり、着地と同時に振り下ろす。前へ進む動きは、ゲームの移動に任せる。"""
+    t = np.linspace(0, 1, n); m = strike('16_09', 1.5, 3.7, ((0,1.86),(.2,2.17),(JUMP,2.42),(.5,2.68),(LAND,2.96),(.8,3.12),(1,3.5)), n)
+    m.hips[:,[0,2]] -= m.hips[0,[0,2]]; go = m.hips[-1].copy(); s = np.interp(t, [JUMP,LAND], [0,1]); m.hips[:,0] -= go[0]*s; m.hips[:,2] -= go[2]*s
+    smooth = lambda a, b: (x := np.clip((t-a)/(b-a), 0, 1))*x*(3-2*x); fly = smooth(JUMP-.08, JUMP+.08)*(1-smooth(LAND-.12, LAND+.02)); down = smooth(LAND-.12, LAND); f = feet(m)
+    sink = smooth(LAND-.03, LAND+.06)*(1-smooth(LAND+.1, 1)); m.hips[:,1] -= .13*sink; m.add('Hips', x=26*fly+8*sink).add('Spine', x=6*fly+14*sink).add('Chest', x=8*sink-6*fly).add('Neck', x=-14*fly-12*sink).add('Head', x=-16*fly-14*sink)
+    ground = 1-fly
+    for s, _ in SIDES: reach(m, s, LEG, f[s], ground)
+    _, p = m.world(); swing = smooth(JUMP-.22, JUMP+.12); w = smooth(0, .14)*(1-smooth(LAND+.06, .97))*(.6+.4*swing); turn = np.radians(-35+144*swing-51*down); arm = .42+.11*swing          # 腕は、後ろから下を通って前へ振り上げ、着地で振り下ろす
+    for s, k in SIDES: h = p[:,IX[s+' Hand']]; g = p[:,IX[s+' Upper Arm']]+np.stack([k*(.16-.14*swing-.07*down), -arm*np.cos(turn), arm*np.sin(turn)], 1); reach(m, s, ARM, h+(g-h)*w[:,None])
+    return above(curl(m, 20+14*down, 20+14*down))
 def rest(m, after=.75):
     """倒れた後、地面に落ち着いた姿勢で止める。"""
     n = len(m); w = np.clip((np.arange(n)/n-after)/(1-after), 0, 1); w = w*w*(3-2*w); end = Motion(np.repeat(m.q[-1:], n, 0), np.repeat(m.hips[-1:], n, 0)); return blend(m, end, w)
@@ -96,7 +108,7 @@ def build():
     c = fit(jog, 2.6, 1.); n = len(c); c = blend(c, like(wild, n), .5, TORSO); c = blend(c, like(reachH, n), .85, ARMS); C['ZombieChase'] = curl(c.add('Spine', x=8).add('Chest', x=8).add('Neck', x=-8).add('Head', x=-8), 30, 30)
     r = fit(cycle('104_37', .23, .75), 5., 1.1); n = len(r); r = blend(r, like(wild, n), .9, TORSO+ARMS); r = blend(r, like(reachH, n), .2, ARMS); C['ZombieRun'] = curl(r.add('Spine', x=8).add('Neck', x=-8).add('Head', x=-8), 32, 32)
     a = strike('124_01', 3.0, 4.6, ((0,3.33),(.16,3.42),(.35,3.6),(HIT,3.735),(.62,3.83),(.8,4.0),(1,4.26))); C['ZombieClawRight'] = above(curl(aim(a, 'Right', .16), 34, 38)); C['ZombieClawLeft'] = C['ZombieClawRight'].mirror()
-    C['ZombieAbsorb'] = absorb()
+    C['ZombieAbsorb'] = absorb(); C['ZombieLeap'] = leap()
     for k in ('Right','Left'): C[f'ZombieClaw{k}Upper'] = upper(C['ZombieClaw'+k])
     for b in ('Chest','Neck','Head'): k = IX[b]; q = C['ZombieIdle'].q; q[:,k] = slerp(q[:,k], np.tile(unit(q[:,k].mean(0)), (len(q),1)), np.full(len(q), .35))          # のけぞりすぎを抑える
     # ---- 人間 ----
@@ -104,6 +116,9 @@ def build():
     C['HumanWalk'] = curl(fit(cycle('07_01', .5, 1.1), 1.3), 22, 78).add('Right Hand', x=30); C['HumanRun'] = curl(fit(cycle('09_01', .37, .75), 3.6), 40, 78)
     s = strike('124_07', 1.6, 3.6, ((0,2.33),(.25,2.52),(.4,2.72),(HIT,2.85),(.62,2.97),(.8,3.16),(1,3.4))); C['HumanSwing'] = above(grip(curl(aim(s, 'Right', .05), 75, 78), 1))
     C['HumanReady'] = grip(curl(loop(take('124_07', 1.0, 2.35, 0), .8, 1.25).resample(110, True), 75, 78), 1); C['HumanReady'].speed = 0
+    s = strike('143_23', .6, 2.2, ((0,.72),(.25,.95),(HIT,1.18),(.7,1.38),(1,1.62))); C['HumanPunchRight'] = above(curl(aim(s, 'Right', .05), 70, 78))
+    q = strike('143_23', 1.5, 2.5, ((0,1.6),(.25,1.78),(HIT,1.93),(.7,2.1),(1,2.35))); C['HumanPunchLeft'] = above(curl(aim(q, 'Left', .05), 70, 78))
+    C['HumanGuard'] = curl(loop(take('143_23', 0, 1.0, 0), .1, .5).resample(100, True).turn(s.yaw), 60, 70); C['HumanGuard'].speed = 0
     for k, m in C.items():          # 記録に残った細かな震えをならし、足を地面に合わせる
         if hasattr(m, 'speed'): m.smooth(5 if 'Idle' in k or 'Ready' in k else 1.2, loop=True); m.hips = np.stack([gaussian_filter1d(m.hips[:,i], 5 if 'Idle' in k or 'Ready' in k else 1, mode='wrap') for i in range(3)], 1); plant(m)
     # ---- 共通 ----

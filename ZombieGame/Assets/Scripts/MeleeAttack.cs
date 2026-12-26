@@ -25,6 +25,11 @@ namespace ZombieGame
 
         public float Range => range;
 
+        /// <summary>手が届く距離 (m)。腕を伸ばす分、攻撃を始める距離より少し遠い。</summary>
+        public float Reach => range * 1.2f;
+
+        public int Damage => damage;
+
         /// <summary>振りかぶってから当たるまでの時間 (秒)。</summary>
         public float Windup => windup;
 
@@ -75,8 +80,7 @@ namespace ZombieGame
             if (!IsWindingUp || Time.time - startTime < windup) return false;
 
             IsWindingUp = false;
-            // 腕を伸ばす分、攻撃を始める距離より少し遠くまで届く
-            if (Target != null && self.DistanceTo(Target) <= range * 1.2f) Target.TakeDamage(damage, self);
+            if (Target != null && self.DistanceTo(Target) <= Reach) Target.TakeDamage(damage, self);
             return true;
         }
     }

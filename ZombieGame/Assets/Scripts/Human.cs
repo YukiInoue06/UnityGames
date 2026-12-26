@@ -5,11 +5,18 @@ namespace ZombieGame
 {
     /// <summary>
     /// 人間。普段は歩き回り、ゾンビを見つけると走って逃げる。
-    /// 手の届く所まで来られると、バットで殴り返す。逃げ場がないときは、向き直って待ちかまえる。
+    /// 手の届く所まで来られると殴り返す。逃げ場がないときは、向き直って待ちかまえる。
+    /// 武器を持った強い人間は逃げずに向かってきて、体力が減ってから逃げ出す。
     /// </summary>
     public class Human : Npc
     {
         private const int EscapeDirections = 12;
+
+        [Header("戦う")]
+        [Tooltip("体力の割合がこれより多い間は、逃げずに戦う。1なら最初から逃げる")]
+        [SerializeField, Range(0f, 1f)] private float fleeBelow = 1f;
+        [Tooltip("ゾンビに歩み寄る速さ (m/秒)")]
+        [SerializeField] private float fightSpeed = 1.6f;
 
         [Header("逃げる")]
         [Tooltip("プレイヤーの走り(5)より遅く、ゾンビの追う速さ(2.6)より速くしておく")]
@@ -30,9 +37,13 @@ namespace ZombieGame
         private float nextFleeTime;
         private float nextAttackTime;
 
+        private bool IsBrave => Self.Ratio > fleeBelow;
+
+        protected override bool IsEnemy(Health other) => other.Team == Team.Zombie;
+
         protected override Health Think()
         {
-            Health seen = FindNearest(Team.Zombie, threat != null);
+            Health seen = FindNearestEnemy(threat != null);
             if (seen != null)
             {
                 threat = seen;
@@ -53,8 +64,23 @@ namespace ZombieGame
             }
 
             if (threat == null) Wander();
+            else if (IsBrave) Fight();
             else Flee();
             return threat;
+        }
+
+        // 手の届く所まで歩み寄り、次に殴れるようになるまで身構えて待つ
+        private void Fight()
+        {
+            nextFleeTime = 0f; // 弱気になったら、すぐに逃げ出せるようにする
+            if (Self.DistanceTo(threat) > Attack.Range * 0.9f)
+            {
+                MoveTo(threat.transform.position, fightSpeed);
+                return;
+            }
+
+            Stop();
+            Face(threat);
         }
 
         private void Flee()
