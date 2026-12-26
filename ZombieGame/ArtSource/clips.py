@@ -69,6 +69,17 @@ def stagger(base, z, x=0., n=33):
     for s, _ in SIDES: q = 1 if s == 'Left' else -1; m.add(s+' Upper Arm', x=-z*-34*late, z=-q*(16*k+12*late)).add(s+' Lower Arm', x=-26*np.maximum(late, .6*k))
     for s in f: reach(m, s, LEG, f[s])
     return m
+def absorb(n=97):
+    """倒れた相手にかがみ込み、両手をかざして吸い取る。時刻は吸い取りの進み具合に合わせる。最後は、のけぞるように体を起こす。"""
+    t = np.linspace(0, 1, n); a, b = strike('77_08', .8, 3.6, ((0,1.05),(.2,1.55),(1,1.62)), n, 90), strike('77_08', .8, 3.6, ((0,2.6),(.3,2.72),(.6,3.0),(.84,3.06),(1,3.2)), n, 90)
+    smooth = lambda x: (x := np.clip(x, 0, 1))*x*(3-2*x); m = blend(a, b, smooth((t-.05)/.22)); m.hips[:,[0,2]] -= m.hips[0,[0,2]]; f = {s: np.tile(v[n//2], (n,1)) for s, v in feet(m).items()}
+    m = blend(m, m.mirror(), smooth((t-.08)/.2), [k for k in ARMS if 'Left' in k])          # 記録の左腕は伸びきっていて肘の向きが定まらないので、右腕の形を写す
+    draw = smooth((t-.25)/.12)*(1-smooth((t-.84)/.12)); up = smooth((t-.84)/.16); beat = np.sin(t*2*np.pi*4.5)*draw          # 吸い取る間は、脈打つように体がゆれる
+    m.hips[:,1] += .012*beat+.10*up; m.add('Spine', x=-1.5*beat-10*up).add('Chest', x=-2.5*beat-16*up).add('Neck', x=-10*draw-12*up).add('Head', x=-14*draw+3*beat-24*up)
+    _, p = m.world()
+    for s, k in SIDES: h = p[:,IX[s+' Hand']].copy(); g = np.stack([k*(.15+.02*beat), .40-.2*t+.025*beat*k, .56+.03*np.cos(t*2*np.pi*4.5)*k*draw], 1); reach(m, s, ARM, h+(g-h)*(draw*.9)[:,None])
+    for s in f: reach(m, s, LEG, f[s])
+    return above(plant(curl(m, 18+18*draw, 18+18*draw)))
 def rest(m, after=.75):
     """倒れた後、地面に落ち着いた姿勢で止める。"""
     n = len(m); w = np.clip((np.arange(n)/n-after)/(1-after), 0, 1); w = w*w*(3-2*w); end = Motion(np.repeat(m.q[-1:], n, 0), np.repeat(m.hips[-1:], n, 0)); return blend(m, end, w)
@@ -85,6 +96,7 @@ def build():
     c = fit(jog, 2.6, 1.); n = len(c); c = blend(c, like(wild, n), .5, TORSO); c = blend(c, like(reachH, n), .85, ARMS); C['ZombieChase'] = curl(c.add('Spine', x=8).add('Chest', x=8).add('Neck', x=-8).add('Head', x=-8), 30, 30)
     r = fit(cycle('104_37', .23, .75), 5., 1.1); n = len(r); r = blend(r, like(wild, n), .9, TORSO+ARMS); r = blend(r, like(reachH, n), .2, ARMS); C['ZombieRun'] = curl(r.add('Spine', x=8).add('Neck', x=-8).add('Head', x=-8), 32, 32)
     a = strike('124_01', 3.0, 4.6, ((0,3.33),(.16,3.42),(.35,3.6),(HIT,3.735),(.62,3.83),(.8,4.0),(1,4.26))); C['ZombieClawRight'] = above(curl(aim(a, 'Right', .16), 34, 38)); C['ZombieClawLeft'] = C['ZombieClawRight'].mirror()
+    C['ZombieAbsorb'] = absorb()
     for k in ('Right','Left'): C[f'ZombieClaw{k}Upper'] = upper(C['ZombieClaw'+k])
     for b in ('Chest','Neck','Head'): k = IX[b]; q = C['ZombieIdle'].q; q[:,k] = slerp(q[:,k], np.tile(unit(q[:,k].mean(0)), (len(q),1)), np.full(len(q), .35))          # のけぞりすぎを抑える
     # ---- 人間 ----

@@ -24,5 +24,10 @@ namespace ZombieGame
             texture.Apply();
             return texture;
         }
+
+        public static float Disc(float x, float y)
+        {
+            return 1f - Mathf.Sqrt(x * x + y * y);
+        }
     }
 }

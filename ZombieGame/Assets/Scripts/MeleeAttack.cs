@@ -57,6 +57,11 @@ namespace ZombieGame
             self = GetComponent<Health>();
         }
 
+        public void RaiseDamage(int amount)
+        {
+            damage += amount;
+        }
+
         public void Begin(Health target)
         {
             Target = target;

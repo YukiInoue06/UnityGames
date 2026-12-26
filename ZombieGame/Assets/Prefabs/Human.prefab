@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 277393364572043156}
   - component: {fileID: 116941179147889435}
   - component: {fileID: 761827955655351321}
+  - component: {fileID: 627473628040175608}
   m_Layer: 2
   m_Name: Human
   m_TagString: Untagged
@@ -204,6 +205,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   body: {fileID: 795056662170043812}
   weapon: {fileID: 1114733993800435145}
+--- !u!114 &627473628040175608
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 951770237834535072}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f49946032d3097f9ae78cc5fa42e16b6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  body: {fileID: 861527490934172011}
+  hips: {fileID: 952431658211749198}
+  head: {fileID: 12500883690399540}
+  model: {fileID: 411346540538786977}
 --- !u!114 &761827955655351321
 MonoBehaviour:
   m_ObjectHideFlags: 0

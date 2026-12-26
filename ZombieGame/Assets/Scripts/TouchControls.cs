@@ -72,7 +72,7 @@ namespace ZombieGame
         private void Awake()
         {
             visible = Application.isMobilePlatform;
-            disc = GuiShape.Create(128, DiscShape);
+            disc = GuiShape.Create(128, GuiShape.Disc);
             claw = GuiShape.Create(128, ClawShape);
             useGUILayout = false; // 描くだけなので、配置の計算は省く
         }
@@ -208,11 +208,6 @@ namespace ZombieGame
                 center.x - size.x * 0.5f, Screen.height - center.y - size.y * 0.5f, size.x, size.y);
             GUI.color = new Color(1f, 1f, 1f, alpha);
             GUI.DrawTexture(rect, texture);
-        }
-
-        private static float DiscShape(float x, float y)
-        {
-            return 1f - Mathf.Sqrt(x * x + y * y);
         }
 
         // ななめに並んだ3本の爪あと。まん中が太く、両端がとがる

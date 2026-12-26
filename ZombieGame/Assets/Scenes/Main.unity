@@ -415,6 +415,9 @@ GameObject:
   - component: {fileID: 300402}
   - component: {fileID: 300403}
   - component: {fileID: 300404}
+  - component: {fileID: 300405}
+  - component: {fileID: 300406}
+  - component: {fileID: 300407}
   m_Layer: 2
   m_Name: Player
   m_TagString: Player
@@ -8592,6 +8595,53 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   body: {fileID: 300401}
   weapon: {fileID: 0}
+--- !u!114 &300405
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6f3fcfb29de0a5846899d24fc234f4f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  firstGoal: 10
+  goalStep: 10
+  healthGain: 20
+  damageGain: 16
+  speedGain: 0.05
+--- !u!114 &300406
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0068fe57c5ae0051f6848e9435b23b5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  body: {fileID: 300401}
+  chest: {fileID: 300359}
+  range: 2.3
+  duration: 1.6
+  experience: 10
+--- !u!114 &300407
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0753f955d0dc7447ffe4577d2d629595, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  material: {fileID: 2100000, guid: 77b573786574f7fc5bf64559dbb38125, type: 2}
 --- !u!1 &300345
 GameObject:
   m_ObjectHideFlags: 0

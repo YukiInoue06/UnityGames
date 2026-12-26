@@ -5,8 +5,10 @@ namespace ZombieGame
     /// <summary>
     /// プレイヤーが動かすゾンビ。進む方向を向いて動き、近くの相手に飛びかかって殴る。
     /// 人間が届く所にいるときは人間を、いなければ他のゾンビをねらう。
+    /// 倒れた人間のそばで立ち止まると吸い取る。
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(Health), typeof(MeleeAttack))]
+    [RequireComponent(typeof(Absorber))]
     public class PlayerController : MonoBehaviour
     {
         private const float ChestHeight = 1.1f;
@@ -37,6 +39,7 @@ namespace ZombieGame
         private CharacterController controller;
         private Health health;
         private MeleeAttack attack;
+        private Absorber absorber;
         private Vector3 horizontalVelocity;
         private float verticalSpeed;
 
@@ -45,7 +48,14 @@ namespace ZombieGame
             controller = GetComponent<CharacterController>();
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
+            absorber = GetComponent<Absorber>();
             if (viewCamera == null) viewCamera = Camera.main;
+        }
+
+        public void RaiseSpeed(float ratio)
+        {
+            walkSpeed *= ratio;
+            runSpeed *= ratio;
         }
 
         private void Update()
@@ -55,9 +65,16 @@ namespace ZombieGame
             Vector3 moveDirection = ScreenToGround(GameInput.Move);
             if (GameInput.Attack && !attack.IsActive) attack.Begin(FindTarget());
 
+            absorber.Tick(moveDirection == Vector3.zero && !attack.IsActive && (absorber.IsDraining || !IsHumanNear()));
             if (attack.IsActive)
             {
                 ContinueAttack(moveDirection);
+                return;
+            }
+
+            if (absorber.Target != null)
+            {
+                ApproachRemains();
                 return;
             }
 
@@ -86,6 +103,17 @@ namespace ZombieGame
             body.Focus = attack.Target;
         }
 
+        // 吸い取る体の方を向き、両手がちょうど届く所まで歩み寄る。近すぎるときは、かがみ込みながら少し下がる
+        private void ApproachRemains()
+        {
+            Vector3 offset = absorber.OffsetToTarget();
+            float speed = Mathf.Clamp(absorber.DistanceToReach() * 6f, -1.2f, walkSpeed);
+            bool settled = absorber.IsDraining && absorber.Target.Drained > 0.25f;
+            Move(settled ? Vector3.zero : offset.normalized * speed);
+            Turn(offset);
+            body.Focus = null;
+        }
+
         // 近くて正面にいる相手ほど選ばれやすい。ゾンビは、ねらえる人間がいないときだけ選ぶ
         private Health FindTarget()
         {
@@ -107,6 +135,13 @@ namespace ZombieGame
             }
 
             return best;
+        }
+
+        // 目の前に戦える人間がいる間は、勝手に吸い取りに行かない
+        private bool IsHumanNear()
+        {
+            Health target = FindTarget();
+            return target != null && target.Team == Team.Human;
         }
 
         private bool IsBehindWall(Health other)

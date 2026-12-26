@@ -16,6 +16,7 @@ namespace ZombieGame
         private static readonly int AttackLeft = Animator.StringToHash("AttackLeft");
         private static readonly int StaggerBack = Animator.StringToHash("StaggerBack");
         private static readonly int StaggerForward = Animator.StringToHash("StaggerForward");
+        private static readonly int Absorb = Animator.StringToHash("Absorb");
 
         // Animator Controllerのパラメーターの名前
         private static readonly int SpeedParameter = Animator.StringToHash("Speed");
@@ -24,6 +25,7 @@ namespace ZombieGame
         private static readonly int ReachParameter = Animator.StringToHash("Reach");
         private static readonly int RightTimeParameter = Animator.StringToHash("RightTime");
         private static readonly int LeftTimeParameter = Animator.StringToHash("LeftTime");
+        private static readonly int AbsorbTimeParameter = Animator.StringToHash("AbsorbTime");
 
         private const int WholeBody = 0;
         private const int UpperBody = 1;
@@ -73,6 +75,9 @@ namespace ZombieGame
 
         /// <summary>殴られてよろけている間はtrueにする。</summary>
         public bool IsStaggering { get; set; }
+
+        /// <summary>倒れた人間を吸い取っている間は、その進み具合 (0〜1)。それ以外のときはマイナス。</summary>
+        public float AbsorbProgress { get; set; } = -1f;
 
         /// <summary>今進んでいる向きと速さ。</summary>
         public Vector3 Velocity => velocity;
@@ -146,9 +151,13 @@ namespace ZombieGame
                 legsRun = animator.layerCount > UpperBody && !pouncing && speed > 1f;
             }
 
+            if (AbsorbProgress >= 0f) animator.SetFloat(AbsorbTimeParameter, AbsorbProgress);
+
             float fade = state == AttackLeft || state == AttackRight ? 0.3f : 0.2f;
+            if (state == Absorb && speed < 0.15f) fade = 0.45f; // 吸い終わったら、ゆっくり立ち上がる
             if (attack.IsActive && !legsRun) Enter(attacksWithLeft ? AttackLeft : AttackRight, attack.Windup * 0.4f);
             else if (IsStaggering) Enter(IsPushedForward() ? StaggerForward : StaggerBack, 0.1f);
+            else if (AbsorbProgress >= 0f) Enter(Absorb, 0.25f);
             else if (speed > 0.15f) Enter(Move, fade);
             else Enter(Focus != null && animator.HasState(WholeBody, Ready) ? Ready : Idle, fade);
 

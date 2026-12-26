@@ -54,6 +54,13 @@ namespace ZombieGame
             LastAttacker = attacker;
         }
 
+        /// <summary>体力の上限を上げる。増えた分だけ、今の体力も増える。</summary>
+        public void RaiseMax(int amount)
+        {
+            maxHealth += amount;
+            health += amount;
+        }
+
         /// <summary>相手への向きと距離。高さの差は無視する。</summary>
         public Vector3 OffsetTo(Health other)
         {
