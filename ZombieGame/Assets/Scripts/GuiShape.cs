@@ -39,5 +39,13 @@ namespace ZombieGame
         {
             return 1f - Mathf.Sqrt(x * x + y * y);
         }
+
+        /// <summary>fromからtoまでの、端の丸い線。radiusは太さの半分。</summary>
+        public static float Line(Vector2 point, Vector2 from, Vector2 to, float radius)
+        {
+            Vector2 along = to - from;
+            float t = Mathf.Clamp01(Vector2.Dot(point - from, along) / along.sqrMagnitude);
+            return radius - (point - from - along * t).magnitude;
+        }
     }
 }

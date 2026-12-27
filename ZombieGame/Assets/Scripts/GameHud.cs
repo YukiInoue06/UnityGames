@@ -38,6 +38,7 @@ namespace ZombieGame
 
         private Camera viewCamera;
         private Texture2D disc;
+        private Texture2D zombieIcon;
         private PlayerLevel level;
         private Absorber absorber;
         private LeapAttack leap;
@@ -61,6 +62,7 @@ namespace ZombieGame
             useGUILayout = false; // 描くだけなので、配置の計算は省く
             viewCamera = Camera.main;
             disc = GuiShape.Create(64, GuiShape.Disc);
+            zombieIcon = GuiShape.Create(128, ZombieShape);
             level = player.GetComponent<PlayerLevel>();
             absorber = player.GetComponent<Absorber>();
             leap = player.GetComponent<LeapAttack>();
@@ -142,10 +144,39 @@ namespace ZombieGame
             // WebGLでは標準のフォントに日本語が入っていないため、英語で表示する
             Rect beside = new Rect(left + Unit * 47.5f, top, Unit * 20f, Unit * 6.8f);
             GuiText.Draw($"LV {level.Level}", beside, TextAnchor.MiddleLeft, Unit * 5f, LifeColor);
-            Rect line = new Rect(left, top + Unit * 8.4f, Unit * 60f, Unit * 7f);
+            DrawRivalCount(new Vector2(left, top + Unit * 12f));
+        }
+
+        // ゾンビのアイコンと、残りの数。placeは左の端のまん中
+        private void DrawRivalCount(Vector2 place)
+        {
             float flash = 1f - Mathf.Clamp01((Time.time - lastFallTime) / CountFlashTime);
-            GuiText.Draw($"RIVALS LEFT  {rivalsLeft}", line, TextAnchor.MiddleLeft, Unit * (5f + 1.5f * flash),
+            Vector2 icon = place + new Vector2(Unit * 3.2f, 0f);
+            float size = Unit * (8f + 1.5f * flash);
+            GuiShape.Draw(zombieIcon, icon + Vector2.one * (Unit * 0.3f), size, new Color(0f, 0f, 0f, 0.7f));
+            GuiShape.Draw(zombieIcon, icon, size, RivalColor);
+            Rect number = new Rect(place.x + Unit * 8.4f, place.y - Unit * 4f, Unit * 30f, Unit * 8f);
+            GuiText.Draw(rivalsLeft.ToString(), number, TextAnchor.MiddleLeft, Unit * (6.5f + 1.5f * flash),
                 Color.Lerp(Color.white, RivalColor, flash));
+        }
+
+        // 両腕を前に出して歩くゾンビを、横から見た形
+        private static float ZombieShape(float x, float y)
+        {
+            Vector2 point = new Vector2(x, y);
+            float head = 0.27f - (point - new Vector2(-0.06f, 0.65f)).magnitude;
+            float body = GuiShape.Line(point, new Vector2(-0.2f, 0.2f), new Vector2(-0.22f, -0.15f), 0.2f);
+            float arms = Mathf.Max(
+                GuiShape.Line(point, new Vector2(-0.18f, 0.26f), new Vector2(0.72f, 0.34f), 0.1f),
+                GuiShape.Line(point, new Vector2(-0.14f, 0.1f), new Vector2(0.6f, 0.06f), 0.1f));
+            float hands = Mathf.Max(
+                GuiShape.Line(point, new Vector2(0.72f, 0.34f), new Vector2(0.84f, 0.22f), 0.08f),
+                GuiShape.Line(point, new Vector2(0.6f, 0.06f), new Vector2(0.72f, -0.06f), 0.08f));
+            float backLeg = GuiShape.Line(point, new Vector2(-0.24f, -0.2f), new Vector2(-0.5f, -0.84f), 0.13f);
+            float frontLeg = Mathf.Max(
+                GuiShape.Line(point, new Vector2(-0.18f, -0.2f), new Vector2(0.2f, -0.48f), 0.13f),
+                GuiShape.Line(point, new Vector2(0.2f, -0.48f), new Vector2(0.16f, -0.84f), 0.13f));
+            return Mathf.Max(Mathf.Max(head, body), Mathf.Max(Mathf.Max(arms, hands), Mathf.Max(backLeg, frontLeg)));
         }
 
         private void DrawGoal()
