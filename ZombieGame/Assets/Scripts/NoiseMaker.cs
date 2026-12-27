@@ -1,0 +1,123 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ZombieGame
+{
+    public enum NoiseKind { Step, Attack, Shot }
+
+    /// <summary>だれかが立てた1つの音。</summary>
+    public struct Noise
+    {
+        public NoiseKind Kind;
+        public Vector3 Position;
+        public float Time;
+        /// <summary>聞こえる距離 (m)。0なら、まだ音を立てていない。</summary>
+        public float Range;
+
+        /// <summary>positionで聞いたときの大きさ。すぐ近くなら1で、聞こえなければ0。</summary>
+        public float LoudnessAt(Vector3 position)
+        {
+            Vector3 offset = Position - position;
+            offset.y = 0f;
+            return Range > 0f ? Mathf.Clamp01(1f - offset.magnitude / Range) : 0f;
+        }
+    }
+
+    /// <summary>
+    /// 歩いたり攻撃したりしたときに、音を立てる。じっとしていれば、何も聞こえない。
+    /// 実際に音を鳴らすのではなく、SoundRadarが聞き取って画面に描く。
+    /// </summary>
+    [RequireComponent(typeof(Health), typeof(MeleeAttack))]
+    public class NoiseMaker : MonoBehaviour
+    {
+        private static readonly List<NoiseMaker> all = new List<NoiseMaker>();
+
+        [SerializeField] private BodyAnimator body;
+
+        [Header("聞こえる距離 (m)")]
+        [Tooltip("ゆっくり歩く足音")]
+        [SerializeField] private float walkRange = 7f;
+        [Tooltip("走る足音")]
+        [SerializeField] private float runRange = 12f;
+        [Tooltip("殴る、飛びつく、銃を構える音")]
+        [SerializeField] private float attackRange = 14f;
+        [Tooltip("銃声")]
+        [SerializeField] private float shotRange = 60f;
+
+        private Health health;
+        private MeleeAttack attack;
+        private LeapAttack leap; // 飛びつけない者はnull
+        private GunAttack gun;   // 銃を持たない者はnull
+        private float walked;
+        private float noticedAttack = float.NegativeInfinity;
+        private float noticedShot = float.NegativeInfinity;
+
+        /// <summary>今シーンにいる、音を立てる者全員。</summary>
+        public static IReadOnlyList<NoiseMaker> All => all;
+
+        public Team Team => health.Team;
+
+        /// <summary>最後の足音。</summary>
+        public Noise Step { get; private set; }
+
+        /// <summary>最後に攻撃した音。銃声も含む。</summary>
+        public Noise Attack { get; private set; }
+
+        private void Awake()
+        {
+            health = GetComponent<Health>();
+            attack = GetComponent<MeleeAttack>();
+            leap = GetComponent<LeapAttack>();
+            gun = GetComponent<GunAttack>();
+        }
+
+        private void OnEnable()
+        {
+            all.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            all.Remove(this);
+        }
+
+        private void Update()
+        {
+            if (health.IsDead) return;
+
+            if (leap == null || !leap.IsActive) Walk();
+
+            float attackTime = attack.StartTime;
+            if (leap != null) attackTime = Mathf.Max(attackTime, leap.StartTime);
+            if (gun != null) attackTime = Mathf.Max(attackTime, gun.StartTime);
+            if (attackTime > noticedAttack)
+            {
+                noticedAttack = attackTime;
+                Attack = Make(NoiseKind.Attack, attackRange);
+            }
+
+            if (gun != null && gun.ShotTime > noticedShot)
+            {
+                noticedShot = gun.ShotTime;
+                Attack = Make(NoiseKind.Shot, shotRange);
+            }
+        }
+
+        // 1歩分進むたびに、足音を立てる。速いほど歩幅が広く、遠くまで聞こえる
+        private void Walk()
+        {
+            float speed = body.Velocity.magnitude;
+            if (speed < 0.3f) return;
+
+            walked += speed * Time.deltaTime;
+            if (walked < Mathf.Lerp(0.65f, 1.2f, Mathf.InverseLerp(0.8f, 5f, speed))) return;
+            walked = 0f;
+            Step = Make(NoiseKind.Step, Mathf.Lerp(walkRange, runRange, Mathf.InverseLerp(1f, 3f, speed)));
+        }
+
+        private Noise Make(NoiseKind kind, float range)
+        {
+            return new Noise { Kind = kind, Position = transform.position, Time = Time.time, Range = range };
+        }
+    }
+}

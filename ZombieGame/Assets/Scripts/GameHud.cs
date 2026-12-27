@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 namespace ZombieGame
 {
     /// <summary>
-    /// 体力と経験値のバー、残りの敵ゾンビの数、敵ゾンビと人間の居場所の目印、吸い取れる体の印、攻撃を受けたときの赤い画面。
+    /// 体力と経験値のバー、残りの敵ゾンビの数、聞こえた音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
     /// 最後の1体のゾンビになると勝ち、プレイヤーが倒れると負けになり、順位の表示とやり直しも受け持つ。
     /// </summary>
     public class GameHud : MonoBehaviour
@@ -15,7 +15,8 @@ namespace ZombieGame
         // 殴られた相手の頭の上に、体力を出しておく時間
         private const float EnemyBarTime = 3f;
         private const float EnemyBarHeight = 2.1f;
-        private const float MarkerHeight = 2.4f;
+        // プレイヤーの頭の上に文字を出す高さ
+        private const float TextHeight = 2.4f;
         // だれかが倒れて人数が減ったことに気づけるように、数字を大きく光らせておく時間
         private const float CountFlashTime = 0.8f;
         // この距離 (m) まで近づくと、吸い取り方を教える
@@ -25,18 +26,18 @@ namespace ZombieGame
         // 始まってから、目標を画面に出しておく時間
         private const float GoalTime = 4f;
 
-        private static readonly Color HumanColor = new Color(1f, 0.8f, 0.1f);
+        private static readonly Color LevelColor = new Color(1f, 0.8f, 0.1f);
         private static readonly Color RivalColor = new Color(1f, 0.25f, 0.15f);
         private static readonly Color LifeColor = new Color(0.45f, 0.95f, 0.3f);
 
         [SerializeField] private Health player;
 
         private Camera viewCamera;
-        private Texture2D arrow;
         private Texture2D disc;
         private PlayerLevel level;
         private Absorber absorber;
         private LeapAttack leap;
+        private SoundRadar radar;
         private int zombies; // 最初にいたゾンビの数。プレイヤーも含む
         private int rivalsLeft;
         private float lastFallTime = float.NegativeInfinity;
@@ -54,11 +55,11 @@ namespace ZombieGame
         {
             useGUILayout = false; // 描くだけなので、配置の計算は省く
             viewCamera = Camera.main;
-            arrow = GuiShape.Create(64, ArrowShape);
             disc = GuiShape.Create(64, GuiShape.Disc);
             level = player.GetComponent<PlayerLevel>();
             absorber = player.GetComponent<Absorber>();
             leap = player.GetComponent<LeapAttack>();
+            radar = new SoundRadar(player.transform, viewCamera);
         }
 
         private void Start()
@@ -111,7 +112,7 @@ namespace ZombieGame
             }
 
             DrawRemains();
-            DrawMarkers();
+            radar.Draw(Unit);
             DrawEnemyBars();
             DrawStatus();
             DrawGain();
@@ -148,6 +149,8 @@ namespace ZombieGame
             DrawLine("ZOMBIE BATTLE ROYALE", LevelUpCenter, 6f, new Color(RivalColor.r, RivalColor.g, RivalColor.b, alpha));
             DrawLine("BE THE LAST ZOMBIE STANDING", LevelUpCenter + Vector2.up * (Unit * 6.5f), 3.6f,
                 new Color(1f, 1f, 1f, alpha));
+            DrawLine("FOLLOW THE SOUND WAVES TO FIND OTHERS", LevelUpCenter + Vector2.up * (Unit * 11.5f), 2.8f,
+                new Color(1f, 1f, 1f, 0.8f * alpha));
         }
 
         // キーボードとマウスで遊ぶときの操作を、画面の下に小さく書いておく
@@ -178,8 +181,8 @@ namespace ZombieGame
                 }
 
                 float size = Unit * (1.8f + 0.4f * Mathf.Sin(Time.time * 5f));
-                Draw(disc, point, size + Unit, new Color(0f, 0f, 0f, 0.5f));
-                Draw(disc, point, size, LifeColor);
+                GuiShape.Draw(disc, point, size + Unit, new Color(0f, 0f, 0f, 0.5f));
+                GuiShape.Draw(disc, point, size, LifeColor);
 
                 float distance = (remains.Center - player.transform.position).magnitude;
                 if (distance >= nearestDistance) continue;
@@ -189,7 +192,7 @@ namespace ZombieGame
 
             // 一度吸い取ったら、やり方はもう分かっている
             if (nearest == null || absorber.Count > 0 || absorber.Target != null) return;
-            Vector2 above = ToGui(player.transform.position + Vector3.up * MarkerHeight);
+            Vector2 above = ToGui(player.transform.position + Vector3.up * TextHeight);
             DrawLine("STAND STILL TO ABSORB", above, 4f, LifeColor);
         }
 
@@ -198,7 +201,7 @@ namespace ZombieGame
         {
             float t = (Time.time - level.LastGainTime) / GainTextTime;
             if (t >= 1f) return;
-            Vector2 above = ToGui(player.transform.position + Vector3.up * MarkerHeight) + Vector2.down * (Unit * 6f * t);
+            Vector2 above = ToGui(player.transform.position + Vector3.up * TextHeight) + Vector2.down * (Unit * 6f * t);
             if (level.LastLevelUpTime == level.LastGainTime) above = LevelUpCenter + Vector2.up * (Unit * 15.5f);
             DrawLine($"+{level.LastGain} EXP", above, 5f,
                 new Color(LifeColor.r, LifeColor.g, LifeColor.b, Mathf.Min(1f, (1f - t) * 3f)));
@@ -213,7 +216,7 @@ namespace ZombieGame
             float alpha = Mathf.Min(1f, (LevelUpTime - time) * 2f);
             // 出た瞬間だけ大きくして、すぐに落ち着かせる
             float pop = 1f + 0.5f * Mathf.Clamp01(1f - time / 0.2f);
-            DrawLine($"LEVEL {level.Level}", LevelUpCenter, 10f * pop, new Color(HumanColor.r, HumanColor.g, HumanColor.b, alpha));
+            DrawLine($"LEVEL {level.Level}", LevelUpCenter, 10f * pop, new Color(LevelColor.r, LevelColor.g, LevelColor.b, alpha));
             DrawLine(level.GainText, LevelUpCenter + Vector2.up * (Unit * 9f), 3.6f, new Color(1f, 1f, 1f, alpha));
         }
 
@@ -224,53 +227,13 @@ namespace ZombieGame
             return new Vector2(screen.x, Screen.height - screen.y);
         }
 
-        // 敵のゾンビ (赤) と人間 (黄) の頭の上に目印を出す。木や家の陰にいても見える。
-        // 画面の外にいれば、画面の端からその方向を指す
-        private void DrawMarkers()
-        {
-            Rect safe = Screen.safeArea;
-            float margin = Unit * 4f;
-            float guide = TouchControls.Visible ? 0f : Unit * 4f; // 下に書いた操作の説明に重ねない
-            Vector2 center = new Vector2(safe.center.x, Screen.height - safe.center.y - guide * 0.5f);
-            Vector2 reach = new Vector2(safe.width * 0.5f - margin, (safe.height - guide) * 0.5f - margin);
-
-            for (int i = 0; i < Health.All.Count; i++)
-            {
-                Health other = Health.All[i];
-                if (other == player || other.IsDead) continue;
-
-                Color color = other.Team == Team.Zombie ? RivalColor : HumanColor;
-                Vector2 offset = ToGui(other.transform.position + Vector3.up * MarkerHeight) - center;
-                // 1を超えた分だけ画面の外にいる
-                float outside = Mathf.Max(Mathf.Abs(offset.x) / reach.x, Mathf.Abs(offset.y) / reach.y);
-                if (outside <= 1f) DrawArrow(center + offset, 0f, Unit * 3f, color);
-                else DrawArrow(center + offset / outside, Vector2.SignedAngle(Vector2.up, offset), Unit * 4f, color);
-            }
-        }
-
-        // angleは、下向きから時計回りに測った角度
-        private void DrawArrow(Vector2 center, float angle, float size, Color color)
-        {
-            Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(angle, center);
-            float border = size * 0.25f;
-            Draw(arrow, center, size + border * 2f, new Color(0f, 0f, 0f, 0.6f));
-            Draw(arrow, center, size, color);
-            GUI.matrix = matrix;
-        }
-
-        // 下向きの三角
-        private static float ArrowShape(float x, float y)
-        {
-            return Mathf.Min(0.8f - y, (y + 0.9f) * 0.45f - Mathf.Abs(x) * 0.9f);
-        }
-
+        // 体力が見えるのは、プレイヤーが攻撃した相手だけ。ほかの者どうしの戦いは、音で知らせる
         private void DrawEnemyBars()
         {
             for (int i = 0; i < Health.All.Count; i++)
             {
                 Health enemy = Health.All[i];
-                if (enemy == player || enemy.IsDead || Time.time - enemy.LastHitTime > EnemyBarTime) continue;
+                if (enemy.LastAttacker != player || enemy.IsDead || Time.time - enemy.LastHitTime > EnemyBarTime) continue;
 
                 Vector2 head = ToGui(enemy.transform.position + Vector3.up * EnemyBarHeight);
                 Rect bar = new Rect(head.x - Unit * 5f, head.y - Unit, Unit * 10f, Unit * 1.4f);
@@ -311,12 +274,6 @@ namespace ZombieGame
         private static void DrawScreen(Color color)
         {
             Draw(new Rect(0f, 0f, Screen.width, Screen.height), color);
-        }
-
-        private static void Draw(Texture texture, Vector2 center, float size, Color color)
-        {
-            GUI.color = color;
-            GUI.DrawTexture(new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size), texture);
         }
 
         private static void Draw(Rect rect, Color color)

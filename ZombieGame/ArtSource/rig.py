@@ -9,6 +9,7 @@ _side = (('Shoulder','Chest',(.04,1.42,-.01)), ('Upper Arm','Shoulder',SH), ('Lo
 JOINTS = {**_mid, **{f'{n} {k}': (p if p in _mid else f'{n} {p}', (s*q[0], q[1], q[2])) for n, s in SIDES for k, p, q in _side}}      # 名前: (親, 立った姿勢での位置)
 NAMES = list(JOINTS); PARENT = [NAMES.index(JOINTS[k][0]) if JOINTS[k][0] else -1 for k in NAMES]; J = np.array([JOINTS[k][1] for k in NAMES], float); IX = {k: i for i, k in enumerate(NAMES)}
 BAT = ((.012, -.088, .012), (24, 0, 0))             # 右手から見た、バットの位置と向き (度)。バットは手元から+Zへ伸びる
+GUN = ((.008, -.086, .014), (48, 0, 0))              # 右手から見た、銃の位置と向き (度)。銃口は+Zの先
 def segments():
     """骨ごとの芯: (始点, 終点, 太さ)。"""
     s = {'Hips': ((0,.86,0), (0,.98,0), .135), 'Spine': ((0,1.05,0), (0,1.15,0), .135), 'Chest': ((0,1.24,0), (0,1.4,-.01), .14), 'Neck': ((0,1.48,-.02), (0,1.55,-.01), .055), 'Head': ((0,1.63,0), (0,1.76,0), .085)}

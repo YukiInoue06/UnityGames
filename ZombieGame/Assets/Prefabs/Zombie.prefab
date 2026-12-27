@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 196415174846622853}
   - component: {fileID: 858393347005911453}
   - component: {fileID: 1043610610685065503}
+  - component: {fileID: 886923266429278917}
   - component: {fileID: 662491526295053959}
   m_Layer: 2
   m_Name: Zombie
@@ -228,6 +229,23 @@ MonoBehaviour:
   power: 1.5
   cooldown: 7
   homing: 0
+--- !u!114 &886923266429278917
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 849162754939174053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a929e99a39a1a3a129309421f85f5ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  body: {fileID: 275753619941542063}
+  walkRange: 7
+  runRange: 12
+  attackRange: 14
+  shotRange: 60
 --- !u!114 &1043610610685065503
 MonoBehaviour:
   m_ObjectHideFlags: 0

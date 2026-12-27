@@ -18,6 +18,7 @@ namespace ZombieGame
         private static readonly int StaggerForward = Animator.StringToHash("StaggerForward");
         private static readonly int Absorb = Animator.StringToHash("Absorb");
         private static readonly int Leap = Animator.StringToHash("Leap");
+        private static readonly int Shoot = Animator.StringToHash("Shoot");
 
         // Animator Controllerのパラメーターの名前
         private static readonly int SpeedParameter = Animator.StringToHash("Speed");
@@ -28,6 +29,7 @@ namespace ZombieGame
         private static readonly int LeftTimeParameter = Animator.StringToHash("LeftTime");
         private static readonly int AbsorbTimeParameter = Animator.StringToHash("AbsorbTime");
         private static readonly int LeapTimeParameter = Animator.StringToHash("LeapTime");
+        private static readonly int ShootTimeParameter = Animator.StringToHash("ShootTime");
 
         private const int WholeBody = 0;
         private const int UpperBody = 1;
@@ -53,6 +55,7 @@ namespace ZombieGame
         private Health health;
         private MeleeAttack attack;
         private LeapAttack leap; // 飛びつけるのはゾンビだけなので、人間ではnull
+        private GunAttack gun;   // 銃を持たない者はnull
 
         private int state;
         private Vector3 lastPosition;
@@ -90,6 +93,7 @@ namespace ZombieGame
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
             leap = GetComponent<LeapAttack>();
+            gun = GetComponent<GunAttack>();
             attackStart = attack.StartTime;
             hitTime = health.LastHitTime;
             lastPosition = transform.position;
@@ -149,6 +153,8 @@ namespace ZombieGame
         {
             bool leaping = leap != null && leap.IsActive;
             if (leaping) animator.SetFloat(LeapTimeParameter, leap.Progress);
+            bool shooting = gun != null && gun.IsActive;
+            if (shooting) animator.SetFloat(ShootTimeParameter, gun.Progress);
 
             bool legsRun = false;
             if (attack.IsActive)
@@ -165,6 +171,7 @@ namespace ZombieGame
             float fade = state == AttackLeft || state == AttackRight || state == Leap ? 0.3f : 0.2f;
             if (state == Absorb && speed < 0.15f) fade = 0.45f; // 吸い終わったら、ゆっくり立ち上がる
             if (leaping) Enter(Leap, 0.08f);
+            else if (shooting) Enter(Shoot, 0.15f);
             else if (attack.IsActive && !legsRun) Enter(attacksWithLeft ? AttackLeft : AttackRight, attack.Windup * 0.4f);
             else if (IsStaggering) Enter(IsPushedForward() ? StaggerForward : StaggerBack, 0.1f);
             else if (AbsorbProgress >= 0f) Enter(Absorb, 0.25f);

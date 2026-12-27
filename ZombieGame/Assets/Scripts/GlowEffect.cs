@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// 吸い取った命やレベルアップの光。光の粒を1つのメッシュにまとめて、カメラの方へ向けて描く。
+    /// 吸い取った命やレベルアップの光と、銃のねらいの線や火花。光の粒を1つのメッシュにまとめて、カメラの方へ向けて描く。
     /// </summary>
     public class GlowEffect : MonoBehaviour
     {
@@ -17,13 +17,18 @@ namespace ZombieGame
         // 大きな光は、体が白く飛ばないように弱くする (アルファが明るさになる)
         private static readonly Color SoftLifeColor = new Color(0.35f, 1f, 0.25f, 0.4f);
         private static readonly Color SoftLevelColor = new Color(1f, 0.7f, 0.2f, 0.32f);
+        private static readonly Color AimColor = new Color(1f, 0.05f, 0.03f, 0.55f);
+        private static readonly Color LockedAimColor = new Color(1f, 0.05f, 0.03f, 1f);
+        private static readonly Color FireColor = new Color(1f, 0.7f, 0.3f);
+        private static readonly Color BulletColor = new Color(1f, 0.85f, 0.5f);
 
         private enum Motion
         {
             Pull,  // 曲線を描いて、相手の所へ吸い込まれる
             Fly,   // 飛び散って、ゆっくり止まる
             Swell, // その場でふくらむ
-            Ring   // 地面の上を輪になって広がる
+            Ring,  // 地面の上を輪になって広がる
+            Beam   // StartからDriftの先まで届く、まっすぐな線
         }
 
         private struct Glow
@@ -42,7 +47,7 @@ namespace ZombieGame
 
         private readonly List<Glow> glows = new List<Glow>();
         private readonly Vector3[] vertices = new Vector3[Capacity * 4];
-        private readonly Vector3[] shapes = new Vector3[Capacity * 4]; // xy = 粒の中での位置、z = 輪なら1
+        private readonly Vector3[] shapes = new Vector3[Capacity * 4]; // xy = 粒の中での位置、z = 粒なら0・輪なら1・線なら2
         private readonly Color[] colors = new Color[Capacity * 4];
         private Mesh mesh;
         private Transform view;
@@ -106,6 +111,27 @@ namespace ZombieGame
             }
         }
 
+        /// <summary>銃のねらいの線。ねらっている間、毎フレーム呼ぶ。向きが決まったら、太く明るくなる。</summary>
+        public void Aim(Vector3 muzzle, Vector3 end, bool locked)
+        {
+            // 次のコマでまた引き直すので、すぐに消えてよい
+            Add(Motion.Beam, muzzle, end - muzzle, null, 0f, 0.001f, locked ? 0.04f : 0.025f, locked ? LockedAimColor : AimColor);
+        }
+
+        /// <summary>銃口の火と、弾の通った線と、当たった所の火花。</summary>
+        public void Shoot(Vector3 muzzle, Vector3 end)
+        {
+            Vector3 forward = (end - muzzle).normalized;
+            Add(Motion.Beam, muzzle, end - muzzle, null, 0f, 0.14f, 0.05f, BulletColor);
+            Add(Motion.Swell, muzzle + forward * 0.15f, Vector3.zero, null, 0f, 0.12f, 0.8f, FireColor);
+            for (int i = 0; i < 16; i++)
+            {
+                bool atMuzzle = i < 8;
+                Vector3 drift = Random.insideUnitSphere * 2f + forward * (atMuzzle ? 4f : -1.5f);
+                Add(Motion.Fly, atMuzzle ? muzzle : end, drift, null, 0f, Random.Range(0.12f, 0.3f), Random.Range(0.02f, 0.045f), FireColor);
+            }
+        }
+
         private void Add(
             Motion motion, Vector3 start, Vector3 drift, Transform goal, float delay, float life, float size, Color color)
         {
@@ -131,7 +157,7 @@ namespace ZombieGame
             mesh.vertices = vertices;
             mesh.SetUVs(0, shapes);
             mesh.colors = colors;
-            mesh.bounds = new Bounds(transform.position, Vector3.one * 20f);
+            mesh.bounds = new Bounds(transform.position, Vector3.one * 40f); // 銃の線は遠くまで届く
             Graphics.RenderMesh(new RenderParams(material), mesh, 0, Matrix4x4.identity);
         }
 
@@ -147,6 +173,12 @@ namespace ZombieGame
                 float radius = glow.Size * (1f - (1f - t) * (1f - t));
                 along = Vector3.right * radius;
                 across = Vector3.forward * radius;
+            }
+            else if (glow.Motion == Motion.Beam)
+            {
+                along = glow.Drift * 0.5f;
+                center += along;
+                across = Vector3.Cross(along, view.forward).normalized * glow.Size;
             }
             else if (glow.Motion == Motion.Swell)
             {
@@ -165,14 +197,15 @@ namespace ZombieGame
 
             // 出てすぐに明るくなり、終わりに向けて消える
             Color color = glow.Color;
-            color.a *= Mathf.Min(1f, t * 8f) * (glow.Motion == Motion.Pull ? 1f : 1f - t * t);
-            float ring = glow.Motion == Motion.Ring ? 1f : 0f;
+            if (glow.Motion != Motion.Beam) color.a *= Mathf.Min(1f, t * 8f);
+            if (glow.Motion != Motion.Pull) color.a *= 1f - t * t;
+            float shape = glow.Motion == Motion.Ring ? 1f : glow.Motion == Motion.Beam ? 2f : 0f;
             for (int k = 0; k < 4; k++)
             {
                 float x = k % 2 * 2f - 1f;
                 float y = k / 2 * 2f - 1f;
                 vertices[index * 4 + k] = center + along * x + across * y;
-                shapes[index * 4 + k] = new Vector3(x, y, ring);
+                shapes[index * 4 + k] = new Vector3(x, y, shape);
                 colors[index * 4 + k] = color;
             }
         }

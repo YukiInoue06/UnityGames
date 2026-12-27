@@ -43,11 +43,15 @@ namespace ZombieGame
         /// <summary>飛びつき攻撃。できない者はnull。</summary>
         protected LeapAttack Leap { get; private set; }
 
+        /// <summary>銃。持っていない者はnull。</summary>
+        protected GunAttack Gun { get; private set; }
+
         private void Start()
         {
             Self = GetComponent<Health>();
             Attack = GetComponent<MeleeAttack>();
             Leap = GetComponent<LeapAttack>();
+            Gun = GetComponent<GunAttack>();
             nextWanderTime = Time.time + Random.Range(0f, 3f);
 
             // NavMeshができる前に有効だとエラーになるので、プレハブでは無効にしてある
@@ -60,8 +64,10 @@ namespace ZombieGame
             if (Self.IsDead) return;
 
             bool leaping = Leap != null && Leap.IsActive;
-            body.IsStaggering = !Attack.IsActive && !leaping && Time.time - Self.LastHitTime < StaggerTime;
+            bool shooting = Gun != null && Gun.IsActive;
+            body.IsStaggering = !Attack.IsActive && !leaping && !shooting && Time.time - Self.LastHitTime < StaggerTime;
             if (leaping) ContinueLeap();
+            else if (shooting) ContinueShot();
             else if (Attack.IsActive) ContinueAttack();
             else if (body.IsStaggering) Stop();
             else body.Focus = Think();
@@ -92,6 +98,13 @@ namespace ZombieGame
             Leap.Tick();
             Face(Leap.Direction);
             Agent.Move(Self.StepAroundBodies(Leap.Velocity * Time.deltaTime));
+        }
+
+        private void ContinueShot()
+        {
+            Gun.Tick();
+            Face(Gun.Direction);
+            body.Focus = null; // 顔を向けると銃までつられて動き、ねらいがずれて見える
         }
 
         protected void Wander()

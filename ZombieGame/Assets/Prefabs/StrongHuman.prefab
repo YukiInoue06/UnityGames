@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 914677652775850915}
   - component: {fileID: 113687505495291115}
   - component: {fileID: 691486241326433949}
+  - component: {fileID: 416939986570167326}
   - component: {fileID: 653149687262131119}
   m_Layer: 2
   m_Name: StrongHuman
@@ -139,6 +140,8 @@ MonoBehaviour:
   fleeInterval: 0.4
   calmTime: 3
   attackInterval: 1.4
+  keepDistance: 4.5
+  tooCloseToShoot: 2
   body: {fileID: 21948757017531937}
 --- !u!114 &21948757017531937
 MonoBehaviour:
@@ -224,6 +227,23 @@ MonoBehaviour:
   hips: {fileID: 336359787710445757}
   head: {fileID: 364646442435309648}
   model: {fileID: 583773353756370114}
+--- !u!114 &416939986570167326
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 596205710517776235}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a929e99a39a1a3a129309421f85f5ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  body: {fileID: 21948757017531937}
+  walkRange: 7
+  runRange: 12
+  attackRange: 14
+  shotRange: 60
 --- !u!114 &691486241326433949
 MonoBehaviour:
   m_ObjectHideFlags: 0

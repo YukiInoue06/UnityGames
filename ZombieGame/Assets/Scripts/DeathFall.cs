@@ -61,11 +61,10 @@ namespace ZombieGame
         private void Drop(Transform item)
         {
             item.SetParent(null);
-            CapsuleCollider shape = item.gameObject.AddComponent<CapsuleCollider>();
-            shape.direction = 2; // 長い方の向き (Z)
-            shape.center = new Vector3(0f, 0f, 0.26f);
-            shape.height = 0.76f;
-            shape.radius = 0.035f;
+            Bounds bounds = item.GetComponent<MeshFilter>().sharedMesh.bounds;
+            BoxCollider shape = item.gameObject.AddComponent<BoxCollider>();
+            shape.center = bounds.center;
+            shape.size = bounds.size;
             shape.excludeLayers = 1 << gameObject.layer; // 人の足に引っかからないようにする
             Rigidbody mass = item.gameObject.AddComponent<Rigidbody>();
             mass.linearVelocity = body.Velocity * 0.6f + Vector3.up;

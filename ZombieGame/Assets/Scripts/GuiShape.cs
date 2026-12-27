@@ -3,11 +3,14 @@ using UnityEngine;
 
 namespace ZombieGame
 {
-    /// <summary>画面に描くボタンや目印の形を、計算で作る。</summary>
+    /// <summary>画面に描くボタンやアイコンの形を、計算で作る。</summary>
     public static class GuiShape
     {
-        /// <summary>白い形の画像を作る。shapeには中心を0とした-1〜1の位置 (yは上が正) を渡し、塗るなら正、塗らないなら負の値を返してもらう。</summary>
-        public static Texture2D Create(int size, Func<float, float, float> shape)
+        /// <summary>
+        /// 白い形の画像を作る。shapeには中心を0とした-1〜1の位置 (yは上が正) を渡し、塗るなら正、塗らないなら負の値を返してもらう。
+        /// softnessは、縁をぼかす幅。0なら、くっきりした形になる。
+        /// </summary>
+        public static Texture2D Create(int size, Func<float, float, float> shape, float softness = 0f)
         {
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Color32[] pixels = new Color32[size * size];
@@ -16,13 +19,20 @@ namespace ZombieGame
             {
                 float x = (i % size + 0.5f) / radius - 1f;
                 float y = (i / size + 0.5f) / radius - 1f;
-                float edge = Mathf.Clamp01(shape(x, y) * radius);
+                float edge = Mathf.Clamp01(shape(x, y) / Mathf.Max(softness, 1f / radius));
                 pixels[i] = new Color32(255, 255, 255, (byte)(edge * 255f));
             }
 
             texture.SetPixels32(pixels);
             texture.Apply();
             return texture;
+        }
+
+        /// <summary>centerをまん中にして、縦横sizeの大きさで描く。</summary>
+        public static void Draw(Texture texture, Vector2 center, float size, Color color)
+        {
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size), texture);
         }
 
         public static float Disc(float x, float y)

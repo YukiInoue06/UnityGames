@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 277393364572043156}
   - component: {fileID: 116941179147889435}
   - component: {fileID: 761827955655351321}
+  - component: {fileID: 354516882509151658}
   - component: {fileID: 627473628040175608}
   m_Layer: 2
   m_Name: Human
@@ -139,6 +140,8 @@ MonoBehaviour:
   fleeInterval: 0.4
   calmTime: 3
   attackInterval: 2
+  keepDistance: 4.5
+  tooCloseToShoot: 2
   body: {fileID: 795056662170043812}
 --- !u!114 &795056662170043812
 MonoBehaviour:
@@ -224,6 +227,23 @@ MonoBehaviour:
   hips: {fileID: 952431658211749198}
   head: {fileID: 12500883690399540}
   model: {fileID: 411346540538786977}
+--- !u!114 &354516882509151658
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 951770237834535072}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a929e99a39a1a3a129309421f85f5ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  body: {fileID: 795056662170043812}
+  walkRange: 7
+  runRange: 12
+  attackRange: 14
+  shotRange: 60
 --- !u!114 &761827955655351321
 MonoBehaviour:
   m_ObjectHideFlags: 0

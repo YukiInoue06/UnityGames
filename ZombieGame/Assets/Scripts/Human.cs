@@ -6,17 +6,24 @@ namespace ZombieGame
     /// <summary>
     /// 人間。普段は歩き回り、ゾンビを見つけると走って逃げる。
     /// 手の届く所まで来られると殴り返す。逃げ場がないときは、向き直って待ちかまえる。
-    /// 武器を持った強い人間は逃げずに向かってきて、体力が減ってから逃げ出す。
+    /// バットを持った強い人間は逃げずに向かってきて、体力が減ってから逃げ出す。
+    /// 銃を持った人間は離れた所から撃ち、近づかれると逃げる。
     /// </summary>
     public class Human : Npc
     {
         private const int EscapeDirections = 12;
+        // 銃を持った人間が逃げ始めたら、止まるまでに余分に離れる距離 (m)
+        private const float ExtraDistance = 2f;
 
         [Header("戦う")]
         [Tooltip("体力の割合がこれより多い間は、逃げずに戦う。1なら最初から逃げる")]
         [SerializeField, Range(0f, 1f)] private float fleeBelow = 1f;
         [Tooltip("ゾンビに歩み寄る速さ (m/秒)")]
         [SerializeField] private float fightSpeed = 1.6f;
+        [Tooltip("銃を持っているときに、ゾンビにこれより近づかれたら逃げる距離 (m)")]
+        [SerializeField] private float keepDistance = 4.5f;
+        [Tooltip("これより近いゾンビには、銃を構えずに逃げる (m)")]
+        [SerializeField] private float tooCloseToShoot = 2f;
 
         [Header("逃げる")]
         [Tooltip("プレイヤーの走り(5)より遅く、ゾンビの追う速さ(2.6)より速くしておく")]
@@ -36,8 +43,7 @@ namespace ZombieGame
         private float lastThreatTime;
         private float nextFleeTime;
         private float nextAttackTime;
-
-        private bool IsBrave => Self.Ratio > fleeBelow;
+        private bool isRetreating;
 
         protected override bool IsEnemy(Health other) => other.Team == Team.Zombie;
 
@@ -55,6 +61,14 @@ namespace ZombieGame
                     Attack.Begin(seen);
                     return threat;
                 }
+
+                if (CanShootAt(seen))
+                {
+                    nextFleeTime = 0f;
+                    Stop();
+                    Gun.Begin(seen);
+                    return threat;
+                }
             }
 
             if (threat != null && (threat.IsDead || Time.time - lastThreatTime > calmTime))
@@ -64,16 +78,31 @@ namespace ZombieGame
             }
 
             if (threat == null) Wander();
-            else if (IsBrave) Fight();
+            else if (IsBrave()) Fight();
             else Flee();
             return threat;
         }
 
-        // 手の届く所まで歩み寄り、次に殴れるようになるまで身構えて待つ
+        // 銃を持っていれば、近づかれたときだけ逃げる
+        private bool IsBrave()
+        {
+            if (Gun == null) return Self.Ratio > fleeBelow;
+            isRetreating = Self.DistanceTo(threat) < keepDistance + (isRetreating ? ExtraDistance : 0f);
+            return !isRetreating;
+        }
+
+        private bool CanShootAt(Health other)
+        {
+            if (Gun == null || !Gun.IsReady) return false;
+            float distance = Self.DistanceTo(other);
+            return distance <= Gun.Range && distance >= tooCloseToShoot;
+        }
+
+        // 手の届く所まで歩み寄り、次に殴れるようになるまで身構えて待つ。銃があれば、歩み寄らない
         private void Fight()
         {
             nextFleeTime = 0f; // 弱気になったら、すぐに逃げ出せるようにする
-            if (Self.DistanceTo(threat) > Attack.Range * 0.9f)
+            if (Gun == null && Self.DistanceTo(threat) > Attack.Range * 0.9f)
             {
                 MoveTo(threat.transform.position, fightSpeed);
                 return;

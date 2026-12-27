@@ -8,7 +8,7 @@ from scipy.ndimage import gaussian_filter1d, minimum_filter1d
 from scipy.interpolate import PchipInterpolator
 from mocap import *
 from fall import fall
-from rig import BAT, segments
+from rig import BAT, GUN, segments
 ARMS = [f'{s} {k}' for s, _ in SIDES for k in ('Shoulder','Upper Arm','Lower Arm','Hand','Fingers')]; UPPER = ['Spine','Chest','Neck','Head']+ARMS; TORSO = ['Spine','Chest','Neck','Head']
 HIT = .5                                             # 攻撃の動きの、ちょうど真ん中で当たる
 DATA = None
@@ -60,6 +60,31 @@ def one(m, i): return m.cut(i, i+1)
 def grip(m, w=1.):
     """左手をバットの根元に添える。"""
     R, p = m.world(); h = IX['Right Hand']; B = R[:,h]@rot(*BAT[1]); at = p[:,h]+np.einsum('nij,j->ni', R[:,h], np.array(BAT[0])); g = at+np.einsum('nij,j->ni', B, np.array([-.03,.055,-.085])); reach(m, 'Left', ARM, g, w); return m
+def carry(m, at, turn, slide=0., w=1.):
+    """両手で銃を持たせる。atは胸から見た握りの位置、turnは銃の向き (Unityの角度、度)。どちらも体の正面が基準で、コマごとの列でもよい。slideは左手を手前へ引く長さ (m)。"""
+    n = len(m); col = lambda v, k: np.broadcast_to(np.asarray(v, float), (n,k)); R, p = m.world(); c = p[:,IX['Chest']]; G = euler('YXZ', col(turn, 3)[:,[1,0,2]]); g = c+col(at, 3); part = lambda v: np.einsum('nij,j->ni', G, np.array(v, float))
+    H = G@rot(*GUN[1]).T; wrist = g-np.einsum('nij,j->ni', H, np.array(GUN[0])); reach(m, 'Right', ARM, wrist, w)
+    d, up = unit(part([.62,.30,.72])), part([.25,.9,-.1]); y = -d; x = unit(up-(up*y).sum(1, keepdims=True)*y); L = np.stack([x, y, np.cross(x, y)], 2)          # 左手は、手のひらを上に向けて前の木の部分を下から支える
+    hold = g+part([0,-.036,.34])-part([0,0,1])*np.broadcast_to(np.asarray(slide, float), (n,))[:,None]; reach(m, 'Left', ARM, hold-d*.082, w)
+    R, _ = m.world(); W = R.copy(); w = np.broadcast_to(np.asarray(w, float), (n,)); W[:,IX['Right Hand']] = mat(slerp(quat(R[:,IX['Right Hand']]), quat(H), w)); W[:,IX['Left Hand']] = mat(slerp(quat(R[:,IX['Left Hand']]), quat(L), w))
+    for s, _ in SIDES: W[:,IX[s+' Fingers']] = W[:,IX[s+' Hand']]
+    return curl(m.set_world(W), 62, 72)
+LOW, AIM, REST, PORT = [(np.array(p), np.array(r, float)) for p, r in (((.12,.02,.22), (22,-14,0)), ((.075,.25,.225), (0,0,0)), ((.15,-.15,.15), (-5,-60,0)), ((.15,-.10,.17), (-22,-55,0)))]          # 銃の構え (握りの位置, 向き): 身構える、ねらう、休む、走る
+ramp = lambda t, a, b: (x := np.clip((t-a)/(b-a), 0, 1))*x*(3-2*x)
+mixed = lambda a, b, w: tuple(p+(q-p)*np.asarray(w)[:,None] for p, q in zip(a, b))
+def shoot(base, n=91):
+    """銃を肩に当ててねらい、真ん中で撃つ。反動で跳ね上がった後、ポンプを引いて次の弾を込め、身構えた姿勢に戻る。"""
+    t = np.linspace(0, 1, n); m = Motion(np.repeat(one(base, 0).q, n, 0), np.repeat(one(base, 0).hips, n, 0)); f = feet(m); up = ramp(t, .02, .2)*(1-ramp(t, .86, 1)); at, turn = mixed(LOW, AIM, up)
+    kick = np.interp(t, [HIT,HIT+.02,HIT+.07,HIT+.16], [0,1,.5,0]); pull = np.interp(t, [.67,.72,.76,.81], [0,1,1,0]); pull = gaussian_filter1d(pull, 1); m.hips[:,2] -= .03*kick
+    m.add('Spine', x=-4*kick+3*pull).add('Chest', x=-7*kick+3*up, y=5*pull).add('Neck', x=4*up, z=-6*up).add('Head', x=6*up-5*kick, y=-8*up, z=-9*up)
+    for s in f: reach(m, s, LEG, f[s])
+    at = at+np.outer(kick, [0,.02,-.075])+np.outer(pull, [0,-.03,-.01]); return above(carry(m, at, turn+np.outer(kick, [-10,0,0])+np.outer(pull, [5,-4,-8]), .12*pull))
+def shove(base, n=61):
+    """近づいた相手を、横にした銃で押し返す。"""
+    t = np.linspace(0, 1, n); m = Motion(np.repeat(one(base, 0).q, n, 0), np.repeat(one(base, 0).hips, n, 0)); f = feet(m); back = ramp(t, 0, .24)*(1-ramp(t, .26, HIT)); hit = ramp(t, .26, HIT)*(1-ramp(t, .62, 1)); wide = ramp(t, 0, .24)*(1-ramp(t, .66, 1))
+    m.hips[:,2] += .09*hit-.05*back; m.hips[:,1] -= .04*hit; m.add('Spine', x=9*hit-5*back).add('Chest', x=9*hit-6*back, y=-24*wide).add('Neck', x=-6*hit).add('Head', x=-8*hit, y=10*wide)
+    for s in f: reach(m, s, LEG, f[s])
+    at, turn = mixed(LOW, (np.array([.17,.02,.17]), np.array([-4,-78,0])), wide); return above(carry(m, at+np.outer(hit, [0,.10,.23])-np.outer(back, [0,0,.03]), turn))
 def stagger(base, z, x=0., n=33):
     """殴られてよろける。足は地面に付けたまま、上半身と腰が遅れて戻る。zは押される向き (+で前)。"""
     m = base.copy(); m = Motion(np.repeat(one(m, 0).q, n, 0), np.repeat(one(m, 0).hips, n, 0)); f = feet(m); t = np.arange(n)/FPS; k = np.interp(t, [0,.07,.16,.33,n/FPS], [0,1,.72,.18,0]); late = np.interp(t, [0,.05,.13,.25,.42,n/FPS], [0,.1,1,.5,-.12,0]); g = lambda v: gaussian_filter1d(v, 1.3, mode='nearest')
@@ -121,6 +146,11 @@ def build():
     C['HumanGuard'] = curl(loop(take('143_23', 0, 1.0, 0), .1, .5).resample(100, True).turn(s.yaw), 60, 70); C['HumanGuard'].speed = 0
     for k, m in C.items():          # 記録に残った細かな震えをならし、足を地面に合わせる
         if hasattr(m, 'speed'): m.smooth(5 if 'Idle' in k or 'Ready' in k else 1.2, loop=True); m.hips = np.stack([gaussian_filter1d(m.hips[:,i], 5 if 'Idle' in k or 'Ready' in k else 1, mode='wrap') for i in range(3)], 1); plant(m)
+    # ---- 銃を持った人間 ----
+    g = loop(take('80_03', 2.2, 3.4, 0), .8, 1.1).resample(120, True).turn(28); g.smooth(5, loop=True); g.hips = np.stack([gaussian_filter1d(g.hips[:,i], 5, mode='wrap') for i in range(3)], 1); g.speed = 0; plant(g); low = one(take('80_03', .95, 1.05, 0), 0)
+    armed = lambda k, pose: carry(blend(C[k].copy(), Motion(np.repeat(low.q, len(C[k]), 0), np.repeat(low.hips, len(C[k]), 0)), .8, ARMS), *pose)          # 腕は記録の構えを借りて、銃を持つ位置に合わせる
+    C['GunIdle'], C['GunWalk'], C['GunRun'] = armed('HumanIdle', REST), armed('HumanWalk', REST), armed('HumanRun', PORT); C['GunShoot'], C['GunShove'] = shoot(g), shove(g)
+    C['GunStaggerBack'], C['GunStaggerForward'] = [carry(stagger(g, z, x), LOW[0], LOW[1]) for z, x in ((-1, .25), (1, -.2))]; C['GunReady'] = carry(g, *LOW)
     # ---- 共通 ----
     z, h = C['ZombieIdle'], C['HumanIdle']
     for k, b in (('Zombie', z), ('Human', h)): C[k+'StaggerBack'], C[k+'StaggerForward'] = stagger(b, -1, .25), stagger(b, 1, -.2)

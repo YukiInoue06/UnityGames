@@ -32,14 +32,16 @@ namespace ZombieGame
 
         private Health self;
         private MeleeAttack attack;
-        private float startTime = float.NegativeInfinity;
         private Vector3 flightVelocity;
         private bool tookOff;
         private bool landed;
 
-        private float Elapsed => Time.time - startTime;
+        private float Elapsed => Time.time - StartTime;
 
         public float Range => range;
+
+        /// <summary>最後に飛びつき始めた時刻。まだ始めていなければマイナスの無限大。</summary>
+        public float StartTime { get; private set; } = float.NegativeInfinity;
 
         /// <summary>飛びついてから、着地して動けるようになるまでの間はtrue。</summary>
         public bool IsActive => Elapsed < crouch + flight + recovery;
@@ -85,7 +87,7 @@ namespace ZombieGame
         {
             Target = target;
             Direction = direction.normalized;
-            startTime = Time.time;
+            StartTime = Time.time;
             tookOff = landed = false;
             Velocity = Vector3.zero;
         }

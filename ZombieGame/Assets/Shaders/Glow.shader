@@ -1,4 +1,5 @@
-// 光の粒と、広がる輪。後ろの色に足し算して明るくする。UVは (-1〜1の位置, 輪なら1)、頂点の色のAは明るさ。
+// 光の粒と、広がる輪と、まっすぐな線。粒と輪は後ろの色に足し算して明るくし、線は後ろの色を隠して色をはっきり見せる。
+// UVは (-1〜1の位置, 粒なら0・輪なら1・線なら2)、頂点の色のAは明るさ。
 Shader "Zombie Game/Glow"
 {
     Properties
@@ -14,7 +15,7 @@ Shader "Zombie Game/Glow"
         {
             Name "Forward"
             Tags { "LightMode" = "UniversalForward" }
-            Blend One One
+            Blend One OneMinusSrcAlpha
             ZWrite Off
             Cull Off
 
@@ -58,10 +59,13 @@ Shader "Zombie Game/Glow"
                 half spot = inside * inside;
                 // 輪は外側がくっきり、内側はぼんやり光る
                 half ring = saturate(1.0h - abs(distance - 0.88h) * 9.0h) + 0.25h * smoothstep(0.2h, 0.88h, distance) * step(distance, 0.88h);
-                half light = lerp(spot, ring, input.shape.z) * input.color.a;
+                half stripe = saturate((1.0h - abs(input.shape.y)) * 2.0h);
+                half isRing = step(0.5h, input.shape.z);
+                half isLine = step(1.5h, input.shape.z);
+                half light = lerp(lerp(spot, ring, isRing), stripe, isLine) * input.color.a;
                 // 粒の芯は白く光る
-                half3 color = input.color.rgb + Pow4(inside) * (1.0h - input.shape.z);
-                return half4(color * (light * _Intensity), 0.0h);
+                half3 color = input.color.rgb + Pow4(inside) * (1.0h - isRing);
+                return half4(color * (light * _Intensity), saturate(light) * isLine);
             }
             ENDHLSL
         }
