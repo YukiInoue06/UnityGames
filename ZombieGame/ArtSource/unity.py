@@ -63,7 +63,22 @@ for n, k in BODY.items():
 for n in ('Bat','Gun'): P, N, T = getattr(weapon, n.lower())(); write_mesh(n, [[(0,'f4',P),(1,'f4',N)]], T)
 
 # ---- テクスチャ ----
-def texture(n, src, repeat=False, alpha=False, normal=False, srgb=True, mips=True, cover=False, size=2048, aniso=4, quality=1, exact=False):
+WEBTEX = '''  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: {size}
+    resizeAlgorithm: 0
+    textureFormat: {web}
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+'''
+# npot: 2の累乗でない絵の扱い。1=近い大きさへ縮める 2=大きいほうへ広げる。0 (そのまま) にすると圧縮されず、1枚で42MBになる
+def texture(n, src, repeat=False, alpha=False, normal=False, srgb=True, mips=True, cover=False, size=2048, aniso=4, quality=1, npot=1, web=None):
     (A/'Textures').mkdir(exist_ok=True); src.save(A/f'Textures/{n}.png', optimize=True) if isinstance(src, Image.Image) else shutil.copy(src, A/f'Textures/{n}.png')
     w(f'Textures/{n}.png.meta', f'''fileFormatVersion: 2
 guid: {guid(n+'.png')}
@@ -107,7 +122,7 @@ TextureImporter:
     wrapU: {int(not repeat)}
     wrapV: {int(not repeat)}
     wrapW: {int(not repeat)}
-  nPOTScale: {int(not exact)}
+  nPOTScale: {npot}
   lightmap: 0
   compressionQuality: 50
   spriteMode: 0
@@ -129,12 +144,13 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
-  userData: 
+{'' if web is None else WEBTEX.format(size=size, web=web)}  userData: 
   assetBundleName: 
   assetBundleVariant: 
 ''')
 meta('Textures', 'DefaultImporter', folder=True); OLD = lambda n: Image.open(f'tiles/{n}.png')
-texture('Props', 'Props.png', size=4096, exact=True); texture('PropsNormal', 'PropsN.png', normal=True, size=4096, exact=True); texture('Foliage', 'Foliage.png', alpha=True, cover=True, aniso=2); texture('LightGround', 'LightGround.png', aniso=1); texture('LightProps', 'LightProps.png', mips=False, aniso=1)
+texture('Props', 'Props.png', size=4096, npot=2, web=51); texture('PropsNormal', 'PropsN.png', normal=True);   # 51 = ASTC 8x8
+texture('Foliage', 'Foliage.png', alpha=True, cover=True, aniso=2); texture('LightGround', 'LightGround.png', aniso=1); texture('LightProps', 'LightProps.png', mips=False, aniso=1)
 for n in ('Grass','Asphalt','Concrete','WoodFloor','Siding','Wallpaper'): texture(n, f'tiles/{n}.png', repeat=True)
 texture('MiniMap', minimap.draw(), size=1024, aniso=1, quality=2)
 TOWNMAT = list(dict.fromkeys(mt for _, mt, _ in CH if mt != 'Foliage')); LIT = lambda n: 'LightProps' if L.tile(n) in ('Siding','Wallpaper','Props') else 'LightGround'
