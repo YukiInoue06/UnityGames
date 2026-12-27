@@ -3,14 +3,18 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// 聞こえた足音や攻撃の音を、プレイヤーを囲む輪の上の、その方向に波とアイコンで描く。
+    /// 聞こえた足音や攻撃の音を、画面の端に沿った輪の上の、その方向に波とアイコンで描く。
     /// 分かるのは方向と、だいたいの近さだけで、居場所そのものは教えない。
     /// ゾンビの音は赤、人間の音は黄。近い音ほど大きく濃い。
     /// </summary>
     public class SoundRadar
     {
-        // 輪の半径。画面の短い辺の何%か
-        private const float Radius = 32f;
+        // 輪と画面の端の間。どちらも、画面の短い辺の何%か。横長の画面の左右 (縦長なら上下) は、
+        // 地図や操作のボタンに重ならないように広くあける
+        private const float WideMargin = 38f;
+        private const float NarrowMargin = 9f;
+        // 細長くない画面でも、輪をこれより小さくしない
+        private const float MinRadius = 32f;
         private const float IconSize = 5.5f;
         // これより近い相手 (m) は見れば分かるので、描かない。少しずつ薄くする
         private const float HiddenDistance = 1.5f;
@@ -54,8 +58,7 @@ namespace ZombieGame
             float loudness = noise.LoudnessAt(listener.position);
             if (age >= 1f || loudness <= 0f) return false;
 
-            Vector2 center = ToGui(listener.position);
-            Vector2 direction = ToGui(noise.Position) - center;
+            Vector2 direction = (ToGui(noise.Position) - ToGui(listener.position)).normalized;
             float distance = Vector3.Distance(noise.Position, listener.position);
             float alpha = (1f - age * age) * Mathf.Lerp(0.55f, 1f, loudness)
                 * Mathf.InverseLerp(HiddenDistance, ClearDistance, distance);
@@ -63,13 +66,17 @@ namespace ZombieGame
 
             // 鳴った瞬間に大きくなり、波が外へ広がりながら消える
             float pop = 1f + 0.4f * Mathf.Clamp01(1f - age * life / 0.15f);
-            float size = unit * Mathf.Lerp(0.8f, 1.15f, loudness);
+            float size = unit * Mathf.Lerp(0.62f, 0.88f, loudness);
             float angle = Vector2.SignedAngle(Vector2.down, direction);
             int waves = noise.Kind == NoiseKind.Step ? 1 : noise.Kind == NoiseKind.Attack ? 2 : 3;
 
+            Rect safe = Screen.safeArea;
+            Vector2 center = new Vector2(safe.center.x, Screen.height - safe.center.y);
+            float radius = RadiusToward(direction, safe.size * 0.5f, unit);
+
             Matrix4x4 matrix = GUI.matrix;
             GUIUtility.RotateAroundPivot(angle, center);
-            Vector2 top = center + Vector2.down * (unit * Radius);
+            Vector2 top = center + Vector2.down * radius;
             float width = size * (9f + 4f * waves) * pop;
             GuiShape.Draw(glow, top, width * 1.6f, WithAlpha(color, 0.5f * alpha));
             for (int i = 0; i < waves; i++)
@@ -84,10 +91,30 @@ namespace ZombieGame
 
             // アイコンは傾けずに、波のすぐ内側へ置く
             Texture2D icon = noise.Kind == NoiseKind.Step ? foot : noise.Kind == NoiseKind.Attack ? burst : gun;
-            Vector2 inside = center + direction.normalized * (unit * (Radius - 3.5f));
+            Vector2 inside = center + direction * (radius - unit * 2.8f);
             GuiShape.Draw(disc, inside, size * IconSize * 1.7f * pop, new Color(0f, 0f, 0f, 0.55f * alpha));
             GuiShape.Draw(icon, inside, size * IconSize * pop, WithAlpha(Color.Lerp(color, Color.white, 0.25f), alpha));
             return true;
+        }
+
+        // 輪は、両端が半円の横長 (画面が縦長なら縦長) の形。画面のまん中から、その方向の輪までの長さを返す
+        private static float RadiusToward(Vector2 direction, Vector2 halfScreen, float unit)
+        {
+            bool landscape = halfScreen.x >= halfScreen.y;
+            float width = Mathf.Max(halfScreen.x - unit * (landscape ? WideMargin : NarrowMargin), unit * MinRadius);
+            float height = Mathf.Max(halfScreen.y - unit * (landscape ? NarrowMargin : WideMargin), unit * MinRadius);
+            float round = Mathf.Min(width, height);
+            float x = Mathf.Abs(direction.x);
+            float y = Mathf.Abs(direction.y);
+
+            // まず、まっすぐな辺に当たるかを調べる
+            if (y * (width - round) >= x * height) return height / y;
+            if (x * (height - round) >= y * width) return width / x;
+
+            // 辺に当たらなければ、端の半円に当たる
+            Vector2 middle = new Vector2(width - round, height - round);
+            float along = middle.x * x + middle.y * y;
+            return along + Mathf.Sqrt(along * along - middle.sqrMagnitude + round * round);
         }
 
         private Vector2 ToGui(Vector3 position)
