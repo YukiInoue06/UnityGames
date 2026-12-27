@@ -178,3 +178,67 @@ def barricade():
     for y in (.45,.88):
         for k in range(8): m.add(box(.25,.2,.035), 'lampred' if k % 2 else 'white', (-.875+k*.25,y,-.06), shade=(.4,.95))
     return m
+
+# ---- 公園、キャンプ、置き場、バス ----
+def prism(w, h, d):
+    """屋根の形の三角柱。底のまん中が原点。"""
+    a, b, c = (-w/2,0), (w/2,0), (0,h); P, N, T = [], [], []; l = math.hypot(h, w/2)
+    for q, n in (((a,c),(-h/l,w/2/l)),((b,c),(h/l,w/2/l))): k = len(P); P += [(x,y,z) for x, y in q for z in (-d/2,d/2)]; N += [(*n,0)]*4; T += [(k,k+1,k+2),(k+1,k+3,k+2)]
+    for z, n in ((-d/2,-1),(d/2,1)): k = len(P); P += [(*q,z) for q in (a,b,c)]; N += [(0,0,n)]*3; T += [(k,k+1,k+2)]
+    return np.array(P, float), np.array(N, float), np.array(T)
+def container(c='car2'):
+    """長さ6mの輸送用コンテナ。両開きの扉がZ-側。"""
+    m = M().add(box(2.36,2.4,5.94), c, (0,1.26,0))
+    for s in (-1, 1):
+        for k in range(10): m.add(box(.05,2.2,.3), c, (s*1.19,1.27,-2.66+k*.591))
+        for y in (.09,2.46): m.add(box(.12,.14,6), c, (s*1.17,y,0))
+        for z in (-2.95,2.95): m.add(box(.14,2.5,.14), c, (s*1.17,1.26,z))
+        for x in (.18,.95): m.add(cyl(.022,2.3,6), 'chrome', (s*x,1.26,-3.02)).add(box(.2,.04,.05), 'chrome', (s*x,1.1,-3.04))
+        m.add(box(1.1,2.2,.05), c, (s*.57,1.26,-2.98))
+    for k in range(6): m.add(box(2.2,.04,.5), c, (0,2.47,-2.5+k*1.))
+    return m
+def tent(c='fabric1'):
+    m = M().add(prism(2.5,1.65,2.9), c).add(prism(1.2,1.25,.03), 'black', (0,.01,-1.455)).add(box(2.3,.02,3.4), 'fabric2', (0,.012,-.1)).add(cyl(.02,3.0,6), 'metal2', (0,1.64,0), (90,0,0)).add(cyl(.02,1.66,6), 'metal2', (0,.83,-1.5))
+    for s in (-1, 1): m.add(box(.5,1.32,.012), c, (s*.5,.62,-1.47), (0,s*18,s*33))
+    return m
+def campfire():
+    m = M()
+    for k in range(9): a = k*.698; m.add(ball(7,4), 'rock' if k % 2 else 'rock2', (math.sin(a)*.5,.07,math.cos(a)*.5), (0,k*50,k*17), (.16,.11,.13))
+    for k in range(4): m.add(cyl(.055,.75,7), 'wood2', (0,.14,0), (72,k*45,0))
+    return m.add(cyl(.34,.03,10), 'black', (0,.02,0))
+def bench():
+    m = M()
+    for z in (-.16,0,.16): m.add(box(1.7,.04,.13), 'wood', (0,.45,z))
+    for y in (.68,.86): m.add(box(1.7,.13,.035), 'wood', (0,y,.27+(y-.68)*.3))
+    for s in (-1, 1): m.add(box(.06,.45,.42), 'metal2', (s*.7,.22,0)).add(box(.05,.55,.05), 'metal2', (s*.7,.68,.31), (12,0,0))
+    return m
+def picnic():
+    m = M()
+    for k in range(4): m.add(box(1.8,.045,.18), 'wood3' if k % 2 else 'wood', (0,.74,-.3+k*.2))
+    for s in (-1, 1):
+        for k in (0, 1): m.add(box(1.8,.045,.14), 'wood', (0,.44,s*(.68+k*.16)))
+        m.add(box(.07,.07,1.75), 'wood2', (s*.65,.40,0)).add(box(.07,.07,.8), 'wood2', (s*.65,.69,0))
+        for q in (-1, 1): m.add(box(.07,.82,.07), 'wood2', (s*.65,.36,q*.42), (q*-26,0,0))
+    return m
+def swing():
+    m = M().add(cyl(.045,3.4,8), 'metal', (0,2.2,0), (0,0,90))
+    for s in (-1, 1):
+        for q in (-1, 1): m.add(cyl(.04,2.36,8), 'metal', (s*1.65,1.1,q*.42), (q*-21,0,0))
+        for x in (-.2,.2): m.add(cyl(.012,1.7,5), 'metal2', (s*.75+x,1.34,s*.12), (s*-8,0,0))
+        m.add(rbox(.48,.04,.2,.015), 'black', (s*.75,.5,s*.24))
+    return m
+def slide():
+    m = M().add(box(.6,.05,.6), 'metal', (0,1.5,.95)).add(box(.5,.03,2.5), 'chrome', (0,.86,-.4), (-33,0,0)).add(box(.5,.03,.5), 'chrome', (0,.185,-1.67))
+    for s in (-1, 1):
+        m.add(box(.04,.16,2.5), 'lampred', (s*.27,.93,-.4), (-33,0,0)).add(cyl(.03,2.2,7), 'lampred', (s*.28,1.1,1.25)).add(cyl(.03,1.5,7), 'lampred', (s*.28,.75,.66)).add(box(.03,.04,.6), 'lampred', (s*.28,2.1,.95))
+    for k in range(5): m.add(cyl(.02,.56,6), 'metal2', (0,.25+k*.27,1.25), (0,0,90))
+    return m
+def bus():
+    """長さ9mのバス。前がZ+。"""
+    m = M().add(rbox(2.4,2.0,7.6,.12,2), 'bus', (0,1.75,-.65)).add(rbox(2.2,1.1,1.6,.14,2), 'bus', (0,1.0,3.7)).add(rbox(2.3,.1,7.4,.05), 'white', (0,2.77,-.65)).add(box(2.44,.09,7.6), 'black', (0,1.35,-.65)).add(box(2.44,.09,7.6), 'black', (0,1.05,-.65)).add(box(2.2,.35,8.8), 'black', (0,.6,-.05))
+    m.add(box(1.9,.75,.03), 'glass', (0,2.15,3.165)).add(box(1.7,.6,.03), 'glass', (0,2.15,-4.46)).add(box(1.5,.35,.03), 'metal2', (0,1.0,4.5)).add(rbox(2.3,.2,.16,.04), 'metal2', (0,.55,4.55)).add(rbox(2.3,.2,.16,.04), 'metal2', (0,.55,-4.5)).add(box(.8,1.7,.03), 'bus', (0,1.6,-4.47))
+    for s in (-1, 1):
+        for k in range(9): m.add(box(.03,.62,.62), 'glass', (s*1.2,2.12,-4.0+k*.78))
+        for z in (-3.0,2.9): m.add(cyl(.46,.26,16), 'tire', (s*1.05,.46,z), (0,0,90)).add(cyl(.25,.28,10), 'chrome', (s*1.05,.46,z), (0,0,90)).add(cyl(.56,.2,16), 'black', (s*1.04,.52,z), (0,0,90))
+        m.add(rbox(.26,.2,.05,.03), 'lampwarm', (s*.85,1.05,4.52)).add(rbox(.2,.2,.05,.03), 'lampred', (s*1.0,1.6,-4.47)).add(rbox(.2,.2,.05,.03), 'lampwarm', (s*.95,2.62,3.17))
+    return m

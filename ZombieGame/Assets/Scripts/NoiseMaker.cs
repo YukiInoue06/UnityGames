@@ -40,7 +40,7 @@ namespace ZombieGame
         [Tooltip("走る足音")]
         [SerializeField] private float runRange = 12f;
         [Tooltip("殴る、飛びつく、銃を構える音")]
-        [SerializeField] private float attackRange = 14f;
+        [SerializeField] private float attackRange = 18f;
         [Tooltip("銃声")]
         [SerializeField] private float shotRange = 60f;
 

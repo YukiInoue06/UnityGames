@@ -5,7 +5,7 @@ using UnityEngine.InputSystem.Controls;
 namespace ZombieGame
 {
     /// <summary>
-    /// スマホ用のタッチ操作。画面の左半分が移動、右半分が攻撃、右下の小さいボタンが飛びつき、右上のボタンがズーム。
+    /// スマホ用のタッチ操作。画面の左半分が移動、右半分が攻撃、右下の小さいボタンが飛びつき、右上の地図の下のボタンがズーム。
     /// 見た目は小さく描き、反応する範囲はそれより広くとる。
     /// 起動時に自動で作られるので、シーンに置く必要はない。値はGameInputから読む。
     /// </summary>
@@ -186,9 +186,14 @@ namespace ZombieGame
         // 右手の親指が、攻撃のボタンから自然に動く、左上に置く
         private static Vector2 LeapCenter => AttackCenter + new Vector2(-ShortSide * 0.19f, ShortSide * 0.06f);
 
-        private static Vector2 ZoomInCenter => Screen.safeArea.max - Vector2.one * (ShortSide * 0.08f);
+        // 右上の地図のすぐ下に、2つ並べる
+        private static Vector2 ZoomCenter =>
+            Screen.safeArea.max - new Vector2(MiniMap.Margin + MiniMap.Size * 0.5f, MiniMap.Margin + MiniMap.Size + 6.5f)
+            * (ShortSide * 0.01f);
 
-        private static Vector2 ZoomOutCenter => ZoomInCenter - new Vector2(0f, ShortSide * 0.13f);
+        private static Vector2 ZoomInCenter => ZoomCenter + new Vector2(ShortSide * 0.07f, 0f);
+
+        private static Vector2 ZoomOutCenter => ZoomCenter - new Vector2(ShortSide * 0.07f, 0f);
 
         private void OnGUI()
         {

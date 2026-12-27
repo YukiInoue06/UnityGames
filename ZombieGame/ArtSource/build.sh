@@ -1,5 +1,5 @@
 #!/bin/bash
-# 町と人物の見た目を最初から作り直し、../Assets に書き出す。4コアのPCで10分ほどかかる。
+# 町と人物の見た目を最初から作り直し、../Assets に書き出す。4コアのPCで30分ほどかかる。
 #   準備: python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
 #   使い方: ./build.sh [people|motion|props|town|unity ...]   (何も書かなければ全部)
 set -e

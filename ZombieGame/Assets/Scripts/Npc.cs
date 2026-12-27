@@ -13,6 +13,8 @@ namespace ZombieGame
         private const float EyeHeight = 1.5f;
         private const float ChestHeight = 1.1f;
         private const float StaggerTime = 0.35f;
+        // 人数が多いと、毎フレーム全員を見比べるのは重い。まわりを見回すのは、この間隔 (秒) ごとにする
+        private const float LookInterval = 0.15f;
 
         [Header("見つける")]
         [Tooltip("見える距離 (m)")]
@@ -35,6 +37,8 @@ namespace ZombieGame
         [SerializeField] private BodyAnimator body;
 
         private float nextWanderTime;
+        private float nextLookTime;
+        private Health spotted; // 最後に見回したときに、いちばん近くに見えた敵
 
         protected NavMeshAgent Agent { get; private set; }
         protected Health Self { get; private set; }
@@ -53,6 +57,7 @@ namespace ZombieGame
             Leap = GetComponent<LeapAttack>();
             Gun = GetComponent<GunAttack>();
             nextWanderTime = Time.time + Random.Range(0f, 3f);
+            nextLookTime = Time.time + Random.Range(0f, LookInterval); // 全員が同じフレームに見回さないようにする
 
             // NavMeshができる前に有効だとエラーになるので、プレハブでは無効にしてある
             Agent = GetComponent<NavMeshAgent>();
@@ -132,6 +137,18 @@ namespace ZombieGame
 
         /// <summary>見えている中で、いちばん近い敵。いなければnull。警戒中は、向きを問わず気づく。</summary>
         protected Health FindNearestEnemy(bool alert)
+        {
+            if (Time.time >= nextLookTime)
+            {
+                nextLookTime = Time.time + LookInterval;
+                spotted = LookAround(alert);
+            }
+            else if (spotted != null && !CanSee(spotted, alert)) spotted = null;
+
+            return spotted;
+        }
+
+        private Health LookAround(bool alert)
         {
             Health nearest = null;
             float nearestDistance = viewDistance;

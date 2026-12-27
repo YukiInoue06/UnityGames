@@ -19,36 +19,31 @@ namespace ZombieGame
 
         [Header("かぎつける")]
         [Tooltip("だれも見えないときに、いちばん近いゾンビの居場所へ向かう間隔 (秒)")]
-        [SerializeField] private float smellInterval = 10f;
+        [SerializeField] private float smellInterval = 15f;
+        [Tooltip("ゾンビがこれより多く残っている間は、その分だけ間隔をのばす。最初から集まると、あっという間に減ってしまう")]
+        [SerializeField] private int fewZombies = 8;
         [SerializeField] private float smellSpeed = 1.6f;
 
         [Header("飛びつく")]
         [Tooltip("これより近い相手には、飛びつかずに殴る (m)")]
         [SerializeField] private float leapDistance = 2.2f;
 
-        [Header("回復する")]
-        [Tooltip("最後に攻撃を受けてから、体力が戻り始めるまでの時間 (秒)")]
-        [SerializeField] private float healDelay = 4f;
-        [Tooltip("1秒に戻る体力。生き残った相手が弱りきったままだと、最後の戦いがあっけない")]
-        [SerializeField] private float healSpeed = 5f;
-
-        private float healed; // まだ体力に足していない、1に満たない分
         private Health target;
         private Vector3 lastSeenPosition;
         private float lastSeenTime;
-        private float nextSmellTime;
+        private float lastSmellTime;
+        private float patience; // 間隔のばらつき。全員が一斉に動き出さないようにする
 
         protected override bool IsEnemy(Health other) => true;
 
         private void Awake()
         {
-            // 始まってすぐは、全員が一斉に動き出さないようにする
-            nextSmellTime = Time.time + smellInterval * Random.Range(0.5f, 1.5f);
+            lastSmellTime = Time.time;
+            patience = Random.Range(0.3f, 1.3f);
         }
 
         protected override Health Think()
         {
-            Recover();
             Health seen = FindTarget();
             if (seen != null)
             {
@@ -83,15 +78,6 @@ namespace ZombieGame
             return target;
         }
 
-        private void Recover()
-        {
-            if (Time.time - Self.LastHitTime < healDelay) return;
-            healed += healSpeed * Time.deltaTime;
-            int whole = Mathf.FloorToInt(healed);
-            healed -= whole;
-            Self.Heal(whole);
-        }
-
         private Health FindTarget()
         {
             Health attacker = Self.LastAttacker;
@@ -111,15 +97,33 @@ namespace ZombieGame
         // 数が減っても、いつかは必ず出会って決着がつくように、ときどき近くのゾンビの方へ向かう
         private void Prowl()
         {
-            if (Time.time < nextSmellTime)
+            float wait = smellInterval * patience * Mathf.Clamp((float)CountRivals() / fewZombies, 1f, 3f);
+            if (Time.time - lastSmellTime < wait)
             {
                 Wander();
                 return;
             }
 
-            nextSmellTime = Time.time + smellInterval * Random.Range(0.7f, 1.3f);
+            lastSmellTime = Time.time;
+            patience = Random.Range(0.7f, 1.3f);
             Health rival = FindNearestRival();
             if (rival != null) MoveTo(rival.transform.position, smellSpeed);
+        }
+
+        private bool IsRival(Health other)
+        {
+            return other != Self && other.Team == Team.Zombie && !other.IsDead;
+        }
+
+        private int CountRivals()
+        {
+            int count = 0;
+            for (int i = 0; i < Health.All.Count; i++)
+            {
+                if (IsRival(Health.All[i])) count++;
+            }
+
+            return count;
         }
 
         private Health FindNearestRival()
@@ -128,7 +132,7 @@ namespace ZombieGame
             for (int i = 0; i < Health.All.Count; i++)
             {
                 Health other = Health.All[i];
-                if (other == Self || other.Team != Team.Zombie || other.IsDead) continue;
+                if (!IsRival(other)) continue;
                 if (nearest == null || Self.DistanceTo(other) < Self.DistanceTo(nearest)) nearest = other;
             }
 

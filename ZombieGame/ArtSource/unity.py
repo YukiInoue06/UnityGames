@@ -5,7 +5,7 @@ import numpy as np
 import json, zlib
 import layout as L, geo, anims
 from rig import NAMES, PARENT as PAR, J, BAT, GUN
-import weapon
+import weapon, minimap
 from PIL import Image
 A = Path(sys.argv[1]); REPO = str(Path(__file__).resolve().parents[2])
 guid = lambda k: hashlib.md5(('unitygames/ZombieGame/'+k).encode()).hexdigest()
@@ -63,7 +63,7 @@ for n, k in BODY.items():
 for n in ('Bat','Gun'): P, N, T = getattr(weapon, n.lower())(); write_mesh(n, [[(0,'f4',P),(1,'f4',N)]], T)
 
 # ---- テクスチャ ----
-def texture(n, src, repeat=False, alpha=False, normal=False, srgb=True, mips=True, cover=False, size=2048, aniso=4, quality=1):
+def texture(n, src, repeat=False, alpha=False, normal=False, srgb=True, mips=True, cover=False, size=2048, aniso=4, quality=1, exact=False):
     (A/'Textures').mkdir(exist_ok=True); src.save(A/f'Textures/{n}.png', optimize=True) if isinstance(src, Image.Image) else shutil.copy(src, A/f'Textures/{n}.png')
     w(f'Textures/{n}.png.meta', f'''fileFormatVersion: 2
 guid: {guid(n+'.png')}
@@ -107,7 +107,7 @@ TextureImporter:
     wrapU: {int(not repeat)}
     wrapV: {int(not repeat)}
     wrapW: {int(not repeat)}
-  nPOTScale: 1
+  nPOTScale: {int(not exact)}
   lightmap: 0
   compressionQuality: 50
   spriteMode: 0
@@ -134,8 +134,10 @@ TextureImporter:
   assetBundleVariant: 
 ''')
 meta('Textures', 'DefaultImporter', folder=True); OLD = lambda n: Image.open(f'tiles/{n}.png')
-texture('Props', 'Props.png'); texture('PropsNormal', 'PropsN.png', normal=True); texture('Foliage', 'Foliage.png', alpha=True, cover=True, aniso=2); texture('LightGround', 'LightGround.png', aniso=1); texture('LightProps', 'LightProps.png', mips=False, aniso=1)
+texture('Props', 'Props.png', size=4096, exact=True); texture('PropsNormal', 'PropsN.png', normal=True, size=4096, exact=True); texture('Foliage', 'Foliage.png', alpha=True, cover=True, aniso=2); texture('LightGround', 'LightGround.png', aniso=1); texture('LightProps', 'LightProps.png', mips=False, aniso=1)
 for n in ('Grass','Asphalt','Concrete','WoodFloor','Siding','Wallpaper'): texture(n, f'tiles/{n}.png', repeat=True)
+texture('MiniMap', minimap.draw(), size=1024, aniso=1, quality=2)
+TOWNMAT = list(dict.fromkeys(mt for _, mt, _ in CH if mt != 'Foliage')); LIT = lambda n: 'LightProps' if L.tile(n) in ('Siding','Wallpaper','Props') else 'LightGround'
 a = np.asarray(OLD('Decals')).astype(float).copy(); h = a.shape[0]//2; b = a[:h,h:]; b[...,:3] = b[...,:3]*[.62,.55,.55]; texture('Decals', Image.fromarray(np.clip(a, 0, 255).astype('u1')), alpha=True)
 SKIN = [('HumanMan','man',(1,2,3,4,5)),('HumanWoman','woman',(1,2,3)),('ZombieMan','zombie',(1,2,3,4)),('ZombieWoman','zombiew',(1,2,3))]      # ZombieMan4は、プレイヤーが動かすゾンビ。HumanMan4はバット、HumanMan5は銃を持った人間
 for n, k, looks in SKIN:
@@ -147,12 +149,12 @@ meta('Shaders', 'DefaultImporter', folder=True)
 for n in ('Town','Foliage','Glow'): meta(f'Shaders/{n}.shader', 'ShaderImporter', '  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n')
 for p in (A/'Materials').iterdir(): p.unlink()
 base = subprocess.run(['git','-C',REPO,'show','8d84162:ZombieGame/Assets/Materials/Jacket.mat'], capture_output=True, text=True, check=True).stdout; tref = lambda n: f'{{fileID: 2800000, guid: {guid(n+".png")}, type: 3}}' if n else '{fileID: 0}'
-def custom(n, sh, tex, fl, kw=(), tag=None, queue=-1):
+def custom(n, sh, tex, fl, kw=(), queue=-1, colors={}):
     b = base[base.index('--- !u!21'):]; b = b.replace('m_Name: Jacket', 'm_Name: '+n); b = re.sub(r'm_Shader: .*', f'm_Shader: {{fileID: 4800000, guid: {guid(sh+".shader")}, type: 3}}', b); b = re.sub(r'  stringTagMap:\n(    .*\n)+  disabledShaderPasses:\n(  - .*\n)+', '  stringTagMap: {}\n  disabledShaderPasses: []\n', b); kw and (b := b.replace('m_ValidKeywords: []', 'm_ValidKeywords:'+''.join('\n  - '+k for k in kw))); b = b.replace('m_CustomRenderQueue: -1', f'm_CustomRenderQueue: {queue}')
-    b = b[:b.index('    m_TexEnvs:')]+('    m_TexEnvs:\n' if tex else '    m_TexEnvs: []\n')+''.join(f'    - {k}:\n        m_Texture: {tref(v)}\n        m_Scale: {{x: 1, y: 1}}\n        m_Offset: {{x: 0, y: 0}}\n' for k, v in sorted(tex.items()))+'    m_Ints: []\n    m_Floats:\n'+''.join(f'    - {k}: {v}\n' for k, v in sorted(fl.items()))+'    m_Colors: []\n  m_BuildTextureStacks: []\n  m_AllowLocking: 1\n'
+    b = b[:b.index('    m_TexEnvs:')]+('    m_TexEnvs:\n' if tex else '    m_TexEnvs: []\n')+''.join(f'    - {k}:\n        m_Texture: {tref(v)}\n        m_Scale: {{x: 1, y: 1}}\n        m_Offset: {{x: 0, y: 0}}\n' for k, v in sorted(tex.items()))+'    m_Ints: []\n    m_Floats:\n'+''.join(f'    - {k}: {v}\n' for k, v in sorted(fl.items()))+('    m_Colors:\n'+''.join(f'    - {k}: {{r: {c[0]}, g: {c[1]}, b: {c[2]}, a: 1}}\n' for k, c in colors.items()) if colors else '    m_Colors: []\n')+'  m_BuildTextureStacks: []\n  m_AllowLocking: 1\n'
     w(f'Materials/{n}.mat', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+b); meta(f'Materials/{n}.mat', extra='  mainObjectFileID: 2100000\n')
-for n in ('Grass','Asphalt','Concrete','WoodFloor','Decals','Siding','Wallpaper','Props'):
-    bump = n == 'Props'; clear = n == 'Decals'; custom(n, 'Town', {'_BaseMap': n, '_BumpMap': 'PropsNormal' if bump else None, '_LightTex': 'LightProps' if n in ('Siding','Wallpaper','Props') else 'LightGround'}, {'_UseBump': int(bump), '_LightScale': 1.5, '_SrcBlend': 5 if clear else 1, '_DstBlend': 10 if clear else 0, '_ZWrite': int(not clear)}, ['_NORMALMAP'] if bump else [], queue=3000 if clear else -1)
+for n in TOWNMAT:
+    bump = n == 'Props'; clear = n == 'Decals'; custom(n, 'Town', {'_BaseMap': L.tile(n), '_BumpMap': 'PropsNormal' if bump else None, '_LightTex': LIT(n)}, {'_UseBump': int(bump), '_LightScale': 1.5, '_SrcBlend': 5 if clear else 1, '_DstBlend': 10 if clear else 0, '_ZWrite': int(not clear)}, ['_NORMALMAP'] if bump else [], queue=3000 if clear else -1, colors={'_Tint': L.TINT[n][1] if n in L.TINT else (1,1,1)})
 custom('Foliage', 'Foliage', {'_BaseMap': 'Foliage'}, {'_Cutoff': .45, '_Wind': .035}); custom('Glow', 'Glow', {}, {'_Intensity': 1.6})
 def person(n, tex, nm):
     s = base.replace('m_Name: Jacket', 'm_Name: '+n).replace('&-927252573079854391', '&-'+str(int(guid(n+'/v')[:14], 16)))
@@ -194,29 +196,29 @@ def body(ids, father, mesh_, mt, ctrl, arm=None):
         at, mts = WEAPON[arm]; tip = arm == 'Gun'; o += [gobj(ids(arm), arm, [ids(f'{arm}/{q}') for q in 'TFR'], 2), trans(ids(arm+'/T'), ids(arm), *at, [ids('Muzzle/T')]*tip, ids('Right Hand/T')), mfilter(ids(arm+'/F'), ids(arm), arm), mrender(ids(arm+'/R'), ids(arm), mts)]
         if tip: o += [gobj(ids('Muzzle'), 'Muzzle', [ids('Muzzle/T')], 2), trans(ids('Muzzle/T'), ids('Muzzle'), weapon.MUZZLE, (0,0,0), [], ids(arm+'/T'))]
     return ''.join(o+[gobj(ids('Model'), 'Model', [ids('Model/T'), ids('Model/R')], 2), trans(ids('Model/T'), ids('Model'), (0,0,0), (0,0,0), [], ids('Body/T')), skinned(ids('Model/R'), ids('Model'), mesh_, mt, [ids(j+'/T') for j in NAMES], ids('Hips/T'))])
-def animfields(ids, slow, fast, style): return fields(animator=r1(ids('Body/A')), hips=r1(ids('Hips/T')), chest=r1(ids('Chest/T')), neck=r1(ids('Neck/T')), head=r1(ids('Head/T')), toes=''.join(f'\n  - {r1(ids(s+" Toes/T"))}' for s in ('Left','Right')), slowestSpeed=slow, fastestSpeed=fast, style=style)
+def animfields(ids, slow, fast, style): return fields(animator=r1(ids('Body/A')), model=r1(ids('Model/R')), hips=r1(ids('Hips/T')), chest=r1(ids('Chest/T')), neck=r1(ids('Neck/T')), head=r1(ids('Head/T')), toes=''.join(f'\n  - {r1(ids(s+" Toes/T"))}' for s in ('Left','Right')), slowestSpeed=slow, fastestSpeed=fast, style=style)
 
 # ---- 人間とゾンビのプレハブ ----
 pre = subprocess.run(['git','-C',REPO,'show','731c172:ZombieGame/Assets/Prefabs/Zombie.prefab'], capture_output=True, text=True, check=True).stdout; D = {int(i): (c, b) for c, i, b in re.findall(r'^--- !u!(\d+) &(-?\d+)\n(.*?)(?=^--- |\Z)', pre, re.M|re.S)}; old = lambda k: int(guid('Zombie.prefab/'+k)[:15], 16)
 fields = lambda **k: ''.join(f'  {a}: {b}\n' for a, b in k.items())
 def health(team, hp): return fields(team=('Zombie','Human').index(team), maxHealth=hp)
 def fighter(ids, g, team, hp, attack, style=-1, arm=None, leap=None):
-    """戦う全員に共通の部品: 体の動き、体力、殴る攻撃、倒れる動き。ゾンビは飛びつきも。"""
-    return mono(ids('anim'), g, guid('BodyAnimator.cs'), animfields(ids, *((.8, 5) if team == 'Zombie' else (1.3, 3.6)), style))+mono(ids('health'), g, guid('Health.cs'), health(team, hp))+mono(ids('attack'), g, guid('MeleeAttack.cs'), fields(**attack))+mono(ids('fall'), g, guid('DeathFall.cs'), fields(body=r1(ids('anim')), weapon=r1(ids(arm+'/T') if arm else 0)))+(mono(ids('leap'), g, guid('LeapAttack.cs'), fields(**leap)) if leap else '')
-PARTS = ('anim','health','attack','fall')
+    """戦う全員に共通の部品: 体の動き、体力、殴る攻撃、倒れる動き。ゾンビは飛びつきと回復も。"""
+    return mono(ids('anim'), g, guid('BodyAnimator.cs'), animfields(ids, *((.8, 5) if team == 'Zombie' else (1.3, 3.6)), style))+mono(ids('health'), g, guid('Health.cs'), health(team, hp))+mono(ids('attack'), g, guid('MeleeAttack.cs'), fields(**attack))+mono(ids('fall'), g, guid('DeathFall.cs'), fields(body=r1(ids('anim')), weapon=r1(ids(arm+'/T') if arm else 0)))+(mono(ids('leap'), g, guid('LeapAttack.cs'), fields(**leap))+mono(ids('recovery'), g, guid('Recovery.cs'), fields(delay=4, speed=5)) if leap else '')
+PARTS = ('anim','health','attack','fall'); LEAP = ('leap','recovery')       # ゾンビだけの部品: 飛びつきと回復
 def remains(ids, g, exp): return mono(ids('remains'), g, guid('HumanRemains.cs'), fields(experience=exp, body=r1(ids('Body/T')), hips=r1(ids('Hips/T')), head=r1(ids('Head/T')), model=r1(ids('Model/R'))))
 def prefab(name, looks, hp, npc, attack, team=None, arm=None, gun=None, exp=0, leap=None, size=(.94, 1.06)):
-    team = team or name; parts = PARTS+('look','noise')+('remains',)*(exp > 0)+('leap',)*bool(leap)+('gun','glow')*bool(gun)
+    team = team or name; parts = PARTS+('look','noise')+('remains',)*(exp > 0)+LEAP*bool(leap)+('gun','glow')*bool(gun)
     ids = lambda k: int(guid(f'{name}.prefab/{k}')[:15], 16); g = ids(name); take = lambda k: re.sub(r'm_GameObject: \{fileID: \d+\}', f'm_GameObject: {{fileID: {g}}}', D[old(k)][1]); ag = take('agent').replace('m_BaseOffset: 0\n', 'm_BaseOffset: -0.05\n'); assert '-0.05' in ag
     first = looks[0]; s = body(ids, ids('T'), first[0], first[1][0], name, arm)
     w(f'Prefabs/{name}.prefab', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+gobj(g, name, [ids(k) for k in ('T','cap','rb','agent','script')+parts], 2)+trans(ids('T'), g, (0,0,0), (0,0,0), [ids('Body/T')], 0)+comp(136, ids('cap'), take('cap'))+comp(54, ids('rb'), take('rb'))+comp(195, ids('agent'), ag)
       +mono(ids('script'), g, guid(team+'.cs'), fields(**npc, body=r1(ids('anim'))))+fighter(ids, g, team, hp, attack, arm=arm, leap=leap)+(remains(ids, g, exp) if exp else '')
-      +mono(ids('noise'), g, guid('NoiseMaker.cs'), fields(body=r1(ids('anim')), walkRange=7, runRange=12, attackRange=14, shotRange=60))+(mono(ids('gun'), g, guid('GunAttack.cs'), fields(**gun, muzzle=r1(ids('Muzzle/T')), effect=r1(ids('glow'))))+glow(ids, g) if gun else '')
+      +mono(ids('noise'), g, guid('NoiseMaker.cs'), fields(body=r1(ids('anim')), walkRange=7, runRange=12, attackRange=18, shotRange=60))+(mono(ids('gun'), g, guid('GunAttack.cs'), fields(**gun, muzzle=r1(ids('Muzzle/T')), effect=r1(ids('glow'))))+glow(ids, g) if gun else '')
       +mono(ids('look'), g, guid('BodyLook.cs'), f'  body: {r1(ids("Body/T"))}\n  model: {r1(ids("Model/R"))}\n  bodies:\n'+''.join(f'  - mesh: {mref(m)}\n    outfits:\n'+''.join(f'    - {mat(q)}\n' for q in o) for m, o in looks)+f'  minScale: {size[0]}\n  maxScale: {size[1]}\n')+s)
     meta(f'Prefabs/{name}.prefab', 'PrefabImporter'); return g, ids('T')
 looks = lambda *n: [(k, [k+str(i) for i in (1,2,3)]) for k in n]; HUMAN = dict(viewDistance=9, viewAngle=150, senseDistance=2.5, wanderSpeed=1.3, wanderRadius=6, lungeSpeed=1.5, fleeBelow=1, fightSpeed=1.6, fleeSpeed=3.6, fleeDistance=7, fleeInterval=.4, calmTime=3, attackInterval=2, keepDistance=4.5, tooCloseToShoot=2)
 glow = lambda ids, g: mono(ids('glow'), g, guid('GlowEffect.cs'), fields(material=mat('Glow')))
-PRE = {'Zombie': prefab('Zombie', looks('ZombieMan','ZombieWoman'), 130, dict(viewDistance=9, viewAngle=120, senseDistance=1.5, wanderSpeed=.8, wanderRadius=5, lungeSpeed=2.6, chaseSpeed=2.6, memoryTime=6, angerTime=5, smellInterval=15, smellSpeed=1.6, leapDistance=2.2, healDelay=4, healSpeed=5), dict(range=1.2, windup=.7, duration=1.4, damage=15), leap=dict(range=4, freeDistance=3, crouch=.6, flight=.45, recovery=.7, power=1.5, cooldown=7, homing=0)),
+PRE = {'Zombie': prefab('Zombie', looks('ZombieMan','ZombieWoman'), 130, dict(viewDistance=9, viewAngle=120, senseDistance=1.5, wanderSpeed=.8, wanderRadius=5, lungeSpeed=2.6, chaseSpeed=2.6, memoryTime=6, angerTime=5, smellInterval=15, smellSpeed=1.6, fewZombies=8, leapDistance=2.2), dict(range=1.2, windup=.7, duration=1.4, damage=15), leap=dict(range=4, freeDistance=3, crouch=.6, flight=.45, recovery=.7, power=1.5, cooldown=7, homing=0)),
        'Human': prefab('Human', looks('HumanMan','HumanWoman'), 100, HUMAN, dict(range=1.2, windup=.4, duration=.9, damage=3), exp=10),
        'StrongHuman': prefab('StrongHuman', [('HumanMan', ['HumanMan4'])], 150, {**HUMAN, 'fleeBelow': .3, 'attackInterval': 1.4}, dict(range=1.5, windup=.45, duration=.95, damage=12), team='Human', arm='Bat', exp=20, size=(1.08, 1.12)),
        'Gunner': prefab('Gunner', [('HumanMan', ['HumanMan5'])], 100, {**HUMAN, 'viewDistance': 10}, dict(range=1.2, windup=.4, duration=.9, damage=5), team='Human', arm='Gun', gun=dict(range=9, reach=14, aimTime=1.1, lockTime=.3, reloadTime=.8, interval=3, damage=25), exp=20, size=(1, 1.04))}
@@ -243,7 +245,7 @@ for g, objs in groups.items():
 gi, ti = new(), new(); gids.append(ti); kids = []        # 見た目: 材質と場所ごとにまとめたメッシュ
 for n, mt, k in CH: i, tr, a, b = new(), new(), new(), new(); kids.append(tr); out += [gobj(i, n, [tr, a, b]), trans(tr, i, (0,0,0), (0,0,0), [], ti), mfilter(a, i, 'Town'+n), mrender(b, i, mt, k in ('solid','tree'))]
 out += [gobj(gi, 'Visuals', [ti]), trans(ti, gi, (0,0,0), (0,0,0), kids, 100028)]
-# 登場人物: (x, z, 向き)
+# 登場人物
 def instance(i, tr, pre, name, x, z, ry, father):
     g, t = PRE[pre]; ref = lambda k: f'{{fileID: {k}, guid: {guid(pre+".prefab")}, type: 3}}'; Q = [x.split(': ')[1] for x in quat(0, ry, 0).strip('{}').split(', ')]
     mods = [(g, 'm_Name', name)]+[(t, 'm_LocalPosition.'+a, f(v)) for a, v in zip('xyz', (x, 0, z))]+[(t, 'm_LocalRotation.'+a, v) for a, v in zip('xyzw', Q)]+[(t, 'm_LocalEulerAnglesHint.'+a, f(v)) for a, v in zip('xyz', (0, ry, 0))]
@@ -251,7 +253,7 @@ def instance(i, tr, pre, name, x, z, ry, father):
 EXTRA = ('level','absorber','glow')
 def player_extra(ids, g): return mono(ids('level'), g, guid('PlayerLevel.cs'), fields(firstGoal=10, goalStep=10, healthGain=20, damageGain=16, speedGain=.05))+mono(ids('absorber'), g, guid('Absorber.cs'), fields(body=r1(ids('anim')), chest=r1(ids('Chest/T')), range=2.3, duration=1.6))+glow(ids, g)
 crowds = []
-for name, spots in (('Humans', (('Human',-12,13,150),('StrongHuman',-4.5,14,200),('Gunner',9.5,8.3,180),('StrongHuman',15,3,300),('Human',10,-9,20),('Gunner',2,-15,90),('StrongHuman',-9,-14,45),('Human',-15,-1,0))), ('Zombies', [('Zombie',*p) for p in ((-16,7,120),(16,14,220),(16,-15,310),(-2.5,-10,60),(4,16,200),(-16,-16,45),(17,-4,270))])):
+for name, spots in (('Humans', L.HUMANS), ('Zombies', L.ZOMBIES)):
     gi, ti = new(), new(); crowds.append(ti); ks = [(new(), new()) for _ in spots]; out += [gobj(gi, name, [ti]), trans(ti, gi, (0,0,0), (0,0,0), [q for _, q in ks], 0)]+[instance(a, b, pre, f'{re.sub("(?<=[a-z])(?=[A-Z])", " ", pre)} {n+1}', *p, ti) for n, ((a, b), (pre, *p)) in enumerate(zip(ks, spots))]
 pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, 'ZombieMan', 'ZombieMan4', 'Zombie'), fighter(pl, 100010, 'Zombie', 100, dict(range=1.5, windup=.2, duration=.6, damage=34), style=0, leap=dict(range=4.5, freeDistance=3, crouch=.2, flight=.4, recovery=.35, power=1.5, cooldown=4, homing=1)), player_extra(pl, 100010), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
 def fix(c, i, s, b):
@@ -259,10 +261,10 @@ def fix(c, i, s, b):
     ch = lambda ks: '  m_Children:\n'+''.join(f'  - {{fileID: {k}}}\n' for k in ks)
     if i == '100028': one(r'  m_Children:\n(  - .*\n)+', ch(gids))
     if i == '100011': one(r'  m_Children:\n(  - .*\n)+', ch([pl('Body/T')]))
-    if i == '100010': one(r'  - component: \{fileID: 200001\}\n', ''.join(f'  - component: {r1(pl(q))}\n' for q in PARTS+('leap',)+EXTRA))
+    if i == '100010': one(r'  - component: \{fileID: 200001\}\n', ''.join(f'  - component: {r1(pl(q))}\n' for q in PARTS+LEAP+EXTRA))
     if i == '100013': one(r'  aimSpeed: .*\n', '  lungeSpeed: 5\n  aimDistance: 2.4\n  aimAngle: 220\n  leapAngle: 140\n'); one(r'(  viewCamera: .*\n)', rf'\g<1>  body: {r1(pl("anim"))}\n')
     if 'aimLookAhead' in b: one(r'  aimLookAhead: .*\n', '')
-    if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}')
+    if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}\n  map: {tref("MiniMap")}\n  mapSize: {minimap.SIZE}')
     if i == '100003': one(r'm_BackGroundColor: .*', 'm_BackGroundColor: {r: 0.09, g: 0.11, b: 0.07, a: 1}')
     if i == '100007': one(r'm_LocalRotation: .*', 'm_LocalRotation: '+quat(40,-28,0)); one(r'm_LocalEulerAnglesHint: .*', 'm_LocalEulerAnglesHint: {x: 40, y: -28, z: 0}')
     if i == '100008': one(r'^  m_Color: .*', '  m_Color: {r: 1, g: 0.94, b: 0.855, a: 1}'); one(r'^  m_Intensity: .*', '  m_Intensity: 1.15'); one(r'm_UseColorTemperature: .*', 'm_UseColorTemperature: 0')

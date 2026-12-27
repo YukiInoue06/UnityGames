@@ -38,6 +38,7 @@ namespace ZombieGame
         private const float ToeHeight = 0.035f;
 
         [SerializeField] private Animator animator;
+        [SerializeField] private Renderer model;
         [SerializeField] private Transform hips;
         [SerializeField] private Transform chest;
         [SerializeField] private Transform neck;
@@ -125,6 +126,9 @@ namespace ZombieGame
             NoticeHit();
             if (!health.IsDead) ChooseState();
             else FadeUpperBody(false); // 殴りかけた腕が、倒れた後も残らないようにする
+
+            // 画面の外では、Animatorも骨を動かさない。そのまま足し続けると、傾きがたまってしまう
+            if (!model.isVisible && !health.IsDead) return;
             LeanBody();
             TurnHead();
             Recoil();
@@ -135,6 +139,7 @@ namespace ZombieGame
         public void Die(string deathState)
         {
             deathTime = Time.time;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate; // 画面の外で倒れても、最後の姿勢まで動かす
             state = Animator.StringToHash(deathState);
             animator.CrossFadeInFixedTime(state, 0.1f, WholeBody);
         }

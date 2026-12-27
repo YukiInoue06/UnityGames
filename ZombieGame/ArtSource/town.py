@@ -1,7 +1,7 @@
 """町全体を1つに組み立て、光を焼き付ける。 town.py build | bake ground|props sky|bounce | pack"""
 import os, sys, math, time, numpy as np
-mode = sys.argv[1]; t0 = time.time(); W2 = 32.; GS, PS = 2048, 1024; TEX = os.path.join(os.getcwd(), 'tiles', ''); HERE = os.path.join(os.getcwd(), '')
-CAM = np.array([-.5417,.6428,-.5417]); SUN = np.array([.3596,.6428,-.6764]); nrm = lambda v: v/np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9); FLAT = ('Grass','Asphalt','Concrete','WoodFloor','Decals')
+mode = sys.argv[1]; t0 = time.time(); W2 = 52.; GS, PS = 2048, 2048; TEX = os.path.join(os.getcwd(), 'tiles', ''); HERE = os.path.join(os.getcwd(), '')
+CAM = np.array([-.5417,.6428,-.5417]); SUN = np.array([.3596,.6428,-.6764]); nrm = lambda v: v/np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9); FLAT = ('Grass','Asphalt','Concrete','WoodFloor','StoreFloor','Decals'); from layout import tile
 if mode == 'build':
     import layout as L, leaf; from geo import rot; from sdf import noise, V
     d = np.load('atlas.npz'); parts = []       # (材質, 物の番号, P,N,U,X,T)
@@ -20,15 +20,15 @@ if mode == 'build':
             a = math.radians(ry); dx, dz = x-px, z-pz; u = dx*math.cos(a)-dz*math.sin(a)-c[0]; v = dx*math.sin(a)+dz*math.cos(a)-c[2]; hx, hz = (s[0]/2, s[2]/2) if k == 'box' else (s[0], s[0])
             if abs(u) < hx+.03 and abs(v) < hz+.03: return False
         return True
-    q = g.uniform(-38, 38, (9000,2)); f = noise(np.c_[q[:,0], q[:,0]*0, q[:,1]].astype('f4'), .22, 5); 
+    q = g.uniform(-58, 58, (34000,2)); f = noise(np.c_[q[:,0], q[:,0]*0, q[:,1]].astype('f4'), .22, 5); 
     for (x, z), n in zip(q, f):
         far = max(abs(x), abs(z)); near = min([math.hypot(x-t[2], z-t[3]) for t in L.TREES])
-        if g.uniform() > np.clip(.20+.55*n+.25*(near < 1.3), .05, .8)*(1 if far < 26 else .6) or not free(x, z): continue
+        if g.uniform() > np.clip(.20+.55*n+.25*(near < 1.3), .05, .8)*(1 if far < 46 else .5) or not free(x, z): continue
         k = g.choice(['grassA','grassB','grassB','dry','flowerA','flowerB'], p=[.33,.26,.2,.14,.04,.03]); t = np.array([1.42,1.36,1.1])*g.uniform(.85,1.12); fol.append(leaf.tuft(g, x, z, k, g.uniform(.30,.58)*(1.15 if n > .3 else 1), t)); pts += 1
-        if pts >= 1700: break
+        if pts >= 5200: break
     for px, pz, ry, (k, s, c) in solid:                    # 物の根元に生えた草
         if k != 'box' or s[1] < .3: continue
-        for _ in range(3): a = math.radians(ry); u, v = (g.choice([-1,1])*(s[0]/2+.07), g.uniform(-.5,.5)*s[2]) if g.uniform() < .5 else (g.uniform(-.5,.5)*s[0], g.choice([-1,1])*(s[2]/2+.07)); u += c[0]; v += c[2]; x, z = px+u*math.cos(a)+v*math.sin(a), pz-u*math.sin(a)+v*math.cos(a); free(x, z) and max(abs(x), abs(z)) < 30 and fol.append(leaf.tuft(g, x, z, g.choice(['grassA','dry','grassB']), g.uniform(.28,.46), np.array([1.3,1.25,1.05])*g.uniform(.85,1.05)))
+        for _ in range(3): a = math.radians(ry); u, v = (g.choice([-1,1])*(s[0]/2+.07), g.uniform(-.5,.5)*s[2]) if g.uniform() < .5 else (g.uniform(-.5,.5)*s[0], g.choice([-1,1])*(s[2]/2+.07)); u += c[0]; v += c[2]; x, z = px+u*math.cos(a)+v*math.sin(a), pz-u*math.sin(a)+v*math.cos(a); free(x, z) and max(abs(x), abs(z)) < 50 and fol.append(leaf.tuft(g, x, z, g.choice(['grassA','dry','grassB']), g.uniform(.28,.46), np.array([1.3,1.25,1.05])*g.uniform(.85,1.05)))
     out = {'nt': nt}
     def cat(ps): k = np.cumsum([0]+[len(p[0]) for p in ps]); return [np.concatenate([p[i] for p in ps]) for i in range(len(ps[0])-1)]+[np.concatenate([p[-1]+a for p, a in zip(ps, k)])]
     for mt in dict.fromkeys(p[0] for p in parts): P, N, U, X, T = cat([p[1:] for p in parts if p[0] == mt]); out |= {mt+'/P': P, mt+'/N': nrm(N), mt+'/U': U, mt+'/X': X, mt+'/T': T}; print(mt, len(T), end='; ')
@@ -48,7 +48,7 @@ if mode == 'build':
     for k, o in enumerate(L.OBJ):
         n = o['mesh']
         if not n or L.MESH[n][1] in FLAT: continue
-        m = 'Props' if L.MESH[n][1] in ('Palette','Soft') else L.MESH[n][1]; a, c = seen[n]; t = out[m+'/T'][pos_[m]:pos_[m]+c]; pos_[m] += c; vis = (out[m+'/N'][t]@CAM).max(1) > -.06; far = max(abs(o['pos'][0]), abs(o['pos'][2])); f = o['scale']*(1.35 if o['group'] in ('House','Furniture') else .9)*(.5 if far > 24 else 1); UU[m].append(u[a:a+c]*f); VV[m].append(vis); order.append((m, len(UU[m])-1)); II.append(isl[a:a+c]+k*ni)
+        m = 'Props' if L.MESH[n][1] in ('Palette','Soft') else L.MESH[n][1]; a, c = seen[n]; t = out[m+'/T'][pos_[m]:pos_[m]+c]; pos_[m] += c; vis = (out[m+'/N'][t]@CAM).max(1) > -.06; far = max(abs(o['pos'][0]), abs(o['pos'][2])); f = o['scale']*(1.35 if o['group'] in ('House','Furniture') else .9)*(.5 if far > 44 else 1); UU[m].append(u[a:a+c]*f); VV[m].append(vis); order.append((m, len(UU[m])-1)); II.append(isl[a:a+c]+k*ni)
     X = np.concatenate([UU[m][i] for m, i in order]); vis = np.concatenate([VV[m][i] for m, i in order]); _, isl = np.unique(np.concatenate(II)[vis], return_inverse=True); ni = isl.max()+1; u = X[vis]; lo = np.full((ni,2), 9e9); hi = -lo; np.minimum.at(lo, isl, u.min(1)); np.maximum.at(hi, isl, u.max(1)); tt = ((hi-lo)[:,1] > (hi-lo)[:,0])[isl]; u[tt] = u[tt][:,:,::-1]*[1,-1]; lo[:], hi[:] = 9e9, -9e9; np.minimum.at(lo, isl, u.min(1)); np.maximum.at(hi, isl, u.max(1)); sz = hi-lo; od = np.lexsort((-sz[:,0], -sz[:,1]))
     def shelf(k):         # 高さ順に棚へ並べる。大きさは画素の整数倍にそろえる
         px = np.ceil(sz*k)+3; pos = np.zeros((ni,2)); x = y = rh = 0
@@ -74,15 +74,15 @@ elif mode == 'bake':
         T.links.new(last.outputs[0], o.inputs[0])
         if target: n = T.nodes.new('ShaderNodeTexImage'); n.image = im; u = T.nodes.new('ShaderNodeUVMap'); u.uv_map = 'lm'; T.links.new(u.outputs[0], n.inputs[0]); T.nodes.active = n
         return M
-    from PIL import Image; import layout as L; avg = lambda n: np.asarray(Image.open(TEX+n+'.png').convert('RGB')).reshape(-1,3).mean(0); K = 768; G = np.tile(avg('Grass'), (K,K,1)); ix = lambda v: int(round((v+W2)/(2*W2)*K))
-    for m in ('Asphalt','Concrete','WoodFloor'):
+    from PIL import Image; import layout as L; avg = lambda n: np.asarray(Image.open(TEX+n+'.png').convert('RGB')).reshape(-1,3).mean(0); K = 1248; G = np.tile(avg('Grass'), (K,K,1)); ix = lambda v: int(round((v+W2)/(2*W2)*K))
+    for m in [m for m in mats if tile(m) in ('Asphalt','Concrete','WoodFloor')]:
         P, T = d[m+'/P'], d[m+'/T']
-        for a in range(0, len(T), 2): q = P[T[a:a+2]].reshape(-1,3); x0, x1, z0, z1 = [min(max(ix(v), 0), K) for v in (q[:,0].min(), q[:,0].max(), q[:,2].min(), q[:,2].max())]; G[z0:z1,x0:x1] = avg(m)
+        for a in range(0, len(T), 2): q = P[T[a:a+2]].reshape(-1,3); x0, x1, z0, z1 = [min(max(ix(v), 0), K) for v in (q[:,0].min(), q[:,0].max(), q[:,2].min(), q[:,2].max())]; G[z0:z1,x0:x1] = avg(tile(m))
     Image.fromarray(G.astype('u1')[::-1]).save(f'ground_{what}_{light}.png'); gp = np.array([[-W2,.001,-W2],[W2,.001,-W2],[W2,.001,W2],[-W2,.001,W2]]); gu = np.array([[0,0],[1,0],[1,1],[0,1.]]); up = np.tile([0,1.,0], (4,1)); gt = np.array([[0,2,1],[0,3,2]]); tgt = []
     o = mesh('ground', gp, up, gt, gu, mat('ground', HERE+f'ground_{what}_{light}.png', what == 'ground'), gu[gt[:,::-1]]); what == 'ground' and tgt.append(o); far = gp*np.array([3,0,3])+np.array([0,-.01,0]); mesh('far', far, up, gt, gu*0+.99, mat('far', HERE+f'ground_{what}_{light}.png'))
     for m in mats:
         if m in FLAT: continue
-        tg = what == 'props'; o = mesh(m, d[m+'/P'], d[m+'/N'], d[m+'/T'], d[m+'/U'], mat(m, HERE+'Props.png' if m == 'Props' else TEX+m+'.png', tg), d[m+'/V'][:,::-1]); tg and tgt.append(o)
+        tg = what == 'props'; o = mesh(m, d[m+'/P'], d[m+'/N'], d[m+'/T'], d[m+'/U'], mat(m, HERE+'Props.png' if m == 'Props' else TEX+tile(m)+'.png', tg), d[m+'/V'][:,::-1]); tg and tgt.append(o)
     P, T = d['Foliage/P'], d['Foliage/T']; big = d['Foliage/C'][:,0] > -1; tall = P[T].max(1)[:,1]-P[T].min(1)[:,1]; mesh('fol', P, d['Foliage/N'], T, d['Foliage/U'], mat('fol', HERE+'Foliage.png', alpha=True))
     w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; T = w.node_tree; b = T.nodes['Background']; g = T.nodes.new('ShaderNodeTexCoord'); sp = T.nodes.new('ShaderNodeSeparateXYZ'); mx = T.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mr = T.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value = -1; T.links.new(g.outputs['Generated'], sp.inputs[0]); T.links.new(sp.outputs[2], mr.inputs[0]); T.links.new(mr.outputs[0], mx.inputs[0]); mx.inputs[6].default_value = (.30,.27,.22,1); mx.inputs[7].default_value = (.50,.60,.78,1); T.links.new(mx.outputs[2], b.inputs[0]); b.inputs[1].default_value = .72
     if light == 'bounce': LL = bpy.data.lights.new('s','SUN'); LL.energy = 3.5; LL.color = (1,.87,.70); LL.angle = .02; so = bpy.data.objects.new('s', LL); from mathutils import Vector; so.rotation_euler = Vector((-SUN[0], -SUN[2], -SUN[1])).to_track_quat('-Z','Y').to_euler(); s.collection.objects.link(so)
@@ -95,10 +95,11 @@ elif mode == 'pack':
         a = 0
         for l, g in (('sky',.8),('bounce',1.4)): r = np.load(f'tl_{w}_{l}.npy'); r = np.stack([median_filter(r[...,c], 3) for c in range(3)], -1); a = a+gaussian_filter(r, (g,g,0))
         if w == 'ground':
-            opn = np.median(a.reshape(-1,3), 0); x = (np.arange(GS)+.5)/GS*2*W2-W2; e = np.clip((np.maximum(np.abs(x)[None], np.abs(x)[:,None])-28.5)/3, 0, 1); e = (e*e*(3-2*e))[...,None]; a = a+(opn-a)*e
+            opn = np.median(a.reshape(-1,3), 0); x = (np.arange(GS)+.5)/GS*2*W2-W2; e = np.clip((np.maximum(np.abs(x)[None], np.abs(x)[:,None])-(W2-3.5))/3, 0, 1); e = (e*e*(3-2*e))[...,None]; a = a+(opn-a)*e
         else: a[:2,:2] = opn
         Image.fromarray((np.clip(srgb(np.clip(a/1.5, 0, 1)), 0, 1)*255+.5).astype('u1')[::-1]).save(f'Light{w.capitalize()}.png', optimize=True)
-    out = []; cell = lambda P, T: (lambda c: ((c[:,0] > -24)*1+(c[:,0] > 0)+(c[:,0] > 24))*4+(c[:,2] > -24)*1+(c[:,2] > 0)+(c[:,2] > 24))(P[T].mean(1)); res = {}
+    # 24mごとに分け、画面の外の組を描かずに済ませる
+    out = []; cell = lambda P, T: (lambda c: c[:,0]*6+c[:,2])(np.clip(P[T].mean(1)//24+3, 0, 5).astype(int)); res = {}
     def emit(name, mt, P, N, U, X, C, V, T, k):
         key = np.concatenate([np.repeat(T.reshape(-1)[:,None], 1, 1), np.round(V.reshape(-1,2)*65535)], 1); q, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel().reshape(-1,3); first = np.full(len(q), 1 << 60); np.minimum.at(first, inv.ravel(), np.arange(inv.size)); od = np.argsort(first); rk = np.empty(len(q), int); rk[od] = np.arange(len(q)); q = q[od]; i = q[:,0].astype(int); assert len(q) < 65536, (name, len(q)); res.update({f'{name}/P': P[i], f'{name}/N': N[i], f'{name}/U': U[i], f'{name}/V': q[:,1:]/65535, f'{name}/T': rk[inv], f'{name}/X': X[i] if X is not None else np.zeros(0), f'{name}/C': C[i] if C is not None else np.zeros(0)}); out.append((name, mt, k))
     for m in [str(x) for x in d['mats']]:

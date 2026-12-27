@@ -156,6 +156,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   animator: {fileID: 667539174156582560}
+  model: {fileID: 411346540538786977}
   hips: {fileID: 952431658211749198}
   chest: {fileID: 650365641475661297}
   neck: {fileID: 999257393627883879}
@@ -242,7 +243,7 @@ MonoBehaviour:
   body: {fileID: 795056662170043812}
   walkRange: 7
   runRange: 12
-  attackRange: 14
+  attackRange: 18
   shotRange: 60
 --- !u!114 &761827955655351321
 MonoBehaviour:
@@ -316,7 +317,7 @@ Animator:
   m_Enabled: 1
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: edf3c41bfd9d0b2dd81760af440a63ac, type: 2}
-  m_CullingMode: 0
+  m_CullingMode: 1
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
   m_LinearVelocityBlending: 0

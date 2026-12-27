@@ -18,7 +18,7 @@ def _merge(s, o, pos=(0,0,0), ry=0, scale=1., rx=0, rz=0):
 Mesh.raw, Mesh.add, Mesh.merge = _raw, _add, _merge
 
 KIND = {}
-for k, v in {'wood': 'wood wood2 wood3 bark door counter2', 'paint': 'barrel bin mail cone fridge car car2 lampred white cut trim', 'metal': 'metal metal2 chrome', 'rust': 'rust', 'cloth': 'fabric1 fabric2 sheet pillow blanket rug1 rug2', 'stone': 'stone curb plaster counter rock rock2', 'plain': 'black tire glass glass2 lampwarm book1 book2 book3 leaf1 leaf2 flower1 flower2 line'}.items():
+for k, v in {'wood': 'wood wood2 wood3 bark door counter2', 'paint': 'barrel bin mail cone fridge car car2 bus lampred white cut trim', 'metal': 'metal metal2 chrome', 'rust': 'rust', 'cloth': 'fabric1 fabric2 sheet pillow blanket rug1 rug2', 'stone': 'stone curb plaster counter rock rock2', 'plain': 'black tire glass glass2 lampwarm book1 book2 book3 leaf1 leaf2 flower1 flower2 line'}.items():
     for c in v.split(): KIND[c] = k
 RGB = {**{k: np.array(v, F)/255 for k, v in COLORS.items()}, 'wood': V(.50,.36,.23), 'wood2': V(.36,.255,.165), 'wood3': V(.58,.44,.29), 'barrel': V(.20,.36,.40), 'chrome': V(.62,.63,.64), 'cut': V(.24,.20,.17), 'cone': V(.80,.34,.12), 'lampred': V(.60,.12,.09), 'fridge': V(.76,.77,.73), 'bin': V(.22,.32,.24)}
 RUST = V(.36,.19,.10); RUST2 = V(.24,.12,.07); DUST = V(.40,.34,.26)

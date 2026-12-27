@@ -20,6 +20,7 @@ GameObject:
   - component: {fileID: 1043610610685065503}
   - component: {fileID: 886923266429278917}
   - component: {fileID: 662491526295053959}
+  - component: {fileID: 481752772643538362}
   m_Layer: 2
   m_Name: Zombie
   m_TagString: Untagged
@@ -138,9 +139,8 @@ MonoBehaviour:
   angerTime: 5
   smellInterval: 15
   smellSpeed: 1.6
+  fewZombies: 8
   leapDistance: 2.2
-  healDelay: 4
-  healSpeed: 5
   body: {fileID: 275753619941542063}
 --- !u!114 &275753619941542063
 MonoBehaviour:
@@ -155,6 +155,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   animator: {fileID: 376607056252552256}
+  model: {fileID: 1048326376455365982}
   hips: {fileID: 369754263121002787}
   chest: {fileID: 255318501707502809}
   neck: {fileID: 255063794850890233}
@@ -229,6 +230,20 @@ MonoBehaviour:
   power: 1.5
   cooldown: 7
   homing: 0
+--- !u!114 &481752772643538362
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 849162754939174053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 014009c0c330b717afa12a3d21ba2ee7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  delay: 4
+  speed: 5
 --- !u!114 &886923266429278917
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -244,7 +259,7 @@ MonoBehaviour:
   body: {fileID: 275753619941542063}
   walkRange: 7
   runRange: 12
-  attackRange: 14
+  attackRange: 18
   shotRange: 60
 --- !u!114 &1043610610685065503
 MonoBehaviour:
@@ -318,7 +333,7 @@ Animator:
   m_Enabled: 1
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: ca071f60d51e986e4fb9dd120cce5c76, type: 2}
-  m_CullingMode: 0
+  m_CullingMode: 1
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
   m_LinearVelocityBlending: 0

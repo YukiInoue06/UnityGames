@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 namespace ZombieGame
 {
     /// <summary>
-    /// 体力と経験値のバー、残りの敵ゾンビの数、聞こえた音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
+    /// 体力と経験値のバー、残りの敵ゾンビの数、小さい地図、聞こえた音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
     /// 最後の1体のゾンビになると勝ち、プレイヤーが倒れると負けになり、順位の表示とやり直しも受け持つ。
     /// </summary>
     public class GameHud : MonoBehaviour
@@ -31,6 +31,10 @@ namespace ZombieGame
         private static readonly Color LifeColor = new Color(0.45f, 0.95f, 0.3f);
 
         [SerializeField] private Health player;
+        [Tooltip("右上に出す地図の画像")]
+        [SerializeField] private Texture2D map;
+        [Tooltip("地図の画像の一辺の長さ (m)")]
+        [SerializeField] private float mapSize = 120f;
 
         private Camera viewCamera;
         private Texture2D disc;
@@ -38,6 +42,7 @@ namespace ZombieGame
         private Absorber absorber;
         private LeapAttack leap;
         private SoundRadar radar;
+        private MiniMap miniMap;
         private int zombies; // 最初にいたゾンビの数。プレイヤーも含む
         private int rivalsLeft;
         private float lastFallTime = float.NegativeInfinity;
@@ -60,6 +65,7 @@ namespace ZombieGame
             absorber = player.GetComponent<Absorber>();
             leap = player.GetComponent<LeapAttack>();
             radar = new SoundRadar(player.transform, viewCamera);
+            miniMap = new MiniMap(player.transform, map, mapSize);
         }
 
         private void Start()
@@ -115,6 +121,7 @@ namespace ZombieGame
             radar.Draw(Unit);
             DrawEnemyBars();
             DrawStatus();
+            miniMap.Draw(Unit);
             DrawGain();
             DrawLevelUp();
             DrawGoal();

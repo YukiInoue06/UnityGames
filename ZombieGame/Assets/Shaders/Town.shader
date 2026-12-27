@@ -4,6 +4,7 @@ Shader "Zombie Game/Town"
     Properties
     {
         [MainTexture] _BaseMap ("Color (RGB) Gloss or Opacity (A)", 2D) = "white" {}
+        _Tint ("Tint", Color) = (1, 1, 1, 1)
         [Toggle(_NORMALMAP)] _UseBump ("Use Normal Map", Float) = 0
         [Normal] _BumpMap ("Normal Map", 2D) = "bump" {}
         _LightTex ("Baked Light (UV2)", 2D) = "gray" {}
@@ -22,6 +23,7 @@ Shader "Zombie Game/Town"
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
+            half4 _Tint;
             half _LightScale;
         CBUFFER_END
         ENDHLSL
@@ -81,7 +83,7 @@ Shader "Zombie Game/Town"
 
             half4 Frag(Varyings input) : SV_Target
             {
-                half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv.xy);
+                half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv.xy) * _Tint;
                 half3 baked = SAMPLE_TEXTURE2D(_LightTex, sampler_LightTex, input.uv.zw).rgb * _LightScale;
                 half3 normal = normalize(input.normalWS);
 
