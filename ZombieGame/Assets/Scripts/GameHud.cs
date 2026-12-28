@@ -95,6 +95,7 @@ namespace ZombieGame
 
             won = rivalsLeft == 0;
             endTime = Time.time;
+            SoundPlayer.Play(won ? SoundKind.Win : SoundKind.GameOver);
         }
 
         private int CountRivals()

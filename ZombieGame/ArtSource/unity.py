@@ -5,7 +5,7 @@ import numpy as np
 import json, zlib
 import layout as L, geo, anims
 from rig import NAMES, PARENT as PAR, J, BAT, GUN
-import weapon, minimap
+import weapon, minimap, sounds, wave
 from PIL import Image
 A = Path(sys.argv[1]); REPO = str(Path(__file__).resolve().parents[2])
 guid = lambda k: hashlib.md5(('unitygames/ZombieGame/'+k).encode()).hexdigest()
@@ -188,6 +188,22 @@ WEAPON = {'Bat': (BAT, ('Bat',)), 'Gun': (GUN, ('GunWood','GunIron'))}          
 
 anims.write(w, meta, guid)
 
+# ---- 効果音 ----
+meta('Sounds', 'DefaultImporter', folder=True); KINDS = [k.strip() for k in re.search(r'enum SoundKind\s*\{(.*?)\}', (A/'Scripts/SoundPlayer.cs').read_text(encoding='utf-8'), re.S)[1].split(',')]; assert set(KINDS) == set(sounds.LOUD); kind = KINDS.index
+for p in (A/'Sounds').glob('*.wav'): w(f'Sounds/{p.name}.meta', f'fileFormatVersion: 2\nguid: {guid(p.name)}\nAudioImporter:\n  externalObjects: {{}}\n  serializedVersion: 8\n  defaultSettings:\n    serializedVersion: 2\n    loadType: 0\n    sampleRateSetting: 0\n    sampleRateOverride: 44100\n    compressionFormat: 1\n    quality: 1\n    conversionMode: 0\n    preloadAudioData: 1\n  platformSettingOverrides: {{}}\n  forceToMono: 0\n  normalize: 1\n  loadInBackground: 0\n  ambisonic: 0\n  3D: 1\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n')
+def recording(p):
+    with wave.open(str(p)) as r: return np.frombuffer(r.readframes(r.getnframes()), '<i2')/32767
+def sound(k):
+    """1種類の音: 録音の一覧と、ちょうどよい大きさ (sounds.played) で聞こえるようにする音量。"""
+    ps = sorted(p for p in (A/'Sounds').glob(k+'*.wav') if re.fullmatch(k+r'\d*', p.stem)); assert ps, k; v = 10**((sounds.played(k)-max(sounds.loudness(recording(p)) for p in ps))/20); return f'  - kind: {kind(k)}\n    clips:\n'+''.join(f'    - {{fileID: 8300000, guid: {guid(p.name)}, type: 3}}\n' for p in ps)+f'    volume: {f(min(v, 1))}\n'
+def areas(*names):
+    """地面の四角を、できるだけ大きくつなげた一覧。足音を変えるために使う。"""
+    R = []
+    for n in names: P = np.round(np.asarray(L.MESH[n][0].arrays()[0], float), 3); R += [(*np.minimum(P[i], P[i+2])[[0,2]], *np.maximum(P[i], P[i+2])[[0,2]]) for i in range(0, len(P), 4)]
+    def join(a, b): return (*np.minimum(a[:2], b[:2]), *np.maximum(a[2:], b[2:])) if (a[0] == b[0] and a[2] == b[2] and (a[1] <= b[3] and b[1] <= a[3])) or (a[1] == b[1] and a[3] == b[3] and (a[0] <= b[2] and b[0] <= a[2])) else None
+    while (hit := next(((a, b, c) for i, a in enumerate(R) for b in R[:i] if (c := join(a, b))), None)): R.remove(hit[0]); R.remove(hit[1]); R.append(hit[2])
+    return ''.join(f'\n  - serializedVersion: 2\n    x: {f(a)}\n    y: {f(b)}\n    width: {f(c-a)}\n    height: {f(d-b)}' for a, b, c, d in sorted(R))
+
 # ---- シーンとプレハブの部品 ----
 HEAD = '  m_ObjectHideFlags: 0\n  m_CorrespondingSourceObject: {fileID: 0}\n  m_PrefabInstance: {fileID: 0}\n  m_PrefabAsset: {fileID: 0}\n'
 scene = (A/'Scenes/Main.unity').read_text(encoding='utf-8'); RD = subprocess.run(['git','-C',REPO,'show','731c172:ZombieGame/Assets/Scenes/Main.unity'], capture_output=True, text=True, check=True).stdout
@@ -219,9 +235,10 @@ pre = subprocess.run(['git','-C',REPO,'show','731c172:ZombieGame/Assets/Prefabs/
 fields = lambda **k: ''.join(f'  {a}: {b}\n' for a, b in k.items())
 def health(team, hp): return fields(team=('Zombie','Human').index(team), maxHealth=hp)
 def fighter(ids, g, team, hp, attack, style=-1, arm=None, leap=None):
-    """戦う全員に共通の部品: 体の動き、体力、殴る攻撃、倒れる動き。ゾンビは飛びつきと回復も。"""
-    return mono(ids('anim'), g, guid('BodyAnimator.cs'), animfields(ids, *((.8, 5) if team == 'Zombie' else (1.3, 3.6)), style))+mono(ids('health'), g, guid('Health.cs'), health(team, hp))+mono(ids('attack'), g, guid('MeleeAttack.cs'), fields(**attack))+mono(ids('fall'), g, guid('DeathFall.cs'), fields(body=r1(ids('anim')), weapon=r1(ids(arm+'/T') if arm else 0)))+(mono(ids('leap'), g, guid('LeapAttack.cs'), fields(**leap))+mono(ids('recovery'), g, guid('Recovery.cs'), fields(delay=4, speed=5)) if leap else '')
-PARTS = ('anim','health','attack','fall'); LEAP = ('leap','recovery')       # ゾンビだけの部品: 飛びつきと回復
+    """戦う全員に共通の部品: 体の動き、体力、殴る攻撃、倒れる動き、音。ゾンビは飛びつきと回復も。"""
+    blow = 'Claw' if team == 'Zombie' else 'Bat' if arm == 'Bat' else 'Punch'
+    return mono(ids('anim'), g, guid('BodyAnimator.cs'), animfields(ids, *((.8, 5) if team == 'Zombie' else (1.3, 3.6)), style))+mono(ids('health'), g, guid('Health.cs'), health(team, hp))+mono(ids('attack'), g, guid('MeleeAttack.cs'), fields(**attack))+mono(ids('fall'), g, guid('DeathFall.cs'), fields(body=r1(ids('anim')), weapon=r1(ids(arm+'/T') if arm else 0)))+mono(ids('sounds'), g, guid('BodySounds.cs'), fields(body=r1(ids('anim')), chest=r1(ids('Chest/T')), weapon=r1(ids(arm+'/T') if arm else 0), swing=kind(blow+'Swing'), hit=kind(blow+'Hit')))+(mono(ids('leap'), g, guid('LeapAttack.cs'), fields(**leap))+mono(ids('recovery'), g, guid('Recovery.cs'), fields(delay=4, speed=5)) if leap else '')
+PARTS = ('anim','health','attack','fall','sounds'); LEAP = ('leap','recovery')       # ゾンビだけの部品: 飛びつきと回復
 def remains(ids, g, exp): return mono(ids('remains'), g, guid('HumanRemains.cs'), fields(experience=exp, body=r1(ids('Body/T')), hips=r1(ids('Hips/T')), head=r1(ids('Head/T')), model=r1(ids('Model/R'))))
 def prefab(name, looks, hp, npc, attack, team=None, arm=None, gun=None, exp=0, leap=None, size=(.94, 1.06)):
     team = team or name; parts = PARTS+('look','noise')+('remains',)*(exp > 0)+LEAP*bool(leap)+('gun','glow')*bool(gun)
@@ -230,7 +247,7 @@ def prefab(name, looks, hp, npc, attack, team=None, arm=None, gun=None, exp=0, l
     w(f'Prefabs/{name}.prefab', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+gobj(g, name, [ids(k) for k in ('T','cap','rb','agent','script')+parts], 2)+trans(ids('T'), g, (0,0,0), (0,0,0), [ids('Body/T')], 0)+comp(136, ids('cap'), take('cap'))+comp(54, ids('rb'), take('rb'))+comp(195, ids('agent'), ag)
       +mono(ids('script'), g, guid(team+'.cs'), fields(**npc, body=r1(ids('anim'))))+fighter(ids, g, team, hp, attack, arm=arm, leap=leap)+(remains(ids, g, exp) if exp else '')
       +mono(ids('noise'), g, guid('NoiseMaker.cs'), fields(body=r1(ids('anim')), walkRange=7, runRange=12, attackRange=18, shotRange=60))+(mono(ids('gun'), g, guid('GunAttack.cs'), fields(**gun, muzzle=r1(ids('Muzzle/T')), effect=r1(ids('glow'))))+glow(ids, g) if gun else '')
-      +mono(ids('look'), g, guid('BodyLook.cs'), f'  body: {r1(ids("Body/T"))}\n  model: {r1(ids("Model/R"))}\n  bodies:\n'+''.join(f'  - mesh: {mref(m)}\n    outfits:\n'+''.join(f'    - {mat(q)}\n' for q in o) for m, o in looks)+f'  minScale: {size[0]}\n  maxScale: {size[1]}\n')+s)
+      +mono(ids('look'), g, guid('BodyLook.cs'), f'  body: {r1(ids("Body/T"))}\n  model: {r1(ids("Model/R"))}\n  bodies:\n'+''.join(f'  - mesh: {mref(m)}\n    isWoman: {int("Woman" in m)}\n    outfits:\n'+''.join(f'    - {mat(q)}\n' for q in o) for m, o in looks)+f'  minScale: {size[0]}\n  maxScale: {size[1]}\n')+s)
     meta(f'Prefabs/{name}.prefab', 'PrefabImporter'); return g, ids('T')
 looks = lambda *n: [(k, [k+str(i) for i in (1,2,3)]) for k in n]; HUMAN = dict(viewDistance=9, viewAngle=150, senseDistance=2.5, wanderSpeed=1.3, wanderRadius=6, lungeSpeed=1.5, fleeBelow=1, fightSpeed=1.6, fleeSpeed=3.6, fleeDistance=7, fleeInterval=.4, calmTime=3, attackInterval=2, keepDistance=4.5, tooCloseToShoot=2)
 glow = lambda ids, g: mono(ids('glow'), g, guid('GlowEffect.cs'), fields(material=mat('Glow')))
@@ -272,6 +289,7 @@ crowds = []
 for name, spots in (('Humans', L.HUMANS), ('Zombies', L.ZOMBIES)):
     gi, ti = new(), new(); crowds.append(ti); ks = [(new(), new()) for _ in spots]; out += [gobj(gi, name, [ti]), trans(ti, gi, (0,0,0), (0,0,0), [q for _, q in ks], 0)]+[instance(a, b, pre, f'{re.sub("(?<=[a-z])(?=[A-Z])", " ", pre)} {n+1}', *p, ti) for n, ((a, b), (pre, *p)) in enumerate(zip(ks, spots))]
 pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, 'ZombieMan', 'ZombieMan4', 'Zombie'), fighter(pl, 100010, 'Zombie', 100, dict(range=1.5, windup=.2, duration=.6, damage=34), style=0, leap=dict(range=4.5, freeDistance=3, crouch=.2, flight=.4, recovery=.35, power=1.5, cooldown=4, homing=1)), player_extra(pl, 100010), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
+ears = new(); out.append(mono(ears, 100001, guid('SoundPlayer.cs'), fields(listener=r1(100011), sounds='\n'+''.join(map(sound, KINDS)).rstrip('\n'), hardGrounds=areas('Road','Sidewalk','Parking','StoreFloor'), woodFloors=areas(*(n for n in L.MESH if n.endswith('Floor') and n != 'StoreFloor')))))
 def fix(c, i, s, b):
     def one(a, r): nonlocal b; k = re.subn(a, r, b, flags=re.M); assert k[1] == 1, (i, a, k[1]); b = k[0]
     ch = lambda ks: '  m_Children:\n'+''.join(f'  - {{fileID: {k}}}\n' for k in ks)
@@ -281,6 +299,7 @@ def fix(c, i, s, b):
     if i == '100013': one(r'  aimSpeed: .*\n', '  lungeSpeed: 5\n  aimDistance: 2.4\n  aimAngle: 220\n  leapAngle: 140\n'); one(r'(  viewCamera: .*\n)', rf'\g<1>  body: {r1(pl("anim"))}\n')
     if 'aimLookAhead' in b: one(r'  aimLookAhead: .*\n', '')
     if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}\n  map: {tref("MiniMap")}\n  mapSize: {minimap.SIZE}')
+    if i == '100001': one(r'(  - component: \{fileID: 100004\}\n)', rf'\g<1>  - component: {r1(ears)}\n')
     if i == '100003': one(r'm_BackGroundColor: .*', 'm_BackGroundColor: {r: 0.09, g: 0.11, b: 0.07, a: 1}')
     if i == '100007': one(r'm_LocalRotation: .*', 'm_LocalRotation: '+quat(40,-28,0)); one(r'm_LocalEulerAnglesHint: .*', 'm_LocalEulerAnglesHint: {x: 40, y: -28, z: 0}')
     if i == '100008': one(r'^  m_Color: .*', '  m_Color: {r: 1, g: 0.94, b: 0.855, a: 1}'); one(r'^  m_Intensity: .*', '  m_Intensity: 1.15'); one(r'm_UseColorTemperature: .*', 'm_UseColorTemperature: 0')

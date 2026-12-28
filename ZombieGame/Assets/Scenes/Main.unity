@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 100002}
   - component: {fileID: 100003}
   - component: {fileID: 100004}
+  - component: {fileID: 301364}
   - component: {fileID: 100005}
   - component: {fileID: 100014}
   m_Layer: 0
@@ -421,6 +422,7 @@ GameObject:
   - component: {fileID: 301360}
   - component: {fileID: 301361}
   - component: {fileID: 301362}
+  - component: {fileID: 301363}
   m_Layer: 2
   m_Name: Player
   m_TagString: Player
@@ -27585,6 +27587,23 @@ MonoBehaviour:
   m_GameObject: {fileID: 100010}
   m_Enabled: 1
   m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dcf2477fe89df688489788d328e9d211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  body: {fileID: 301353}
+  chest: {fileID: 301311}
+  weapon: {fileID: 0}
+  swing: 3
+  hit: 6
+--- !u!114 &301358
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b02340b0c358997cad585fe5a36d5b3b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
@@ -27596,7 +27615,7 @@ MonoBehaviour:
   power: 1.5
   cooldown: 4
   homing: 1
---- !u!114 &301358
+--- !u!114 &301359
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -27610,7 +27629,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   delay: 4
   speed: 5
---- !u!114 &301359
+--- !u!114 &301360
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -27627,7 +27646,7 @@ MonoBehaviour:
   healthGain: 20
   damageGain: 16
   speedGain: 0.05
---- !u!114 &301360
+--- !u!114 &301361
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -27643,7 +27662,7 @@ MonoBehaviour:
   chest: {fileID: 301311}
   range: 2.3
   duration: 1.6
---- !u!114 &301361
+--- !u!114 &301362
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -27656,7 +27675,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   material: {fileID: 2100000, guid: 77b573786574f7fc5bf64559dbb38125, type: 2}
---- !u!114 &301362
+--- !u!114 &301363
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -27717,6 +27736,345 @@ MonoBehaviour:
   blendDistance: 0
   weight: 1
   sharedProfile: {fileID: 11400000, guid: fd99ad35e64706d84ff15a7222330b12, type: 2}
+--- !u!114 &301364
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef02da92f81d81b3ae5141eee55c7b6a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  listener: {fileID: 100011}
+  sounds: 
+  - kind: 0
+    clips:
+    - {fileID: 8300000, guid: e35e073aa6ae5a7ecdc70be19cce9cac, type: 3}
+    - {fileID: 8300000, guid: c3527685bf0f651d2f69a81140de7a98, type: 3}
+    - {fileID: 8300000, guid: 38f9209dd95f8d80319f1b29d4727519, type: 3}
+    - {fileID: 8300000, guid: bdc01d7bd8abdee6768e26eeb405e742, type: 3}
+    - {fileID: 8300000, guid: eaaa5e8f5cf67b2a4caf6780e30a2aca, type: 3}
+    volume: 0.912096
+  - kind: 1
+    clips:
+    - {fileID: 8300000, guid: f3394fd1ba928f1ce0e0ca8735cdfb64, type: 3}
+    - {fileID: 8300000, guid: 4a97d2ced52d8b5a1e9ffa616db922f9, type: 3}
+    - {fileID: 8300000, guid: d0f088bed0d598b4a8dabd6d8701356a, type: 3}
+    - {fileID: 8300000, guid: c009444670bf7edf52fe8542a9891037, type: 3}
+    - {fileID: 8300000, guid: 391a7a6c71b3ded7c6d2439276ae64a0, type: 3}
+    volume: 0.940777
+  - kind: 2
+    clips:
+    - {fileID: 8300000, guid: e67cd9c4a60698006f0363d189a0cebc, type: 3}
+    - {fileID: 8300000, guid: d0e9ba9e3894dec30dc32cbe515b5ea3, type: 3}
+    - {fileID: 8300000, guid: 8f5effdc6f35f2f800b94ffe54744a8b, type: 3}
+    - {fileID: 8300000, guid: 03aaabedb877ae2bce26a23d80802fe1, type: 3}
+    volume: 0.941578
+  - kind: 3
+    clips:
+    - {fileID: 8300000, guid: 9a9be2ade7d904ecffd5cbf9662b0b97, type: 3}
+    - {fileID: 8300000, guid: 052d6d92c5396487254cc2ddaa75089c, type: 3}
+    - {fileID: 8300000, guid: de10e8c3eb986146e82f36f33099c0ab, type: 3}
+    volume: 0.416027
+  - kind: 4
+    clips:
+    - {fileID: 8300000, guid: eaf72363b113f701b6e1bdf5735019b6, type: 3}
+    - {fileID: 8300000, guid: 29549b529b3214bdcc6f0975a571caf9, type: 3}
+    - {fileID: 8300000, guid: 3550bb7d54ce6377a99d3bc59ddc6419, type: 3}
+    volume: 0.528682
+  - kind: 5
+    clips:
+    - {fileID: 8300000, guid: de9d240bbcbb9ac513fe3cb2dc219204, type: 3}
+    - {fileID: 8300000, guid: 243affdd683eb70bbf156ac8fea9ef5f, type: 3}
+    volume: 0.432312
+  - kind: 6
+    clips:
+    - {fileID: 8300000, guid: af4136584cc0a7d57142ce8578113e55, type: 3}
+    - {fileID: 8300000, guid: f2f3429b5d88980f80b857399506a445, type: 3}
+    - {fileID: 8300000, guid: c2654aacc47ab175efe5e1d783bf3ba9, type: 3}
+    - {fileID: 8300000, guid: 8cbfb046afd116608e8e805cd82b3d22, type: 3}
+    volume: 0.652907
+  - kind: 7
+    clips:
+    - {fileID: 8300000, guid: 140f4cbe3a5e3fa3ed89f26c065d5474, type: 3}
+    - {fileID: 8300000, guid: 123f68b61fa87aac46a36f9a8c5bb046, type: 3}
+    - {fileID: 8300000, guid: 943d0f0657d9bb5c3e3a34e1c77ff253, type: 3}
+    volume: 0.630946
+  - kind: 8
+    clips:
+    - {fileID: 8300000, guid: abea6cfabffc799098ec6dc53dee3250, type: 3}
+    - {fileID: 8300000, guid: 5a0ab6e1bc3fdbdfc0464ddedc2947fd, type: 3}
+    - {fileID: 8300000, guid: 0ea243f71b084ff78acd7a87a9ee485f, type: 3}
+    volume: 0.701564
+  - kind: 9
+    clips:
+    - {fileID: 8300000, guid: dca9aa12e6e7cf79c27ac0e2da596982, type: 3}
+    - {fileID: 8300000, guid: b523767572d1448c9121577ade78ad58, type: 3}
+    volume: 0.398945
+  - kind: 10
+    clips:
+    - {fileID: 8300000, guid: a6e63df47cc9280b43d36add0b4a86e8, type: 3}
+    - {fileID: 8300000, guid: f18067a1cf03f910cc985b1a04ae1a67, type: 3}
+    volume: 0.707948
+  - kind: 11
+    clips:
+    - {fileID: 8300000, guid: 540f2746413bbd864247cf8a66342f40, type: 3}
+    volume: 0.411346
+  - kind: 12
+    clips:
+    - {fileID: 8300000, guid: 5609558c45d055178a4957a731f24049, type: 3}
+    - {fileID: 8300000, guid: 64d7e47c0d18726ee520751a424ea9e4, type: 3}
+    - {fileID: 8300000, guid: 4a107ae1fb24ca02ceb390520d3ec817, type: 3}
+    volume: 0.568853
+  - kind: 13
+    clips:
+    - {fileID: 8300000, guid: 2f96bdd742e1cf892f642d232c8a4d29, type: 3}
+    - {fileID: 8300000, guid: f9480f1309e9ec89dc7ec3c64487b403, type: 3}
+    volume: 0.321729
+  - kind: 14
+    clips:
+    - {fileID: 8300000, guid: 4e3b20a71ee37b7ecea9fd671b08a9a4, type: 3}
+    - {fileID: 8300000, guid: 1a34c13756b8cd8859ad03b85379883b, type: 3}
+    - {fileID: 8300000, guid: a73acb76bd6cf06dd279dbaad8f5c96e, type: 3}
+    - {fileID: 8300000, guid: 2318e450cf9bb3a7a650a97a3eb21eea, type: 3}
+    volume: 0.725928
+  - kind: 15
+    clips:
+    - {fileID: 8300000, guid: 3d60169c0a327e00bc0f1167402b155d, type: 3}
+    - {fileID: 8300000, guid: 2ed262cdea6860534b201d1fb14d1ea3, type: 3}
+    volume: 0.672458
+  - kind: 16
+    clips:
+    - {fileID: 8300000, guid: d5e69a4935b1352ff4bb971d0b0ca6e8, type: 3}
+    - {fileID: 8300000, guid: e553d4e95de4b3ad6592584a2551cad0, type: 3}
+    - {fileID: 8300000, guid: d1a3d08160b260403b93069e6a70e705, type: 3}
+    volume: 0.663046
+  - kind: 17
+    clips:
+    - {fileID: 8300000, guid: 51c797562bcdd495eaa7c830734216e6, type: 3}
+    - {fileID: 8300000, guid: e9f4c85db251d40323f67ed98ea3862c, type: 3}
+    - {fileID: 8300000, guid: aad349048af6e22008010362122186a8, type: 3}
+    volume: 0.650701
+  - kind: 18
+    clips:
+    - {fileID: 8300000, guid: ea9440f6e8712c4781dcbc67564f4d78, type: 3}
+    - {fileID: 8300000, guid: 354adc85e09af7f30b9335bb5465e296, type: 3}
+    - {fileID: 8300000, guid: 8d727d1397bb6ceb31a12e98f8550799, type: 3}
+    volume: 0.742836
+  - kind: 19
+    clips:
+    - {fileID: 8300000, guid: 6057f8b49f00a720b5780ababc809f3c, type: 3}
+    - {fileID: 8300000, guid: 3f9e3ae3535a3ebc285f7d50feb4c7a5, type: 3}
+    - {fileID: 8300000, guid: f06049adafc892bdc7c5a6796e0bf212, type: 3}
+    volume: 0.733077
+  - kind: 20
+    clips:
+    - {fileID: 8300000, guid: 3a633c92db0342eedc4a22d7a3060470, type: 3}
+    - {fileID: 8300000, guid: 6e07f0d6268ae523c5211daa5e885538, type: 3}
+    volume: 0.621136
+  - kind: 21
+    clips:
+    - {fileID: 8300000, guid: e71044f08eb622855d8d9921243137fb, type: 3}
+    - {fileID: 8300000, guid: 040ea9a839b9f8b1e59f178556de11b0, type: 3}
+    - {fileID: 8300000, guid: 13ca990fd80cd34c01ce4a42ffedbc61, type: 3}
+    volume: 0.661162
+  - kind: 22
+    clips:
+    - {fileID: 8300000, guid: 7b79cab2e3ca8fec103fddc95242fb28, type: 3}
+    - {fileID: 8300000, guid: ee3373d9d7131fde9f3534efec3f87d9, type: 3}
+    - {fileID: 8300000, guid: db01219a87573e23b4317cec058b5965, type: 3}
+    volume: 0.498075
+  - kind: 23
+    clips:
+    - {fileID: 8300000, guid: e46cc54c134df8e712a82632dbc03eaa, type: 3}
+    - {fileID: 8300000, guid: 39b19ce2754e83e727bdbcb3e8a8b12e, type: 3}
+    - {fileID: 8300000, guid: 247df581fd07f1973ae1eff541db3221, type: 3}
+    volume: 0.772518
+  - kind: 24
+    clips:
+    - {fileID: 8300000, guid: ed01493e524458bd7eded792a6c13875, type: 3}
+    - {fileID: 8300000, guid: bc55dce66e0deeac80bc0ccbecb2e345, type: 3}
+    volume: 0.903091
+  - kind: 25
+    clips:
+    - {fileID: 8300000, guid: 6bd339d96f8102502be005b5134c95bb, type: 3}
+    - {fileID: 8300000, guid: aa53bce3f427a16c21dfecda37f7066f, type: 3}
+    volume: 0.860384
+  - kind: 26
+    clips:
+    - {fileID: 8300000, guid: 43db6a5ce8944fe1f55b9f5c2fc5e72f, type: 3}
+    volume: 0.383546
+  - kind: 27
+    clips:
+    - {fileID: 8300000, guid: 096391b694ba1f9e0362e1179b6828f4, type: 3}
+    volume: 0.451291
+  - kind: 28
+    clips:
+    - {fileID: 8300000, guid: 324b8f7d7fa7c28192f45a3e852a8499, type: 3}
+    volume: 0.663465
+  - kind: 29
+    clips:
+    - {fileID: 8300000, guid: 3134cede89c14e8509989242658e59ce, type: 3}
+    volume: 0.710772
+  - kind: 30
+    clips:
+    - {fileID: 8300000, guid: 58099ad891e44ef2054bd121a69826df, type: 3}
+    volume: 0.737098
+  hardGrounds: 
+  - serializedVersion: 2
+    x: -80
+    y: -29.5
+    width: 70
+    height: 9
+  - serializedVersion: 2
+    x: -80
+    y: 18.5
+    width: 70
+    height: 9
+  - serializedVersion: 2
+    x: -38.5
+    y: -39
+    width: 25.5
+    height: 8.5
+  - serializedVersion: 2
+    x: -25.9
+    y: 3
+    width: 1.7
+    height: 2
+  - serializedVersion: 2
+    x: -24.2
+    y: 3
+    width: 12.7
+    height: 1.2
+  - serializedVersion: 2
+    x: -24
+    y: 27.5
+    width: 1.7
+    height: 1.5
+  - serializedVersion: 2
+    x: -11.5
+    y: -80
+    width: 1.5
+    height: 52
+  - serializedVersion: 2
+    x: -11.5
+    y: -22
+    width: 1.5
+    height: 42
+  - serializedVersion: 2
+    x: -11.5
+    y: 26
+    width: 1.5
+    height: 54
+  - serializedVersion: 2
+    x: -10
+    y: -80
+    width: 6
+    height: 160
+  - serializedVersion: 2
+    x: -4
+    y: -80
+    width: 1.5
+    height: 52
+  - serializedVersion: 2
+    x: -4
+    y: -29.5
+    width: 84
+    height: 9
+  - serializedVersion: 2
+    x: -4
+    y: -22
+    width: 1.5
+    height: 42
+  - serializedVersion: 2
+    x: -4
+    y: 18.5
+    width: 84
+    height: 9
+  - serializedVersion: 2
+    x: -4
+    y: 26
+    width: 1.5
+    height: 54
+  - serializedVersion: 2
+    x: -2.5
+    y: -36.4
+    width: 6.5
+    height: 1.5
+  - serializedVersion: 2
+    x: -2.5
+    y: 1
+    width: 7.8
+    height: 1.2
+  - serializedVersion: 2
+    x: 5.3
+    y: 1
+    width: 1.7
+    height: 2
+  - serializedVersion: 2
+    x: 8.3
+    y: 27.5
+    width: 1.7
+    height: 2
+  - serializedVersion: 2
+    x: 18
+    y: -39
+    width: 21
+    height: 9.5
+  - serializedVersion: 2
+    x: 21
+    y: 29.5
+    width: 14
+    height: 9
+  - serializedVersion: 2
+    x: 24.5
+    y: 27.5
+    width: 7
+    height: 2
+  - serializedVersion: 2
+    x: 29.3
+    y: 3.2
+    width: 10.7
+    height: 1.2
+  - serializedVersion: 2
+    x: 29.3
+    y: 4.4
+    width: 1.7
+    height: 1.6
+  woodFloors: 
+  - serializedVersion: 2
+    x: -31.5
+    y: 5
+    width: 11
+    height: 8.5
+  - serializedVersion: 2
+    x: -29.5
+    y: 29
+    width: 11
+    height: 8.5
+  - serializedVersion: 2
+    x: 2
+    y: 3
+    width: 10
+    height: 8
+  - serializedVersion: 2
+    x: 4
+    y: -39
+    width: 10
+    height: 8
+  - serializedVersion: 2
+    x: 5
+    y: 29.5
+    width: 10
+    height: 8
+  - serializedVersion: 2
+    x: 26
+    y: 6
+    width: 10
+    height: 8
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

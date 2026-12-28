@@ -25,7 +25,7 @@ namespace ZombieGame
 
     /// <summary>
     /// 歩いたり攻撃したりしたときに、音を立てる。じっとしていれば、何も聞こえない。
-    /// 実際に音を鳴らすのではなく、SoundRadarが聞き取って画面に描く。
+    /// SoundRadarが聞き取って画面に描く。耳に聞こえる音は、BodySoundsが鳴らす。
     /// </summary>
     [RequireComponent(typeof(Health), typeof(MeleeAttack))]
     public class NoiseMaker : MonoBehaviour
@@ -48,7 +48,7 @@ namespace ZombieGame
         private MeleeAttack attack;
         private LeapAttack leap; // 飛びつけない者はnull
         private GunAttack gun;   // 銃を持たない者はnull
-        private float walked;
+        private int steps;
         private float noticedAttack = float.NegativeInfinity;
         private float noticedShot = float.NegativeInfinity;
 
@@ -65,6 +65,14 @@ namespace ZombieGame
 
         /// <summary>最後に攻撃した音。銃声も含む。</summary>
         public Noise Attack { get; private set; }
+
+        /// <summary>今の速さの足音が聞こえる距離 (m)。速いほど遠くまで聞こえる。</summary>
+        public float StepRange =>
+            Mathf.Lerp(walkRange, runRange, Mathf.InverseLerp(1f, 3f, body.Velocity.magnitude));
+
+        public float AttackRange => attackRange;
+
+        public float ShotRange => shotRange;
 
         private void Awake()
         {
@@ -88,7 +96,7 @@ namespace ZombieGame
         {
             if (health.IsDead) return;
 
-            if (leap == null || !leap.IsActive) Walk();
+            Walk();
 
             float attackTime = attack.StartTime;
             if (leap != null) attackTime = Mathf.Max(attackTime, leap.StartTime);
@@ -106,16 +114,11 @@ namespace ZombieGame
             }
         }
 
-        // 1歩分進むたびに、足音を立てる。速いほど歩幅が広く、遠くまで聞こえる
         private void Walk()
         {
-            float speed = body.Velocity.magnitude;
-            if (speed < 0.3f) return;
-
-            walked += speed * Time.deltaTime;
-            if (walked < Mathf.Lerp(0.65f, 1.2f, Mathf.InverseLerp(0.8f, 5f, speed))) return;
-            walked = 0f;
-            Step = Make(NoiseKind.Step, Mathf.Lerp(walkRange, runRange, Mathf.InverseLerp(1f, 3f, speed)));
+            if (body.Steps == steps) return;
+            steps = body.Steps;
+            Step = Make(NoiseKind.Step, StepRange);
         }
 
         private Noise Make(NoiseKind kind, float range)

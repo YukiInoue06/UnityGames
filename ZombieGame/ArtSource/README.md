@@ -1,6 +1,6 @@
-# 見た目の作り方
+# 見た目と効果音の作り方
 
-`Assets` の `Animations`、`Models`、`Textures`、`Materials`、`Main.unity`、`Human.prefab`、`StrongHuman.prefab`、`Gunner.prefab`、`Zombie.prefab` は、ここにあるスクリプトで作っている。Unityはこのフォルダを読まないので、ゲームを動かすだけなら必要ない。
+`Assets` の `Animations`、`Sounds`、`Models`、`Textures`、`Materials`、`Main.unity`、`Human.prefab`、`StrongHuman.prefab`、`Gunner.prefab`、`Zombie.prefab` は、ここにあるスクリプトで作っている。Unityはこのフォルダを読まないので、ゲームを動かすだけなら必要ない。
 
 ## 作り直す
 
@@ -9,9 +9,10 @@ python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
 ./build.sh            # 全部
 ./build.sh town unity # 配置だけ変えたとき
 ./build.sh motion unity # 動きだけ変えたとき
+./build.sh sound unity # 効果音だけ変えたとき
 ```
 
-Blenderは `bpy` としてPythonに入るので、別にインストールしなくてよい。途中のファイルは `work/` にできる (Gitには入れない)。
+Blenderは `bpy` としてPythonに入るので、別にインストールしなくてよい。効果音を作るには `ffmpeg` も必要。途中のファイルは `work/` にできる (Gitには入れない)。
 
 **`unity.py` は `Main.unity` と、`Human.prefab`、`StrongHuman.prefab`、`Gunner.prefab`、`Zombie.prefab`、`Animations` の中身を丸ごと書き直す。** Unityエディタで変えた内容は消えるので、エディタで手を入れたあとは実行しないこと。
 
@@ -34,6 +35,7 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 | `layout.py` | **何をどこに置くか。** 当たり判定と、人間とゾンビの人数、最初の位置もここで決める。町は柵の内側が80m四方 |
 | `town.py` | 町を1つに組み立て、空の光と照り返しを焼き付ける |
 | `minimap.py` | 右上に出す地図の絵を、`layout.py` の配置から描く。画面と向きがそろうように、45度回してある |
+| `sounds.py` | 効果音。録音された素材を切り出して重ね、ない音は計算で作る。**どの音をどれだけの大きさで鳴らすか**もここで決める |
 | `unity.py` | Unityのファイルに書き出す。人間とゾンビの強さ、レベルの上がり方もここで決める |
 
 ## 動きを変えるとき
@@ -49,6 +51,27 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 BVH形式に変換されたもの (github.com/una-dinosauria/cmu-mocap) を使っている。記録そのものはリポジトリに入れず、`build.sh` が `work/cmu` に取ってくる。
+
+## 効果音を変えるとき
+
+- 音の種類は `Assets/Scripts/SoundPlayer.cs` の `SoundKind` と、`sounds.py` の `LOUD` に、同じ名前で並べる。同じ種類の録音は何本あってもよく、鳴らすたびに別のものが選ばれる。
+- 大きさは `LOUD` で決める。乱闘で重なっても割れないように、大きい音ほど少し控えめに鳴らす (`played`)。録音そのものの大きさとの差は、`unity.py` が計算して `Main.unity` に書き込む。スマホの小さなスピーカーで聞こえる大きさを基準にしているので、低い音だけの効果音は、足音でも聞こえなくなる。
+- いつ鳴らすかは `Assets/Scripts/BodySounds.cs` が決める。足音は、歩く動きの中で足が地面に着く時に鳴り、草、道路、家の床で変わる。
+
+### 録音の出典
+
+どれもCC0 (著作権を放棄したもの) で、npmの [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) にまとめられたものを、切り出したり重ねたりして使っている。空を切る音、吸い取る音、勝ち負けの音楽などは、計算で作った。
+
+| 作者 | 録音 | 使った所 |
+| --- | --- | --- |
+| [Kenney](https://kenney.nl) | Impact Sounds、RPG Audio、Sci-Fi Sounds | 足音、殴る音、着地、倒れる音、落とした武器、銃声 |
+| [artisticdude](https://opengameart.org/content/zombies-sound-pack) | Zombies Sound Pack | ゾンビの声 |
+| [ianzazz](https://opengameart.org/content/zombie-noises-and-moans) | Zombie noises and moans | ゾンビのうなり声 |
+| [rubberduck](https://opengameart.org/users/rubberduck) | 80 CC0 creature SFX #2、80 CC0 RPG SFX、100 CC0 SFX | ゾンビの声、爪が当たる音、着地、倒れる音 |
+| [OwlishMedia](https://opengameart.org/content/sound-effects-pack) | Sound Effects Pack | 悲鳴、拳が当たる音 |
+| [zer0_sol](https://opengameart.org/content/shotgun-reload-sound-effects)、[SpringySpringo](https://opengameart.org/content/gun-reload-sounds) | Shotgun Reload Sound effects、Gun reload sounds | 銃を構える音、次の弾を込める音 |
+| [JaggedStone](https://opengameart.org/content/magic-spell-sfx) | Magic Spell SFX | レベルアップ |
+| [GentlemanWalrus](https://freesound.org/s/180005/)、[thatkellytrna](https://freesound.org/s/425782/) | Freesoundの息をのむ声 | 人間のうめき声と悲鳴 (高さを変えて、男と女の声にした) |
 
 ## 物を動かすとき
 

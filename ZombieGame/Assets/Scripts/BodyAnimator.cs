@@ -74,6 +74,8 @@ namespace ZombieGame
 
         private float deathTime = float.PositiveInfinity;
 
+        private int halfCycle = -1;
+
         private Vector3 gaze = Vector3.forward;
         private float gazeWeight;
 
@@ -88,6 +90,9 @@ namespace ZombieGame
 
         /// <summary>今進んでいる向きと速さ。</summary>
         public Vector3 Velocity => velocity;
+
+        /// <summary>これまでに足を地面に着いた回数。増えた時が、足音の鳴る時。</summary>
+        public int Steps { get; private set; }
 
         private void Awake()
         {
@@ -124,7 +129,11 @@ namespace ZombieGame
 
             MeasureVelocity();
             NoticeHit();
-            if (!health.IsDead) ChooseState();
+            if (!health.IsDead)
+            {
+                ChooseState();
+                CountSteps();
+            }
             else FadeUpperBody(false); // 殴りかけた腕が、倒れた後も残らないようにする
 
             // 画面の外では、Animatorも骨を動かさない。そのまま足し続けると、傾きがたまってしまう
@@ -192,6 +201,23 @@ namespace ZombieGame
             animator.SetFloat(SpeedParameter, blendSpeed);
             animator.SetFloat(MoveRateParameter, Mathf.Clamp(speed / blendSpeed, 0.4f, 1.8f) / size);
             animator.SetFloat(ReachParameter, Focus != null ? 1f : 0f, 0.15f, Time.deltaTime);
+        }
+
+        // 歩きと走りの動きは、始まりで左足、ちょうど真ん中で右足が、いちばん前に出て地面に着く
+        private void CountSteps()
+        {
+            AnimatorStateInfo info = animator.IsInTransition(WholeBody)
+                ? animator.GetNextAnimatorStateInfo(WholeBody)
+                : animator.GetCurrentAnimatorStateInfo(WholeBody);
+            if (state != Move || info.shortNameHash != Move)
+            {
+                halfCycle = -1;
+                return;
+            }
+
+            int current = Mathf.FloorToInt(info.normalizedTime * 2f);
+            if (halfCycle >= 0 && current != halfCycle && speed > 0.3f) Steps++;
+            halfCycle = current;
         }
 
         // 上半身だけで殴る動きを、なめらかに重ねたり外したりする

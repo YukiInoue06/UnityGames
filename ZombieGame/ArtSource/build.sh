@@ -1,11 +1,11 @@
 #!/bin/bash
-# 町と人物の見た目を最初から作り直し、../Assets に書き出す。4コアのPCで30分ほどかかる。
+# 町と人物の見た目と効果音を最初から作り直し、../Assets に書き出す。4コアのPCで30分ほどかかる。
 #   準備: python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
-#   使い方: ./build.sh [people|motion|props|town|unity ...]   (何も書かなければ全部)
+#   使い方: ./build.sh [people|motion|props|town|sound|unity ...]   (何も書かなければ全部)
 set -e
 cd "$(dirname "$0")"; mkdir -p work; cd work
 py() { "${PYTHON:-../venv/bin/python}" -W ignore "../$1.py" "${@:2}"; }
-steps=("$@"); [ $# = 0 ] && steps=(people motion props town unity)
+steps=("$@"); [ $# = 0 ] && steps=(people motion props town sound unity)
 for step in "${steps[@]}"; do case $step in
   people)  # 人物: 距離関数で彫る → Blenderで軽くして、色と凹凸を焼き付ける
     py sdf man & py sdf woman & py sdf zombie & py sdf zombiew & wait
@@ -21,5 +21,8 @@ for step in "${steps[@]}"; do case $step in
     py town build
     (py town bake props sky 48 2; py town bake props bounce 48 2; py town bake ground bounce 16 2) & py town bake ground sky 16 2; wait
     py town pack ;;
+  sound)   # 効果音: CC0の録音集を取ってきて、切り出して重ねる
+    [ -d sfx ] || { curl -sSfo sfx.tgz https://registry.npmjs.org/game-sound-effects/-/game-sound-effects-0.2.6.tgz; echo "92ac6b3f6a5920d030edf433f6a0f6b46afc01260b56679ff591ac66a5e46020  sfx.tgz" | sha256sum -c --quiet; mkdir sfx; tar xzf sfx.tgz -C sfx; }
+    py sounds sfx/package/public/sounds ../../Assets/Sounds ;;
   unity) py unity ../../Assets ;;
 esac; done

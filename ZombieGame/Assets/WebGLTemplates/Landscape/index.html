@@ -55,6 +55,25 @@
     const isPhone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
     document.body.className = isPhone ? "phone" : "desktop";
     if (isPhone) keepLandscape();
+    startSound();
+
+    // ブラウザは、ページを触るまで音を出させない。Unityは指を置いた時に音を始めようとするが、iPhoneのSafariが
+    // 許すのは指を離した時なので、ここで始める。ほかのアプリに切り替えて音が止まったときも、これで戻る。
+    function startSound() {
+      const contexts = [];
+      window.AudioContext = class extends (window.AudioContext || window.webkitAudioContext) {
+        constructor(...options) {
+          super(...options);
+          contexts.push(this);
+        }
+      };
+      const start = () => {
+        for (const context of contexts) {
+          if (context.state !== "running" && context.state !== "closed") context.resume().catch(() => {});
+        }
+      };
+      for (const type of ["touchend", "click", "keydown"]) window.addEventListener(type, start, true);
+    }
 
     // スマホでは、いつも横画面で遊ぶ。iPhoneのSafariには画面の向きを固定する機能がないので、
     // 縦長の画面のときは、ゲームを右に90度回して出す。本体の「画面縦向きのロック」がオンでも、横に持てば遊べる。

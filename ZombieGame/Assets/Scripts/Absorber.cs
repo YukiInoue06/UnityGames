@@ -68,6 +68,7 @@ namespace ZombieGame
             body.AbsorbProgress = IsDraining ? Target.Drained : -1f;
             if (!IsDraining) return;
 
+            SoundPlayer.KeepAbsorbing();
             Target.Drain(Time.deltaTime / duration);
             EmitGlow();
             if (Target.Drained >= 1f) Finish();
@@ -134,11 +135,14 @@ namespace ZombieGame
             Count++;
             restUntil = Time.time + RestTime;
             glow.Burst(Target.Center);
+            SoundPlayer.Play(SoundKind.AbsorbDone);
             int experience = Target.Experience;
             Target.Vanish();
             Target = null;
             IsDraining = false;
-            if (level.Gain(experience)) glow.LevelUp(transform);
+            if (!level.Gain(experience)) return;
+            glow.LevelUp(transform);
+            SoundPlayer.Play(SoundKind.LevelUp);
         }
     }
 }

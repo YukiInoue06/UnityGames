@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 763703005262132064}
   - component: {fileID: 914677652775850915}
   - component: {fileID: 113687505495291115}
+  - component: {fileID: 129458834871072841}
   - component: {fileID: 691486241326433949}
   - component: {fileID: 416939986570167326}
   - component: {fileID: 653149687262131119}
@@ -211,6 +212,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   body: {fileID: 21948757017531937}
   weapon: {fileID: 267703309249596713}
+--- !u!114 &129458834871072841
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 596205710517776235}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dcf2477fe89df688489788d328e9d211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  body: {fileID: 21948757017531937}
+  chest: {fileID: 870502153015403161}
+  weapon: {fileID: 267703309249596713}
+  swing: 4
+  hit: 7
 --- !u!114 &653149687262131119
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -261,6 +279,7 @@ MonoBehaviour:
   model: {fileID: 583773353756370114}
   bodies:
   - mesh: {fileID: 4300000, guid: d206d49ab9697b9ec2a1f8ccf834c0d9, type: 2}
+    isWoman: 0
     outfits:
     - {fileID: 2100000, guid: daaef4e10ae523a1efa91c2d673fa90c, type: 2}
   minScale: 1.08
