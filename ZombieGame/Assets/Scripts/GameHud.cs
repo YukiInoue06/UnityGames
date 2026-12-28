@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 namespace ZombieGame
 {
     /// <summary>
-    /// 体力と経験値のバー、残りの敵ゾンビの数、小さい地図、聞こえた音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
+    /// 体力と経験値のバー、残りの敵ゾンビの数、小さい地図、見えない相手の音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
     /// 最後の1体のゾンビになると勝ち、プレイヤーが倒れると負けになり、順位の表示とやり直しも受け持つ。
     /// </summary>
     public class GameHud : MonoBehaviour
@@ -218,6 +218,7 @@ namespace ZombieGame
                     continue;
                 }
 
+                if (remains.IsHidden) continue;
                 float size = Unit * (1.8f + 0.4f * Mathf.Sin(Time.time * 5f));
                 GuiShape.Draw(disc, point, size + Unit, new Color(0f, 0f, 0f, 0.5f));
                 GuiShape.Draw(disc, point, size, LifeColor);
@@ -271,7 +272,8 @@ namespace ZombieGame
             for (int i = 0; i < Health.All.Count; i++)
             {
                 Health enemy = Health.All[i];
-                if (enemy.LastAttacker != player || enemy.IsDead || Time.time - enemy.LastHitTime > EnemyBarTime) continue;
+                if (enemy.LastAttacker != player || enemy.IsDead || enemy.IsHidden) continue;
+                if (Time.time - enemy.LastHitTime > EnemyBarTime) continue;
 
                 Vector2 head = ToGui(enemy.transform.position + Vector3.up * EnemyBarHeight);
                 Rect bar = new Rect(head.x - Unit * 5f, head.y - Unit, Unit * 10f, Unit * 1.4f);

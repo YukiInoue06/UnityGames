@@ -89,7 +89,8 @@ namespace ZombieGame
             bool locked = wait <= lockTime;
             if (!locked && !target.IsDead) Direction = self.OffsetTo(target).normalized;
             if (wait <= 0f) Fire();
-            else if (Elapsed > aimTime * RaisedAt) effect.Aim(muzzle.position, EndOfShot(FreeDistance()), locked);
+            else if (Elapsed > aimTime * RaisedAt && !self.IsHidden)
+                effect.Aim(muzzle.position, EndOfShot(FreeDistance()), locked);
         }
 
         private void Fire()
@@ -99,7 +100,8 @@ namespace ZombieGame
             Health victim = FindVictim();
             float distance = victim != null ? self.DistanceTo(victim) : FreeDistance();
             if (victim != null) victim.TakeDamage(damage, self);
-            effect.Shoot(muzzle.position, EndOfShot(distance));
+            // 隠れている者の居場所が、線や火花で分からないようにする
+            if (!self.IsHidden) effect.Shoot(muzzle.position, EndOfShot(distance));
         }
 
         private Vector3 EndOfShot(float distance)

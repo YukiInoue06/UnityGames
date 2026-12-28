@@ -57,6 +57,9 @@ namespace ZombieGame
 
         public Team Team => health.Team;
 
+        /// <summary>物陰に隠れていて、画面に描かれていない間はtrue。</summary>
+        public bool IsHidden => health.IsHidden;
+
         /// <summary>最後の足音。</summary>
         public Noise Step { get; private set; }
 

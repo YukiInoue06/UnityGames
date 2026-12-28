@@ -36,6 +36,9 @@ namespace ZombieGame
         /// <summary>最後に攻撃してきた相手。</summary>
         public Health LastAttacker { get; private set; }
 
+        /// <summary>プレイヤーから見て物陰に隠れていて、画面に描かれていない間はtrue。PlayerSightが決める。</summary>
+        public bool IsHidden { get; set; }
+
         private void Awake()
         {
             health = maxHealth;

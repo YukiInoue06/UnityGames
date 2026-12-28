@@ -3,8 +3,8 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// 聞こえた足音や攻撃の音を、画面の端に沿った輪の上の、その方向に波とアイコンで描く。
-    /// 分かるのは方向と、だいたいの近さだけで、居場所そのものは教えない。
+    /// 姿が見えない相手の足音や攻撃の音を、画面の端に沿った輪の上の、その方向に波とアイコンで描く。
+    /// 画面の外か、物陰にいる相手だけ。分かるのは方向と、だいたいの近さだけで、居場所そのものは教えない。
     /// ゾンビの音は赤、人間の音は黄。近い音ほど大きく濃い。
     /// </summary>
     public class SoundRadar
@@ -16,9 +16,11 @@ namespace ZombieGame
         // 細長くない画面でも、輪をこれより小さくしない
         private const float MinRadius = 32f;
         private const float IconSize = 5.5f;
-        // これより近い相手 (m) は見れば分かるので、描かない。少しずつ薄くする
-        private const float HiddenDistance = 1.5f;
-        private const float ClearDistance = 3.5f;
+        // 画面に入ってきた相手の音は、端からこの距離 (画面の短い辺の何%か) までの間に薄くして消す
+        private const float EdgeFade = 4f;
+        private const float HeadHeight = 1.6f;
+        // カメラの手前に、相手を隠す物があるかを調べる距離 (m)。いちばん高い物の陰でも足りる
+        private const float CoverDistance = 5f;
 
         private static readonly Color HumanColor = new Color(1f, 0.8f, 0.1f);
         private static readonly Color ZombieColor = new Color(1f, 0.25f, 0.15f);
@@ -46,23 +48,21 @@ namespace ZombieGame
                 NoiseMaker maker = NoiseMaker.All[i];
                 Color color = maker.Team == Team.Zombie ? ZombieColor : HumanColor;
                 // 攻撃の音が出ている間は、同じ者の足音は重ねない
-                if (!Draw(maker.Attack, color, unit)) Draw(maker.Step, color, unit);
+                if (!Draw(maker.Attack, maker, color, unit)) Draw(maker.Step, maker, color, unit);
             }
         }
 
         // もう消えたか、聞こえない音なら、描かずにfalseを返す
-        private bool Draw(Noise noise, Color color, float unit)
+        private bool Draw(Noise noise, NoiseMaker maker, Color color, float unit)
         {
             float life = noise.Kind == NoiseKind.Step ? 1.1f : noise.Kind == NoiseKind.Attack ? 1.5f : 2f;
             float age = (Time.time - noise.Time) / life;
             float loudness = noise.LoudnessAt(listener.position);
             if (age >= 1f || loudness <= 0f) return false;
 
-            Vector2 direction = (ToGui(noise.Position) - ToGui(listener.position)).normalized;
-            float distance = Vector3.Distance(noise.Position, listener.position);
-            float alpha = (1f - age * age) * Mathf.Lerp(0.55f, 1f, loudness)
-                * Mathf.InverseLerp(HiddenDistance, ClearDistance, distance);
+            float alpha = (1f - age * age) * Mathf.Lerp(0.55f, 1f, loudness) * Unseen(maker, unit);
             if (alpha <= 0f) return true;
+            Vector2 direction = (ToGui(noise.Position) - ToGui(listener.position)).normalized;
 
             // 鳴った瞬間に大きくなり、波が外へ広がりながら消える
             float pop = 1f + 0.4f * Mathf.Clamp01(1f - age * life / 0.15f);
@@ -95,6 +95,20 @@ namespace ZombieGame
             GuiShape.Draw(disc, inside, size * IconSize * 1.7f * pop, new Color(0f, 0f, 0f, 0.55f * alpha));
             GuiShape.Draw(icon, inside, size * IconSize * pop, WithAlpha(Color.Lerp(color, Color.white, 0.25f), alpha));
             return true;
+        }
+
+        // 姿が画面に見えていれば0、見えていなければ1。画面の端では、その間の値になる
+        private float Unseen(NoiseMaker maker, float unit)
+        {
+            Vector3 feet = maker.transform.position;
+            bool covered = Physics.Raycast(
+                feet + Vector3.up * HeadHeight, -viewCamera.transform.forward, CoverDistance);
+            if (maker.IsHidden || covered) return 1f;
+
+            Vector2 place = ToGui(feet);
+            float inside = Mathf.Min(
+                Mathf.Min(place.x, Screen.width - place.x), Mathf.Min(place.y, Screen.height - place.y));
+            return 1f - Mathf.Clamp01(inside / (unit * EdgeFade));
         }
 
         // 輪は、両端が半円の横長 (画面が縦長なら縦長) の形。画面のまん中から、その方向の輪までの長さを返す

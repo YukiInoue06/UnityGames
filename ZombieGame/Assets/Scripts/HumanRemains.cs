@@ -32,6 +32,9 @@ namespace ZombieGame
         /// <summary>倒れていて、吸い取れる状態ならtrue。</summary>
         public bool IsReady => health.IsDead && hips.position.y - transform.position.y < LyingHeight;
 
+        /// <summary>物陰に隠れていて、画面に描かれていない間はtrue。</summary>
+        public bool IsHidden => health.IsHidden;
+
         public int Experience => experience;
 
         /// <summary>吸い取られた割合 (0〜1)。途中でやめても、そこから続けられる。</summary>
