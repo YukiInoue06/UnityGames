@@ -10,6 +10,7 @@ python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
 ./build.sh town unity # 配置だけ変えたとき
 ./build.sh motion unity # 動きだけ変えたとき
 ./build.sh sound unity # 効果音だけ変えたとき
+./build.sh title unity # タイトルのロゴだけ変えたとき
 ```
 
 Blenderは `bpy` としてPythonに入るので、別にインストールしなくてよい。効果音を作るには `ffmpeg` も必要。途中のファイルは `work/` にできる (Gitには入れない)。
@@ -36,6 +37,7 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 | `town.py` | 町を1つに組み立て、空の光と照り返しを焼き付ける |
 | `minimap.py` | 右上に出す地図の絵を、`layout.py` の配置から描く。画面と向きがそろうように、45度回してある |
 | `sounds.py` | 効果音。録音された素材を切り出して重ね、ない音は計算で作る。**どの音をどれだけの大きさで鳴らすか**もここで決める |
+| `title.py` | タイトル画面と、ページの読み込み中に出すロゴ「Zombest」。書体は [Anton](https://github.com/googlefonts/AntonFont) (SIL Open Font License 1.1) |
 | `unity.py` | Unityのファイルに書き出す。人間とゾンビの強さ、レベルの上がり方もここで決める |
 
 ## 動きを変えるとき

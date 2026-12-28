@@ -35,6 +35,12 @@ namespace ZombieGame
         /// <summary>タッチで操作していて、ボタンを描いているならtrue。キーボードとマウスだけのときはfalse。</summary>
         public static bool Visible { get; private set; }
 
+        /// <summary>画面のどこかに指が触れている間はtrue。</summary>
+        public static bool Touched { get; private set; }
+
+        /// <summary>どれかの指が離れた瞬間だけtrue。ほかの指が触れたままでもよい。</summary>
+        public static bool Lifted { get; private set; }
+
         /// <summary>指が触れている間と、離してから少しの間はtrue。ブラウザがタップをクリックとしても送ってくるのを見分ける。</summary>
         public static bool RecentlyTouched => Time.unscaledTime - lastTouchTime < 1f;
 
@@ -79,7 +85,7 @@ namespace ZombieGame
         {
             Move = Vector2.zero;
             Zoom = 0f;
-            Attack = Leap = Tapped = Hidden = false;
+            Attack = Leap = Tapped = Touched = Lifted = Hidden = false;
             LeapCharge = 1f;
             lastTouchTime = float.NegativeInfinity;
             DontDestroyOnLoad(new GameObject(nameof(TouchControls), typeof(TouchControls)));
@@ -97,7 +103,7 @@ namespace ZombieGame
         private void Update()
         {
             Zoom = 0f;
-            Tapped = false;
+            Tapped = Touched = Lifted = false;
             if (Touchscreen.current == null)
             {
                 moveStick.Held = Attack = Leap = false;
@@ -110,7 +116,13 @@ namespace ZombieGame
                 Leap = Leap && IsHeld(leapTouchId);
                 foreach (TouchControl touch in Touchscreen.current.touches)
                 {
-                    if (touch.press.isPressed) lastTouchTime = Time.unscaledTime;
+                    if (touch.press.isPressed)
+                    {
+                        Touched = true;
+                        lastTouchTime = Time.unscaledTime;
+                    }
+
+                    if (touch.press.wasReleasedThisFrame) Lifted = true;
                     if (touch.press.wasPressedThisFrame) Begin(touch);
                 }
             }

@@ -1,11 +1,11 @@
 #!/bin/bash
 # 町と人物の見た目と効果音を最初から作り直し、../Assets に書き出す。4コアのPCで30分ほどかかる。
 #   準備: python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
-#   使い方: ./build.sh [people|motion|props|town|sound|unity ...]   (何も書かなければ全部)
+#   使い方: ./build.sh [people|motion|props|town|sound|title|unity ...]   (何も書かなければ全部)
 set -e
 cd "$(dirname "$0")"; mkdir -p work; cd work
 py() { "${PYTHON:-../venv/bin/python}" -W ignore "../$1.py" "${@:2}"; }
-steps=("$@"); [ $# = 0 ] && steps=(people motion props town sound unity)
+steps=("$@"); [ $# = 0 ] && steps=(people motion props town sound title unity)
 for step in "${steps[@]}"; do case $step in
   people)  # 人物: 距離関数で彫る → Blenderで軽くして、色と凹凸を焼き付ける
     py sdf man & py sdf woman & py sdf zombie & py sdf zombiew & wait
@@ -24,5 +24,8 @@ for step in "${steps[@]}"; do case $step in
   sound)   # 効果音: CC0の録音集を取ってきて、切り出して重ねる
     [ -d sfx ] || { curl -sSfo sfx.tgz https://registry.npmjs.org/game-sound-effects/-/game-sound-effects-0.2.6.tgz; echo "92ac6b3f6a5920d030edf433f6a0f6b46afc01260b56679ff591ac66a5e46020  sfx.tgz" | sha256sum -c --quiet; mkdir sfx; tar xzf sfx.tgz -C sfx; }
     py sounds sfx/package/public/sounds ../../Assets/Sounds ;;
+  title)   # タイトルのロゴ: 自由に使える書体の文字に、欠け、爪あと、血を付ける
+    [ -f Anton.ttf ] || curl -sSfo Anton.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf; echo "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab  Anton.ttf" | sha256sum -c --quiet
+    py title Anton.ttf Title.png ;;
   unity) py unity ../../Assets ;;
 esac; done

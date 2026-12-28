@@ -67,7 +67,7 @@ def loudness(x):
     y = np.fft.irfft(X*a*f*f/(f*f+250**2), n); w = SR//8; c = np.cumsum(np.concatenate([[0], y*y])); return 10*np.log10(((c[w:]-c[:-w])/w).max()+1e-12)
 # すぐそばで鳴ったときの大きさ (dB)。unity.pyが、ファイルとの差を SoundPlayer の Volume に書き込む
 LOUD = dict(StepGrass=-23, StepHard=-23, StepWood=-23, ClawSwing=-21, BatSwing=-20, PunchSwing=-23, ClawHit=-14, BatHit=-13, PunchHit=-16, LeapJump=-20, LeapLand=-17, GunShot=-9, GunReady=-20, GunReload=-23,
-            ZombieAttack=-17, ZombieLeap=-15, ZombieHurt=-17, ZombieDeath=-15, ZombieMoan=-23, ManHurt=-17, WomanHurt=-17, ManDeath=-14, WomanDeath=-15, BodyFall=-19, BatDrop=-23, GunDrop=-22, Absorb=-24, AbsorbDone=-19, LevelUp=-15, Win=-16, GameOver=-18)
+            ZombieAttack=-17, ZombieLeap=-15, ZombieHurt=-17, ZombieDeath=-15, ZombieMoan=-23, ManHurt=-17, WomanHurt=-17, ManDeath=-14, WomanDeath=-15, BodyFall=-19, BatDrop=-23, GunDrop=-22, Absorb=-24, AbsorbDone=-19, LevelUp=-15, Win=-16, GameOver=-18, Begin=-18)
 def played(kind):
     """ゲームで鳴らす大きさ。大きい音ほど控えめにして、乱闘で重なっても割れないようにする。足音の大きさは変えない。"""
     return LOUD[kind]-.35*max(LOUD[kind]+23, 0)
@@ -147,6 +147,8 @@ def make():
     K['LevelUp'] = [cut(room(mix((oga('magic-4'), .02, -2), (brass([note(n) for n in (50, 57, 62)], .35, 2200, .2), 0, -5), (brass([note(n) for n in (53, 60, 65, 69)], 1.3, 3000, .5), .3, -3), (hit(), 0, -4), (hit(), .3, -4)), 1.2, 3500, -20), 0, 2.2, .6)]
     K['Win'] = [cut(room(mix(*[(brass([note(n) for n in c], d, 3200, .5), a, -1) for a, d, c in ((0, .5, (50, 57, 62, 65)), (.45, .5, (46, 58, 62, 65)), (.9, .5, (48, 60, 64, 67)), (1.35, 2., (50, 57, 62, 66, 69, 74)))], *[(hit(.8), a, -3) for a in (0, .45, .9, 1.35)]), 2., 3500, -17), 0, 3.9, 1.)]
     K['GameOver'] = [cut(room(mix((brass([note(n) for n in (38, 50, 53, 57)], 1.1, 2600, .5), 0, 0), (speed(brass([note(n) for n in (37, 49, 50, 56)], 2.4, 2400, .9), (1.03, .9)), .8, 0), (hit(1.2), 0, -2), (hit(1.2), .8, 0)), 2.5, 1500, -15), 0, 3.8, 1.4)]
+    # タイトル画面から始めるとき: 低い衝撃と、尾を引く咆哮
+    K['Begin'] = [cut(room(hp(mix((hit(1.2), 0, -3), (speed(R4, (.88, .62)), .06, 2), (speed(R5, (.8, .6)), .1, -4), (brass([note(n) for n in (38, 45, 50)], 1.6, 1200, .6), .02, -9)), 60), 2.2, 1800, -13), 0, 2.8, 1.2)]
     assert K.keys() == LOUD.keys(); return {k: level(k, v) for k, v in K.items()}
 
 if __name__ == '__main__':

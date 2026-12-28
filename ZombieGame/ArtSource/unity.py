@@ -152,7 +152,8 @@ meta('Textures', 'DefaultImporter', folder=True); OLD = lambda n: Image.open(f't
 texture('Props', 'Props.png', size=4096, npot=2, web=51); texture('PropsNormal', 'PropsN.png', normal=True);   # 51 = ASTC 8x8
 texture('Foliage', 'Foliage.png', alpha=True, cover=True, aniso=2); texture('LightGround', 'LightGround.png', aniso=1); texture('LightProps', 'LightProps.png', mips=False, aniso=1)
 for n in ('Grass','Asphalt','Concrete','WoodFloor','Siding','Wallpaper'): texture(n, f'tiles/{n}.png', repeat=True)
-texture('MiniMap', minimap.draw(), size=1024, aniso=1, quality=2)
+texture('MiniMap', minimap.draw(), size=1024, aniso=1, quality=2); texture('Title', 'Title.png', alpha=True, mips=False, size=1024, aniso=1, quality=2)
+Image.open('Title.png').save(A/'WebGLTemplates/Landscape/logo.webp', quality=86, method=6); meta('WebGLTemplates/Landscape/logo.webp', 'DefaultImporter')     # 読み込み中のページに出す
 TOWNMAT = list(dict.fromkeys(mt for _, mt, _ in CH if mt != 'Foliage')); LIT = lambda n: 'LightProps' if L.tile(n) in ('Siding','Wallpaper','Props') else 'LightGround'
 a = np.asarray(OLD('Decals')).astype(float).copy(); h = a.shape[0]//2; b = a[:h,h:]; b[...,:3] = b[...,:3]*[.62,.55,.55]; texture('Decals', Image.fromarray(np.clip(a, 0, 255).astype('u1')), alpha=True)
 SKIN = [('HumanMan','man',(1,2,3,4,5)),('HumanWoman','woman',(1,2,3)),('ZombieMan','zombie',(1,2,3,4)),('ZombieWoman','zombiew',(1,2,3))]      # ZombieMan4は、プレイヤーが動かすゾンビ。HumanMan4はバット、HumanMan5は銃を持った人間
@@ -289,6 +290,7 @@ crowds = []
 for name, spots in (('Humans', L.HUMANS), ('Zombies', L.ZOMBIES)):
     gi, ti = new(), new(); crowds.append(ti); ks = [(new(), new()) for _ in spots]; out += [gobj(gi, name, [ti]), trans(ti, gi, (0,0,0), (0,0,0), [q for _, q in ks], 0)]+[instance(a, b, pre, f'{re.sub("(?<=[a-z])(?=[A-Z])", " ", pre)} {n+1}', *p, ti) for n, ((a, b), (pre, *p)) in enumerate(zip(ks, spots))]
 pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, 'ZombieMan', 'ZombieMan4', 'Zombie'), fighter(pl, 100010, 'Zombie', 100, dict(range=1.5, windup=.2, duration=.6, damage=34), style=0, leap=dict(range=4.5, freeDistance=3, crouch=.2, flight=.4, recovery=.35, power=1.5, cooldown=4, homing=1)), player_extra(pl, 100010), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
+opening = new(); out.append(mono(opening, 200010, guid('TitleScreen.cs'), fields(player=r1(100013), view=r1(100014), hud=r1(200012), logo=tref('Title'))))
 ears = new(); out.append(mono(ears, 100001, guid('SoundPlayer.cs'), fields(listener=r1(100011), sounds='\n'+''.join(map(sound, KINDS)).rstrip('\n'), hardGrounds=areas('Road','Sidewalk','Parking','StoreFloor'), woodFloors=areas(*(n for n in L.MESH if n.endswith('Floor') and n != 'StoreFloor')))))
 def fix(c, i, s, b):
     def one(a, r): nonlocal b; k = re.subn(a, r, b, flags=re.M); assert k[1] == 1, (i, a, k[1]); b = k[0]
@@ -300,6 +302,8 @@ def fix(c, i, s, b):
     if 'aimLookAhead' in b: one(r'  aimLookAhead: .*\n', '')
     if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}\n  map: {tref("MiniMap")}\n  mapSize: {minimap.SIZE}')
     if i == '100001': one(r'(  - component: \{fileID: 100004\}\n)', rf'\g<1>  - component: {r1(ears)}\n')
+    if i == '100014': b = re.sub(r'  close\w+: .*\n', '', b); one(r'(  zoomTime: .*\n)', r'\g<1>  closeZoom: 1.4\n  closePitch: 17\n  closeSide: 0.45\n')
+    if i == '200010': one(r'(  - component: \{fileID: 200012\}\n)', rf'\g<1>  - component: {r1(opening)}\n')
     if i == '100003': one(r'm_BackGroundColor: .*', 'm_BackGroundColor: {r: 0.09, g: 0.11, b: 0.07, a: 1}')
     if i == '100007': one(r'm_LocalRotation: .*', 'm_LocalRotation: '+quat(40,-28,0)); one(r'm_LocalEulerAnglesHint: .*', 'm_LocalEulerAnglesHint: {x: 40, y: -28, z: 0}')
     if i == '100008': one(r'^  m_Color: .*', '  m_Color: {r: 1, g: 0.94, b: 0.855, a: 1}'); one(r'^  m_Intensity: .*', '  m_Intensity: 1.15'); one(r'm_UseColorTemperature: .*', 'm_UseColorTemperature: 0')

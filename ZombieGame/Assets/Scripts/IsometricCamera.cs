@@ -3,7 +3,7 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// 斜め上から見下ろすカメラ。プレイヤーを追いかけ、ホイールでズームする。
+    /// 斜め上から見下ろすカメラ。プレイヤーを追いかけ、ホイールでズームする。タイトル画面では、プレイヤーに寄る。
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class IsometricCamera : MonoBehaviour
@@ -30,9 +30,19 @@ namespace ZombieGame
         [SerializeField] private float zoomStep = 1f;
         [SerializeField] private float zoomTime = 0.1f;
 
+        [Header("タイトル画面での見え方")]
+        [SerializeField] private float closeZoom = 1.4f;
+        [SerializeField, Range(10f, 90f)] private float closePitch = 17f;
+        [Tooltip("プレイヤーを、画面のまん中からどれだけ右に映すか。1で右の端")]
+        [SerializeField, Range(-1f, 1f)] private float closeSide = 0.45f;
+
+        /// <summary>プレイヤーに寄っている度合い。0ならいつもの見え方、1ならタイトル画面の見え方。</summary>
+        public float Closeness { get; set; }
+
         private Camera cam;
         private Vector3 focus;
         private Vector3 focusVelocity;
+        private float zoom;
         private float targetZoom;
         private float zoomVelocity;
 
@@ -40,7 +50,7 @@ namespace ZombieGame
         {
             cam = GetComponent<Camera>();
             cam.orthographic = true;
-            targetZoom = cam.orthographicSize;
+            zoom = targetZoom = cam.orthographicSize;
             focus = PlayerFocus();
             Place();
         }
@@ -48,9 +58,9 @@ namespace ZombieGame
         // プレイヤーが動き終わった後の位置を追うため、LateUpdateで動かす
         private void LateUpdate()
         {
-            targetZoom = Mathf.Clamp(targetZoom - GameInput.Zoom * zoomStep, minZoom, maxZoom);
-            cam.orthographicSize = Mathf.SmoothDamp(
-                cam.orthographicSize, targetZoom, ref zoomVelocity, zoomTime);
+            if (Closeness <= 0f) targetZoom = Mathf.Clamp(targetZoom - GameInput.Zoom * zoomStep, minZoom, maxZoom);
+            zoom = Mathf.SmoothDamp(zoom, targetZoom, ref zoomVelocity, zoomTime);
+            cam.orthographicSize = Mathf.Lerp(zoom, closeZoom, Closeness);
 
             focus = Vector3.SmoothDamp(focus, PlayerFocus(), ref focusVelocity, followTime);
             Place();
@@ -63,8 +73,10 @@ namespace ZombieGame
 
         private void Place()
         {
-            Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-            transform.SetPositionAndRotation(focus - rotation * Vector3.forward * distance, rotation);
+            Quaternion rotation = Quaternion.Euler(Mathf.Lerp(pitch, closePitch, Closeness), yaw, 0f);
+            float side = cam.orthographicSize * cam.aspect * closeSide * Closeness;
+            Vector3 offset = rotation * new Vector3(-side, 0f, -distance);
+            transform.SetPositionAndRotation(focus + offset, rotation);
         }
     }
 }
