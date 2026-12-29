@@ -70,8 +70,8 @@ LOUD = dict(StepGrass=-23, StepHard=-23, StepWood=-23, ClawSwing=-21, BatSwing=-
             ZombieAttack=-17, ZombieLeap=-15, ZombieHurt=-17, ZombieDeath=-15, ZombieMoan=-23, ManHurt=-17, WomanHurt=-17, ManDeath=-14, WomanDeath=-15, BodyFall=-19, BatDrop=-23, GunDrop=-22, Absorb=-24, AbsorbDone=-19, LevelUp=-15, Win=-16, GameOver=-18, Begin=-18,
             ZombieGargle=-17, SpitShot=-19, SpitHit=-15)
 def played(kind):
-    """ゲームで鳴らす大きさ。大きい音ほど控えめにして、乱闘で重なっても割れないようにする。足音の大きさは変えない。"""
-    return LOUD[kind]-.35*max(LOUD[kind]+23, 0)
+    """ゲームで鳴らす大きさ。大きい音ほど控えめにして、乱闘で重なっても割れないようにする。足音は、録音の半分くらいに聞こえるまで下げる。"""
+    return LOUD[kind]-.35*max(LOUD[kind]+23, 0)-(9 if kind.startswith('Step') else 0)
 # 打つ音や落ちる音は、響きが長く残ると唸りに聞こえるので、この時間 (秒) を過ぎたら小さくしていく
 SHORT = dict(ClawHit=.09, BatHit=.08, PunchHit=.07, LeapLand=.13, BodyFall=.13, StepGrass=.1, StepHard=.12, StepWood=.12, GunShot=.2)
 VOICE = ('Zombie', 'Man', 'Woman')

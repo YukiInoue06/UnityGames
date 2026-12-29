@@ -163,6 +163,7 @@ for n, k, looks in SKIN:
 
 # ---- 陰影の計算 (シェーダー) と素材 ----
 meta('Shaders', 'DefaultImporter', folder=True)
+meta('Shaders/Sight.hlsl', 'ShaderIncludeImporter')
 for n in ('Town','Foliage','Glow'): meta(f'Shaders/{n}.shader', 'ShaderImporter', '  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n')
 for p in (A/'Materials').iterdir(): p.unlink()
 base = subprocess.run(['git','-C',REPO,'show','8d84162:ZombieGame/Assets/Materials/Jacket.mat'], capture_output=True, text=True, check=True).stdout; tref = lambda n: f'{{fileID: 2800000, guid: {guid(n+".png")}, type: 3}}' if n else '{fileID: 0}'
@@ -287,7 +288,7 @@ def instance(i, tr, pre, name, x, z, ry, father):
     mods = [(g, 'm_Name', name)]+[(t, 'm_LocalPosition.'+a, f(v)) for a, v in zip('xyz', (x, 0, z))]+[(t, 'm_LocalRotation.'+a, v) for a, v in zip('xyzw', Q)]+[(t, 'm_LocalEulerAnglesHint.'+a, f(v)) for a, v in zip('xyz', (0, ry, 0))]
     return f'--- !u!1001 &{i}\nPrefabInstance:\n  m_ObjectHideFlags: 0\n  serializedVersion: 2\n  m_Modification:\n    serializedVersion: 3\n    m_TransformParent: {{fileID: {father}}}\n    m_Modifications:\n'+''.join(f'    - target: {ref(k)}\n      propertyPath: {p}\n      value: {v}\n      objectReference: {{fileID: 0}}\n' for k, p, v in mods)+f'    m_RemovedComponents: []\n    m_RemovedGameObjects: []\n    m_AddedGameObjects: []\n    m_AddedComponents: []\n  m_SourcePrefab: {{fileID: 100100000, guid: {guid(pre+".prefab")}, type: 3}}\n--- !u!4 &{tr} stripped\nTransform:\n  m_CorrespondingSourceObject: {ref(t)}\n  m_PrefabInstance: {{fileID: {i}}}\n  m_PrefabAsset: {{fileID: 0}}\n'
 EXTRA = ('sight',)
-def player_extra(ids, g): return mono(ids('sight'), g, guid('PlayerSight.cs'), '')
+def player_extra(ids, g): return mono(ids('sight'), g, guid('PlayerSight.cs'), fields(town=r1(100028)))
 crowds = []
 for name, spots in (('Humans', L.HUMANS), ('Zombies', L.ZOMBIES)):
     gi, ti = new(), new(); crowds.append(ti); ks = [(new(), new()) for _ in spots]; out += [gobj(gi, name, [ti]), trans(ti, gi, (0,0,0), (0,0,0), [q for _, q in ks], 0)]+[instance(a, b, pre, f'{re.sub("(?<=[a-z])(?=[A-Z])", " ", pre)} {n+1}', *p, ti) for n, ((a, b), (pre, *p)) in enumerate(zip(ks, spots))]

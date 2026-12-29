@@ -35,6 +35,7 @@ namespace ZombieGame
         [SerializeField] private Texture2D logo;
 
         private Npc[] npcs;
+        private PlayerSight sight;
         private Texture2D shade;
         private LobbyButton start;
         private LobbyButton options;
@@ -69,8 +70,9 @@ namespace ZombieGame
 
             // 始まるまで、だれも動かない。町の全員が、立ったまま待つ
             npcs = FindObjectsByType<Npc>();
+            sight = player.GetComponent<PlayerSight>();
             SetPlaying(false);
-            view.Closeness = 1f;
+            ComeClose(1f);
             shade = GuiShape.Create(128, Shade, 1f);
 
             const float startAspect = MenuWidth / 14f;
@@ -105,7 +107,7 @@ namespace ZombieGame
             }
 
             float time = Time.time - beginTime;
-            view.Closeness = 1f - Mathf.SmoothStep(0f, 1f, time / BeginTime);
+            ComeClose(1f - Mathf.SmoothStep(0f, 1f, time / BeginTime));
             if (!sounded && time >= SoundDelay)
             {
                 sounded = true;
@@ -147,6 +149,13 @@ namespace ZombieGame
         {
             GameOptions.Volume = value;
             SoundPlayer.Play(SoundKind.ZombieHurt);
+        }
+
+        // カメラをプレイヤーに寄せる。寄っている間は、見えない所も暗くしない
+        private void ComeClose(float closeness)
+        {
+            view.Closeness = closeness;
+            sight.Darkness = 1f - closeness;
         }
 
         private void SetPlaying(bool playing)

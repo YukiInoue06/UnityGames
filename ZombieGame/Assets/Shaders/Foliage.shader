@@ -56,6 +56,7 @@ Shader "Zombie Game/Foliage"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Sight.hlsl"
 
             struct Varyings
             {
@@ -87,7 +88,7 @@ Shader "Zombie Game/Foliage"
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(input.positionWS), input.positionWS, half4(1, 1, 1, 1));
                 half3 sunlight = sun.color * (sun.shadowAttenuation * saturate(dot(normalize(input.normalWS), sun.direction)));
-                return half4(leaf.rgb * input.tint * (input.ambient + sunlight), alpha);
+                return half4(leaf.rgb * input.tint * (input.ambient + sunlight) * SightAt(input.positionWS, 0), alpha);
             }
             ENDHLSL
         }
