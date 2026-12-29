@@ -3,7 +3,7 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// 1人が立てる音を鳴らす。足音、攻撃、攻撃を受けた音、声、倒れる音、落とした武器の音。
+    /// 1人が立てる音を鳴らす。足音、攻撃、攻撃を受けた音、声、吸い取る音、倒れる音、落とした武器の音。
     /// ほかの者の音が聞こえる距離は、NoiseMakerが画面に出す距離とそろえる。画面で分からないことは、音でも教えない。
     /// </summary>
     [RequireComponent(typeof(Health), typeof(MeleeAttack))]
@@ -16,8 +16,10 @@ namespace ZombieGame
         private const float VoiceInterval = 0.5f;
         // 殴るたびに毎回うなると耳障りなので、プレイヤーは、ときどきにする
         private const float PlayerGrowlChance = 0.35f;
-        // うろついているゾンビのうなり声が聞こえる距離 (m)。画面に見えている者だけ
+        // うろついているゾンビのうなり声と、吸い取る音が聞こえる距離 (m)。画面に見えている者だけ
         private const float MoanRange = 9f;
+        // ほかのゾンビのレベルが上がったときは、自分と聞き分けられるように、低く鳴らす
+        private const float RivalChimePitch = 0.7f;
         private const float FallRange = 14f;
         // 弾がはじけた音が聞こえる距離 (m)
         private const float SplashRange = 16f;
@@ -40,6 +42,8 @@ namespace ZombieGame
         private LeapAttack leap;  // 飛びつけない者はnull
         private SpitAttack spit;  // 弾を吐けない者はnull
         private GunAttack gun;    // 銃を持たない者はnull
+        private Absorber absorber; // 吸い取れない者はnull
+        private ZombieLevel level;
         private NoiseMaker noise; // プレイヤーはnull
         private bool isWoman;
         private float voicePitch;
@@ -52,6 +56,8 @@ namespace ZombieGame
         private float noticedSpit = float.NegativeInfinity;
         private float noticedSpitShot = float.NegativeInfinity;
         private float noticedSplash = float.NegativeInfinity;
+        private int noticedMeals;
+        private int noticedLevel = 1;
         private float noticedAim = float.NegativeInfinity;
         private float noticedShot = float.NegativeInfinity;
         private int leapStage; // 0=かがんでいる、1=飛んでいる、2=着地した
@@ -70,6 +76,8 @@ namespace ZombieGame
             leap = GetComponent<LeapAttack>();
             spit = GetComponent<SpitAttack>();
             gun = GetComponent<GunAttack>();
+            absorber = GetComponent<Absorber>();
+            level = GetComponent<ZombieLevel>();
             noise = GetComponent<NoiseMaker>();
         }
 
@@ -99,6 +107,7 @@ namespace ZombieGame
             if (leap != null) Leap();
             if (spit != null) Spit();
             if (gun != null) Shoot();
+            if (absorber != null) Absorb();
             if (!IsPlayer && health.Team == Team.Zombie) Moan();
         }
 
@@ -181,6 +190,21 @@ namespace ZombieGame
             if (reloaded || Time.time - noticedShot < ReloadDelay) return;
             reloaded = true;
             Play(SoundKind.GunReload, AttackRange);
+        }
+
+        private void Absorb()
+        {
+            float pitch = IsPlayer ? 1f : RivalChimePitch;
+            if (absorber.IsDraining && !health.IsHidden) SoundPlayer.KeepAbsorbing(transform.position, MoanRange);
+            if (absorber.Count > noticedMeals)
+            {
+                noticedMeals = absorber.Count;
+                if (!health.IsHidden) SoundPlayer.Play(SoundKind.AbsorbDone, transform.position, MoanRange, 1f, pitch);
+            }
+
+            if (level.Level == noticedLevel) return;
+            noticedLevel = level.Level;
+            if (!health.IsHidden) SoundPlayer.Play(SoundKind.LevelUp, transform.position, MoanRange, 1f, pitch);
         }
 
         private void Moan()

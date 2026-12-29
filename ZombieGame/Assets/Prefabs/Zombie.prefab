@@ -24,6 +24,8 @@ GameObject:
   - component: {fileID: 532537885052934716}
   - component: {fileID: 63510240226048874}
   - component: {fileID: 481752772643538362}
+  - component: {fileID: 870356367695568435}
+  - component: {fileID: 715256787527589162}
   m_Layer: 2
   m_Name: Zombie
   m_TagString: Untagged
@@ -146,6 +148,9 @@ MonoBehaviour:
   leapDistance: 2.2
   spitDistance: 3
   spitDelay: 3
+  foodDistance: 8
+  safeDistance: 4.5
+  alarmDistance: 3
   body: {fileID: 275753619941542063}
 --- !u!114 &275753619941542063
 MonoBehaviour:
@@ -200,7 +205,7 @@ MonoBehaviour:
   range: 1.2
   windup: 0.7
   duration: 1.4
-  damage: 15
+  damage: 34
 --- !u!114 &858393347005911453
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -269,7 +274,7 @@ MonoBehaviour:
   recovery: 0.55
   speed: 9.5
   lead: 0
-  power: 1
+  power: 0.75
   cooldown: 8
   head: {fileID: 177151464774898869}
   effect: {fileID: 63510240226048874}
@@ -300,6 +305,39 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   delay: 4
   speed: 5
+--- !u!114 &870356367695568435
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 849162754939174053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7be1ed5c0a197c79d98f1379fcaec172, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  firstGoal: 10
+  goalStep: 10
+  healthGain: 20
+  damageGain: 16
+  speedGain: 0.05
+--- !u!114 &715256787527589162
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 849162754939174053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0068fe57c5ae0051f6848e9435b23b5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  body: {fileID: 275753619941542063}
+  chest: {fileID: 255318501707502809}
+  range: 2.3
+  duration: 1.6
 --- !u!114 &886923266429278917
 MonoBehaviour:
   m_ObjectHideFlags: 0

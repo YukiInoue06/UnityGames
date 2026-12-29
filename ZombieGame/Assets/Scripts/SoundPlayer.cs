@@ -71,6 +71,7 @@ namespace ZombieGame
         private float[] lastVolumes;
         private AudioSource absorb;
         private float absorbUntil = float.NegativeInfinity;
+        private float absorbLoudness;
 
         private void Awake()
         {
@@ -101,20 +102,18 @@ namespace ZombieGame
 
         private void Update()
         {
-            float wanted = Time.time < absorbUntil ? table[(int)SoundKind.Absorb].volume : 0f;
+            float wanted = Time.time < absorbUntil ? table[(int)SoundKind.Absorb].volume * absorbLoudness : 0f;
             if (wanted > 0f && !absorb.isPlaying) absorb.Play();
             absorb.volume = Mathf.MoveTowards(absorb.volume, wanted, Time.deltaTime / AbsorbFade);
             if (absorb.volume <= 0f && absorb.isPlaying) absorb.Stop();
+            absorbLoudness = 0f; // 次のコマまでに吸っている者の中で、いちばん大きく聞こえるものを使う
         }
 
         /// <summary>positionで鳴った音を鳴らす。range (m) より遠ければ聞こえない。</summary>
         public static void Play(SoundKind kind, Vector3 position, float range, float volume = 1f, float pitch = 1f)
         {
             if (current == null) return;
-            Vector3 offset = position - current.listener.position;
-            offset.y = 0f;
-            float loudness = Mathf.Clamp01(1f - offset.magnitude / range);
-            current.Play(kind, offset, volume * Mathf.Pow(loudness, 1.5f), pitch);
+            current.Play(kind, current.OffsetTo(position), volume * current.LoudnessAt(position, range), pitch);
         }
 
         /// <summary>プレイヤー自身が立てた音や、合図の音を鳴らす。</summary>
@@ -123,10 +122,40 @@ namespace ZombieGame
             if (current != null) current.Play(kind, Vector3.zero, volume, pitch);
         }
 
-        /// <summary>吸い取っている間は毎フレーム呼ぶ。呼ばなくなると、すぐに消える。</summary>
-        public static void KeepAbsorbing()
+        /// <summary>positionで吸い取っている間は毎フレーム呼ぶ。呼ばなくなると、すぐに消える。</summary>
+        public static void KeepAbsorbing(Vector3 position, float range)
         {
-            if (current != null) current.absorbUntil = Time.time + 0.1f;
+            if (current == null) return;
+            float loudness = current.LoudnessAt(position, range);
+            if (loudness <= current.absorbLoudness) return;
+            current.absorbLoudness = loudness;
+            current.absorbUntil = Time.time + 0.1f;
+            Place(current.absorb, current.SideOf(current.OffsetTo(position)));
+        }
+
+        private Vector3 OffsetTo(Vector3 position)
+        {
+            Vector3 offset = position - listener.position;
+            offset.y = 0f;
+            return offset;
+        }
+
+        // 遠いほど小さい。range (m) より遠ければ0
+        private float LoudnessAt(Vector3 position, float range)
+        {
+            return Mathf.Pow(Mathf.Clamp01(1f - OffsetTo(position).magnitude / range), 1.5f);
+        }
+
+        // カメラから見た左右だけを使う。遠さは、音の大きさで表す
+        private float SideOf(Vector3 offset)
+        {
+            float side = transform.InverseTransformDirection(offset).x / (offset.magnitude + NearDistance);
+            return Mathf.Clamp(side, -MaxSide, MaxSide);
+        }
+
+        private static void Place(AudioSource source, float side)
+        {
+            source.transform.localPosition = new Vector3(side, 0f, Mathf.Sqrt(1f - side * side));
         }
 
         /// <summary>positionの地面を踏んだときの足音。</summary>
@@ -165,12 +194,8 @@ namespace ZombieGame
                 lastClips[index] = (lastClips[index] + Random.Range(1, sound.clips.Length)) % sound.clips.Length;
             AudioClip clip = sound.clips[lastClips[index]];
 
-            // カメラから見た左右だけを使う。遠さは、音の大きさで表す
-            float side = transform.InverseTransformDirection(offset).x / (offset.magnitude + NearDistance);
-            side = Mathf.Clamp(side, -MaxSide, MaxSide);
-
             AudioSource source = voice.Source;
-            source.transform.localPosition = new Vector3(side, 0f, Mathf.Sqrt(1f - side * side));
+            Place(source, SideOf(offset));
             source.clip = clip;
             source.volume = volume;
             source.pitch = pitch;

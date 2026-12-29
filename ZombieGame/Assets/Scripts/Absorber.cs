@@ -4,9 +4,9 @@ namespace ZombieGame
 {
     /// <summary>
     /// 倒れた人間のそばで立ち止まると、歩み寄って吸い取り、経験値にする。だれが倒した人間でもよい。
-    /// 動く、殴る、殴られると中断する。
+    /// 動く、殴る、殴られると中断する。いつ吸うかは、持ち主が決める。
     /// </summary>
-    [RequireComponent(typeof(Health), typeof(PlayerLevel), typeof(GlowEffect))]
+    [RequireComponent(typeof(Health), typeof(ZombieLevel), typeof(GlowEffect))]
     public class Absorber : MonoBehaviour
     {
         // 殴られてから、また吸い始められるまでの時間
@@ -30,7 +30,7 @@ namespace ZombieGame
         [SerializeField] private float duration = 1.6f;
 
         private Health health;
-        private PlayerLevel level;
+        private ZombieLevel level;
         private GlowEffect glow;
         private float glowsToEmit;
         private float restUntil;
@@ -48,7 +48,7 @@ namespace ZombieGame
         private void Awake()
         {
             health = GetComponent<Health>();
-            level = GetComponent<PlayerLevel>();
+            level = GetComponent<ZombieLevel>();
             glow = GetComponent<GlowEffect>();
         }
 
@@ -68,7 +68,6 @@ namespace ZombieGame
             body.AbsorbProgress = IsDraining ? Target.Drained : -1f;
             if (!IsDraining) return;
 
-            SoundPlayer.KeepAbsorbing();
             Target.Drain(Time.deltaTime / duration);
             EmitGlow();
             if (Target.Drained >= 1f) Finish();
@@ -87,6 +86,10 @@ namespace ZombieGame
         {
             return OffsetToTarget().magnitude - ReachDistance;
         }
+
+        /// <summary>両手がちょうど届く所まで歩み寄る速さ (m/秒)。近すぎるときはマイナスで、かがみ込みながら少し下がる。</summary>
+        public float ApproachSpeed =>
+            IsDraining && Target.Drained > 0.25f ? 0f : Mathf.Clamp(DistanceToReach() * 6f, -1.2f, 2.5f);
 
         // 吸い始めた体を優先し、なければいちばん近い体を選ぶ
         private HumanRemains FindRemains()
@@ -126,6 +129,7 @@ namespace ZombieGame
 
         private void EmitGlow()
         {
+            if (health.IsHidden) return; // 隠れている者の居場所が、光で分からないようにする
             glowsToEmit += GlowsPerSecond * Time.deltaTime;
             for (; glowsToEmit >= 1f; glowsToEmit--) glow.Pull(Target.RandomPoint(), chest);
         }
@@ -134,15 +138,12 @@ namespace ZombieGame
         {
             Count++;
             restUntil = Time.time + RestTime;
-            glow.Burst(Target.Center);
-            SoundPlayer.Play(SoundKind.AbsorbDone);
+            if (!health.IsHidden) glow.Burst(Target.Center);
             int experience = Target.Experience;
             Target.Vanish();
             Target = null;
             IsDraining = false;
-            if (!level.Gain(experience)) return;
-            glow.LevelUp(transform);
-            SoundPlayer.Play(SoundKind.LevelUp);
+            if (level.Gain(experience) && !health.IsHidden) glow.LevelUp(transform);
         }
     }
 }

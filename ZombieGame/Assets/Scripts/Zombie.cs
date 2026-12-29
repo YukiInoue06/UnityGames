@@ -6,9 +6,15 @@ namespace ZombieGame
     /// <summary>
     /// 自分で動くゾンビ。最後の1体になろうとして、人間もほかのゾンビもプレイヤーも、目に入った相手から襲う。
     /// 見失うと、最後に見た場所まで行く。だれも見えないときは、ときどきほかのゾンビの居場所をかぎつけて向かう。
+    /// 敵が近くにいない間に、倒れた人間を吸い取って強くなる。体の強さは、プレイヤーと同じ部品と数値で決まる。
     /// </summary>
+    [RequireComponent(typeof(Absorber), typeof(ZombieLevel))]
     public class Zombie : Npc
     {
+        // 倒れた体に向かい始めてから、この時間 (秒) で吸い始められなければ、たどり着けないとみなす
+        private const float FoodPatience = 7f;
+        private const float FoodLookInterval = 0.3f;
+
         [Header("追いかける")]
         [Tooltip("人間の逃げ足より遅くしておく。飛びつけば追いつける")]
         [SerializeField] private float chaseSpeed = 2.6f;
@@ -34,6 +40,20 @@ namespace ZombieGame
         [Tooltip("吐けるようになってから、実際に吐くまで、いちばん長くて何秒待つか。何体もが一斉に吐かないようにする")]
         [SerializeField] private float spitDelay = 3f;
 
+        [Header("人間を吸い取る")]
+        [Tooltip("倒れた人間に気づく距離 (m)")]
+        [SerializeField] private float foodDistance = 8f;
+        [Tooltip("敵がこれより近くにいる間は、吸い取りに行かない (m)")]
+        [SerializeField] private float safeDistance = 4.5f;
+        [Tooltip("吸い取っている間に、敵がこれより近づいたら、やめて戦う (m)")]
+        [SerializeField] private float alarmDistance = 3f;
+
+        private Absorber absorber;
+        private ZombieLevel level;
+        private HumanRemains food;    // 吸い取りに向かっている体。いなければnull
+        private HumanRemains refused; // たどり着けず、あきらめた体
+        private float foodTime;       // 向かい始めた時刻
+        private float nextFoodLookTime;
         private Health target;
         private Vector3 lastSeenPosition;
         private float lastSeenTime;
@@ -47,11 +67,23 @@ namespace ZombieGame
         {
             lastSmellTime = Time.time;
             patience = Random.Range(0.3f, 1.3f);
+            absorber = GetComponent<Absorber>();
+            level = GetComponent<ZombieLevel>();
+        }
+
+        private float ChaseSpeed => chaseSpeed * level.SpeedRate;
+
+        protected override void OnInterrupted()
+        {
+            absorber.Tick(false);
+            food = null;
         }
 
         protected override Health Think()
         {
             Health seen = FindTarget();
+            if (Eat(seen)) return null;
+
             if (seen != null)
             {
                 // 出会い頭には吐かない
@@ -71,7 +103,7 @@ namespace ZombieGame
                     Spit.Begin(seen, Self.OffsetTo(seen));
                     nextSpitTime = Time.time + Spit.Wait + Random.value * spitDelay;
                 }
-                else MoveTo(lastSeenPosition, chaseSpeed);
+                else MoveTo(lastSeenPosition, ChaseSpeed);
                 return target;
             }
 
@@ -82,7 +114,7 @@ namespace ZombieGame
             }
 
             // 攻撃で足を止めた後に見失ったときは、最後に見た場所へ歩き直す
-            if (!Agent.pathPending && !Agent.hasPath && !HasReachedLastSeen()) MoveTo(lastSeenPosition, chaseSpeed);
+            if (!Agent.pathPending && !Agent.hasPath && !HasReachedLastSeen()) MoveTo(lastSeenPosition, ChaseSpeed);
 
             if (target.IsDead || HasReachedLastSeen() || Time.time - lastSeenTime > memoryTime)
             {
@@ -91,6 +123,67 @@ namespace ZombieGame
             }
 
             return target;
+        }
+
+        // 倒れた人間がいれば、吸い取りに行く。いないか、敵が近ければfalse
+        private bool Eat(Health seen)
+        {
+            bool safe = IsSafe(seen);
+            absorber.Tick(safe);
+            if (absorber.Target != null)
+            {
+                Vector3 offset = absorber.OffsetToTarget();
+                Stop();
+                Face(offset);
+                Agent.Move(Self.StepAroundBodies(offset.normalized * (absorber.ApproachSpeed * Time.deltaTime)));
+                return true;
+            }
+
+            if (safe) LookForFood();
+            else food = null;
+            if (food == null) return false;
+
+            MoveTo(food.Center, ChaseSpeed);
+            return true;
+        }
+
+        private bool IsSafe(Health seen)
+        {
+            Health attacker = Self.LastAttacker;
+            if (attacker != null && !attacker.IsDead && Time.time - Self.LastHitTime < angerTime) return false;
+
+            return seen == null || Self.DistanceTo(seen) > (absorber.IsDraining ? alarmDistance : safeDistance);
+        }
+
+        private void LookForFood()
+        {
+            if (food != null && Time.time - foodTime > FoodPatience) refused = food;
+            if (food != null && food != refused && food.isActiveAndEnabled) return;
+
+            food = null;
+            if (Time.time < nextFoodLookTime) return;
+            nextFoodLookTime = Time.time + FoodLookInterval;
+            food = FindNearestFood();
+            foodTime = Time.time;
+        }
+
+        private HumanRemains FindNearestFood()
+        {
+            HumanRemains nearest = null;
+            float nearestDistance = foodDistance;
+            Vector3 eye = transform.position + Vector3.up * EyeHeight;
+            for (int i = 0; i < HumanRemains.All.Count; i++)
+            {
+                HumanRemains remains = HumanRemains.All[i];
+                if (!remains.IsReady || remains == refused) continue;
+
+                float distance = (remains.Center - transform.position).magnitude;
+                if (distance >= nearestDistance || Physics.Linecast(eye, remains.Center + Vector3.up * 0.3f)) continue;
+                nearest = remains;
+                nearestDistance = distance;
+            }
+
+            return nearest;
         }
 
         private Health FindTarget()

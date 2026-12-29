@@ -2,9 +2,12 @@ using UnityEngine;
 
 namespace ZombieGame
 {
-    /// <summary>プレイヤーの経験値とレベル。レベルが上がると、最大体力、攻撃力、速さが上がる。</summary>
+    /// <summary>
+    /// ゾンビの経験値とレベル。レベルが上がると、最大体力、攻撃力、速さが上がる。
+    /// プレイヤーもほかのゾンビも、同じように強くなる。
+    /// </summary>
     [RequireComponent(typeof(Health), typeof(MeleeAttack))]
-    public class PlayerLevel : MonoBehaviour
+    public class ZombieLevel : MonoBehaviour
     {
         [Header("必要な経験値")]
         [Tooltip("レベル2になるのに必要な量")]
@@ -29,6 +32,9 @@ namespace ZombieGame
         /// <summary>最後にもらった経験値と、その時刻。</summary>
         public int LastGain { get; private set; }
         public float LastGainTime { get; private set; } = float.NegativeInfinity;
+
+        /// <summary>歩きと走りの速さが、レベル1の何倍か。</summary>
+        public float SpeedRate { get; private set; } = 1f;
 
         public float LastLevelUpTime { get; private set; } = float.NegativeInfinity;
 
@@ -61,7 +67,7 @@ namespace ZombieGame
             LastLevelUpTime = Time.time;
             GetComponent<Health>().RaiseMax(healthGain);
             GetComponent<MeleeAttack>().RaiseDamage(damageGain);
-            GetComponent<PlayerController>().RaiseSpeed(1f + speedGain);
+            SpeedRate *= 1f + speedGain;
         }
     }
 }

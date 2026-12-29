@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ZombieGame
 {
-    /// <summary>倒れた人間の体。プレイヤーに吸い取られると、黒ずんでしぼみ、最後は消える。</summary>
+    /// <summary>倒れた人間の体。ゾンビに吸い取られると、黒ずんでしぼみ、最後は消える。</summary>
     [RequireComponent(typeof(Health))]
     public class HumanRemains : MonoBehaviour
     {

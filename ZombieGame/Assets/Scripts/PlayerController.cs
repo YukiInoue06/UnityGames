@@ -48,6 +48,7 @@ namespace ZombieGame
         private LeapAttack leap;
         private SpitAttack spit;
         private Absorber absorber;
+        private ZombieLevel level;
         private Vector3 horizontalVelocity;
         private float verticalSpeed;
         private float leapUntil = float.NegativeInfinity;
@@ -61,15 +62,10 @@ namespace ZombieGame
             leap = GetComponent<LeapAttack>();
             spit = GetComponent<SpitAttack>();
             absorber = GetComponent<Absorber>();
+            level = GetComponent<ZombieLevel>();
             // ほかの者の体に触れると、段差とまちがえて上に登り、柵も越えてしまう。体どうしは自分でよける
             controller.excludeLayers = 1 << gameObject.layer;
             if (viewCamera == null) viewCamera = Camera.main;
-        }
-
-        public void RaiseSpeed(float ratio)
-        {
-            walkSpeed *= ratio;
-            runSpeed *= ratio;
         }
 
         private void Update()
@@ -107,9 +103,11 @@ namespace ZombieGame
 
             bool running = GameInput.Run && moveDirection != Vector3.zero;
             body.Focus = FindTarget(); // 近くの獲物に顔を向け、だれをねらっているか分かるようにする
-            Move(moveDirection * (running ? runSpeed : walkSpeed));
+            Move(moveDirection * (running ? runSpeed * level.SpeedRate : WalkSpeed));
             Turn(moveDirection);
         }
+
+        private float WalkSpeed => walkSpeed * level.SpeedRate;
 
         private bool IsAttacking => attack.IsActive || leap.IsActive || spit.IsActive;
 
@@ -147,7 +145,7 @@ namespace ZombieGame
         private void ContinueSpit(Vector3 moveDirection)
         {
             spit.Tick();
-            Move(moveDirection * walkSpeed);
+            Move(moveDirection * WalkSpeed);
             Turn(spit.Direction);
             body.Focus = null; // 顔を向けると、のけぞる動きが見えなくなる
         }
@@ -157,7 +155,7 @@ namespace ZombieGame
             // 空振りになりそうなら、振り下ろすまでの間に近づいた相手をねらい直す
             if (attack.IsWindingUp && attack.Target == null) attack.Target = FindTarget();
 
-            Vector3 velocity = moveDirection * walkSpeed;
+            Vector3 velocity = moveDirection * WalkSpeed;
             if (attack.IsWindingUp && attack.Target != null)
             {
                 Vector3 offset = health.OffsetTo(attack.Target);
@@ -175,9 +173,7 @@ namespace ZombieGame
         private void ApproachRemains()
         {
             Vector3 offset = absorber.OffsetToTarget();
-            float speed = Mathf.Clamp(absorber.DistanceToReach() * 6f, -1.2f, walkSpeed);
-            bool settled = absorber.IsDraining && absorber.Target.Drained > 0.25f;
-            Move(settled ? Vector3.zero : offset.normalized * speed);
+            Move(offset.normalized * absorber.ApproachSpeed);
             Turn(offset);
             body.Focus = null;
         }

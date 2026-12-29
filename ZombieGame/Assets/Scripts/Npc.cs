@@ -10,7 +10,7 @@ namespace ZombieGame
     [RequireComponent(typeof(NavMeshAgent), typeof(Health), typeof(MeleeAttack))]
     public abstract class Npc : MonoBehaviour
     {
-        private const float EyeHeight = 1.5f;
+        protected const float EyeHeight = 1.5f;
         private const float ChestHeight = 1.1f;
         private const float StaggerTime = 0.35f;
         // 人数が多いと、毎フレーム全員を見比べるのは重い。まわりを見回すのは、この間隔 (秒) ごとにする
@@ -77,6 +77,7 @@ namespace ZombieGame
             bool shooting = Gun != null && Gun.IsActive;
             bool busy = Attack.IsActive || leaping || spitting || shooting;
             body.IsStaggering = !busy && Time.time - Self.LastHitTime < StaggerTime;
+            if (busy || body.IsStaggering) OnInterrupted();
             if (leaping) ContinueLeap();
             else if (spitting) ContinueSpit();
             else if (shooting) ContinueShot();
@@ -90,6 +91,9 @@ namespace ZombieGame
 
         /// <summary>攻撃中でも、よろけている間でもないときの行動。気にしている相手を返す。いなければnull。</summary>
         protected abstract Health Think();
+
+        /// <summary>攻撃中か、よろけていて、Thinkを呼べないときに、代わりに呼ばれる。</summary>
+        protected virtual void OnInterrupted() { }
 
         private void ContinueAttack()
         {
@@ -216,7 +220,7 @@ namespace ZombieGame
             Face(Self.OffsetTo(other));
         }
 
-        private void Face(Vector3 direction)
+        protected void Face(Vector3 direction)
         {
             if (direction.sqrMagnitude < 0.01f) return;
             transform.rotation = Quaternion.RotateTowards(
