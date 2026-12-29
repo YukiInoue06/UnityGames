@@ -104,7 +104,7 @@ namespace ZombieGame
         {
             float wanted = Time.time < absorbUntil ? table[(int)SoundKind.Absorb].volume * absorbLoudness : 0f;
             if (wanted > 0f && !absorb.isPlaying) absorb.Play();
-            absorb.volume = Mathf.MoveTowards(absorb.volume, wanted, Time.deltaTime / AbsorbFade);
+            absorb.volume = Mathf.MoveTowards(absorb.volume, wanted * GameOptions.Loudness, Time.deltaTime / AbsorbFade);
             if (absorb.volume <= 0f && absorb.isPlaying) absorb.Stop();
             absorbLoudness = 0f; // 次のコマまでに吸っている者の中で、いちばん大きく聞こえるものを使う
         }
@@ -182,7 +182,7 @@ namespace ZombieGame
             int index = (int)kind;
             Sound sound = table[index];
             volume *= sound.volume;
-            if (volume < Faintest) return;
+            if (volume < Faintest || GameOptions.Volume == 0) return;
             if (Time.time - lastTimes[index] < SameTime && volume <= lastVolumes[index]) return;
             Voice voice = FindVoice(volume);
             if (voice == null) return;
@@ -197,7 +197,7 @@ namespace ZombieGame
             AudioSource source = voice.Source;
             Place(source, SideOf(offset));
             source.clip = clip;
-            source.volume = volume;
+            source.volume = volume * GameOptions.Loudness;
             source.pitch = pitch;
             source.Play();
             voice.Volume = volume;

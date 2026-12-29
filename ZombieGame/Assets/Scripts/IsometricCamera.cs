@@ -3,7 +3,7 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// 斜め上から見下ろすカメラ。プレイヤーを追いかけ、ホイールでズームする。タイトル画面では、プレイヤーに寄る。
+    /// 斜め上から見下ろすカメラ。プレイヤーを追いかけ、ホイールでズームする。タイトルとロビーでは、プレイヤーに寄る。
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class IsometricCamera : MonoBehaviour
@@ -30,13 +30,13 @@ namespace ZombieGame
         [SerializeField] private float zoomStep = 1f;
         [SerializeField] private float zoomTime = 0.1f;
 
-        [Header("タイトル画面での見え方")]
+        [Header("タイトルとロビーでの見え方")]
         [SerializeField] private float closeZoom = 1.4f;
         [SerializeField, Range(10f, 90f)] private float closePitch = 17f;
         [Tooltip("プレイヤーを、画面のまん中からどれだけ右に映すか。1で右の端")]
         [SerializeField, Range(-1f, 1f)] private float closeSide = 0.45f;
 
-        /// <summary>プレイヤーに寄っている度合い。0ならいつもの見え方、1ならタイトル画面の見え方。</summary>
+        /// <summary>プレイヤーに寄っている度合い。0ならいつもの見え方、1ならロビーの見え方。</summary>
         public float Closeness { get; set; }
 
         private Camera cam;

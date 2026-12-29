@@ -59,6 +59,15 @@ namespace ZombieGame
         /// <summary>画面のどこかに新しく指が触れた瞬間だけtrue。</summary>
         public static bool Tapped { get; private set; }
 
+        /// <summary>メニューを押す指が触れた瞬間だけtrue。</summary>
+        public static bool PointerPressed { get; private set; }
+
+        /// <summary>メニューを押す指が触れている間はtrue。最後に触れた指を、離すまで追う。</summary>
+        public static bool Pointing { get; private set; }
+
+        /// <summary>メニューを押す指の位置。下の端が0の、画面の座標。離した後も残る。</summary>
+        public static Vector2 PointerPosition { get; private set; }
+
         private class Stick
         {
             public bool Held;
@@ -73,6 +82,8 @@ namespace ZombieGame
         private int attackTouchId;
         private int leapTouchId;
         private int spitTouchId;
+        private int pointerTouchId;
+        private bool pointerLifted; // メニューを押していた指が、この回に離れた
         private Texture2D disc;
         private Texture2D claw;
         private Texture2D pounce;
@@ -93,7 +104,7 @@ namespace ZombieGame
         {
             Move = Vector2.zero;
             Zoom = 0f;
-            Attack = Leap = Spit = Tapped = Touched = Lifted = Hidden = false;
+            Attack = Leap = Spit = Tapped = Touched = Lifted = PointerPressed = Pointing = Hidden = false;
             LeapCharge = SpitCharge = 1f;
             lastTouchTime = float.NegativeInfinity;
             DontDestroyOnLoad(new GameObject(nameof(TouchControls), typeof(TouchControls)));
@@ -112,10 +123,10 @@ namespace ZombieGame
         private void Update()
         {
             Zoom = 0f;
-            Tapped = Touched = Lifted = false;
+            Tapped = Touched = Lifted = PointerPressed = false;
             if (Touchscreen.current == null)
             {
-                moveStick.Held = Attack = Leap = Spit = false;
+                moveStick.Held = Attack = Leap = Spit = Pointing = false;
             }
             else
             {
@@ -124,6 +135,7 @@ namespace ZombieGame
                 Attack = Attack && IsHeld(attackTouchId);
                 Leap = Leap && IsHeld(leapTouchId);
                 Spit = Spit && IsHeld(spitTouchId);
+                FollowPointer();
                 foreach (TouchControl touch in Touchscreen.current.touches)
                 {
                     if (touch.press.isPressed)
@@ -150,6 +162,21 @@ namespace ZombieGame
             return false;
         }
 
+        private void FollowPointer()
+        {
+            pointerLifted = false;
+            if (!Pointing) return;
+            Pointing = false;
+            foreach (TouchControl touch in Touchscreen.current.touches)
+            {
+                if (touch.touchId.ReadValue() != pointerTouchId) continue;
+                Pointing = touch.press.isPressed;
+                PointerPosition = touch.position.ReadValue();
+            }
+
+            pointerLifted = !Pointing;
+        }
+
         private static void Follow(Stick stick)
         {
             if (!stick.Held) return;
@@ -168,6 +195,14 @@ namespace ZombieGame
             Visible = true;
             Tapped = true;
             Vector2 position = touch.startPosition.ReadValue();
+            if (!pointerLifted) // 離したのと同時に別の指が触れても、離したことが消えないようにする
+            {
+                PointerPressed = Pointing = true;
+                PointerPosition = position;
+                pointerTouchId = touch.touchId.ReadValue();
+            }
+
+            lastTouchTime = Time.unscaledTime; // 1コマの中で離れた、ごく短いタップも覚えておく
 
             if (IsOnButton(position, ZoomInCenter, ZoomRadius * 1.6f)) Zoom = 1f;
             else if (IsOnButton(position, ZoomOutCenter, ZoomRadius * 1.6f)) Zoom = -1f;

@@ -5,12 +5,12 @@ namespace ZombieGame
 {
     /// <summary>
     /// 体力と経験値のバー、残りの敵ゾンビの数、小さい地図、見えない相手の音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
-    /// 最後の1体のゾンビになると勝ち、プレイヤーが倒れると負けになり、順位の表示とやり直しも受け持つ。
+    /// 最後の1体のゾンビになると勝ち、プレイヤーが倒れると負けになり、順位の表示と、ロビーに戻ることも受け持つ。
     /// </summary>
     public class GameHud : MonoBehaviour
     {
-        // 決着がついた直後の連打で、すぐにやり直してしまわないようにする
-        private const float RetryDelay = 1f;
+        // 決着がついた直後の連打で、すぐにロビーに戻ってしまわないようにする
+        private const float LeaveDelay = 1f;
         private const float HitFlashTime = 0.4f;
         // 殴られた相手の頭の上に、体力を出しておく時間
         private const float EnemyBarTime = 3f;
@@ -53,7 +53,7 @@ namespace ZombieGame
         private float endTime = float.PositiveInfinity;
 
         private bool IsOver => Time.time >= endTime;
-        private bool CanRetry => Time.time - endTime >= RetryDelay;
+        private bool CanLeave => Time.time - endTime >= LeaveDelay;
 
         // 画面の短い辺を基準にすると、縦持ちでも横持ちでも同じ大きさになる
         private static float Unit => Mathf.Min(Screen.width, Screen.height) * 0.01f;
@@ -86,7 +86,8 @@ namespace ZombieGame
             TouchControls.Hidden = IsOver;
             TouchControls.LeapCharge = leap.Charge;
             TouchControls.SpitCharge = spit.Charge;
-            if (CanRetry && GameInput.Confirm) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            // シーンを読み込み直すと、ロビーから始まる
+            if (CanLeave && GameInput.Confirm) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
         private void CheckResult()
@@ -288,13 +289,13 @@ namespace ZombieGame
 
         private void DrawResult()
         {
-            float fade = Mathf.Clamp01((Time.time - endTime) / RetryDelay);
+            float fade = Mathf.Clamp01((Time.time - endTime) / LeaveDelay);
             DrawScreen(won ? new Color(0.02f, 0.06f, 0.01f, 0.7f * fade) : new Color(0.12f, 0f, 0f, 0.75f * fade));
 
             Color titleColor = won ? new Color(0.55f, 0.85f, 0.25f, fade) : new Color(0.9f, 0.2f, 0.15f, fade);
             DrawCentered(won ? "YOU WIN" : "GAME OVER", -10f, 13f, titleColor);
             DrawCentered($"#{rivalsLeft + 1} OF {zombies} ZOMBIES", 3f, 7f, new Color(1f, 1f, 1f, fade));
-            if (CanRetry) DrawCentered(won ? "Tap or press Enter to play again" : "Tap or press Enter to retry", 14f, 4.5f, Color.white);
+            if (CanLeave) DrawCentered("Tap or press Enter to return to the lobby", 14f, 4.5f, Color.white);
         }
 
         private void DrawCentered(string text, float offset, float size, Color color)

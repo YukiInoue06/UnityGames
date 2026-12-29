@@ -52,8 +52,55 @@ namespace ZombieGame
         public static bool Confirm =>
             TouchControls.Tapped
             || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-            || (Keyboard.current != null
-                && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame));
+            || Submit;
+
+        /// <summary>メニューで選んでいるものに決める。EnterかSpaceを押した瞬間だけtrue。</summary>
+        public static bool Submit =>
+            Keyboard.current != null
+            && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame);
+
+        /// <summary>メニューで1つ前に戻る。Escを押した瞬間だけtrue。</summary>
+        public static bool Cancel => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+
+        /// <summary>メニューで上下を選ぶ。下のキーを押した瞬間だけ1、上なら-1。</summary>
+        public static int StepDown
+        {
+            get
+            {
+                Keyboard keyboard = Keyboard.current;
+                if (keyboard == null) return 0;
+                if (keyboard.sKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame) return 1;
+                return keyboard.wKey.wasPressedThisFrame || keyboard.upArrowKey.wasPressedThisFrame ? -1 : 0;
+            }
+        }
+
+        /// <summary>メニューで大きさを変える。右のキーを押した瞬間だけ1、左なら-1。</summary>
+        public static int StepRight
+        {
+            get
+            {
+                Keyboard keyboard = Keyboard.current;
+                if (keyboard == null) return 0;
+                if (keyboard.dKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame) return 1;
+                return keyboard.aKey.wasPressedThisFrame || keyboard.leftArrowKey.wasPressedThisFrame ? -1 : 0;
+            }
+        }
+
+        /// <summary>指かマウスの左ボタンで、押した瞬間だけtrue。</summary>
+        public static bool PointerPressed =>
+            TouchControls.PointerPressed
+            || (!TouchControls.RecentlyTouched && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+
+        /// <summary>指かマウスの左ボタンで、押している間はtrue。</summary>
+        public static bool PointerHeld =>
+            TouchControls.Pointing
+            || (!TouchControls.RecentlyTouched && Mouse.current != null && Mouse.current.leftButton.isPressed);
+
+        /// <summary>指かマウスのある所。下の端が0の、画面の座標。指を離した後は、離した所のまま。</summary>
+        public static Vector2 PointerPosition =>
+            TouchControls.RecentlyTouched || Mouse.current == null
+                ? TouchControls.PointerPosition
+                : Mouse.current.position.ReadValue();
 
         /// <summary>
         /// ホイールの回転かズームボタン。奥に回すか「+」を押すとプラス。

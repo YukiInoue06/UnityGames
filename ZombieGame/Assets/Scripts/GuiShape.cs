@@ -12,13 +12,19 @@ namespace ZombieGame
         /// </summary>
         public static Texture2D Create(int size, Func<float, float, float> shape, float softness = 0f)
         {
-            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            Color32[] pixels = new Color32[size * size];
-            float radius = size * 0.5f;
+            return Create(size, size, shape, softness);
+        }
+
+        /// <summary>横長の形の画像を作る。shapeに渡すyは-1〜1、xは縦横の比だけ左右に広い。</summary>
+        public static Texture2D Create(int width, int height, Func<float, float, float> shape, float softness = 0f)
+        {
+            Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            Color32[] pixels = new Color32[width * height];
+            float radius = height * 0.5f;
             for (int i = 0; i < pixels.Length; i++)
             {
-                float x = (i % size + 0.5f) / radius - 1f;
-                float y = (i / size + 0.5f) / radius - 1f;
+                float x = (i % width + 0.5f - width * 0.5f) / radius;
+                float y = (i / width + 0.5f) / radius - 1f;
                 float edge = Mathf.Clamp01(shape(x, y) / Mathf.Max(softness, 1f / radius));
                 pixels[i] = new Color32(255, 255, 255, (byte)(edge * 255f));
             }
