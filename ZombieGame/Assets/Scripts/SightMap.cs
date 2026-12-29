@@ -17,8 +17,6 @@ namespace ZombieGame
         private const float HideHeight = 1.65f;
         // 何にもさえぎられない向きの、見える距離 (m)。画面に映る範囲よりずっと遠くにする
         private const float Endless = 1000f;
-        // 壁の角のように、これより近い (m) 物どうしは、つながった1つの物として扱う
-        private const float JoinGap = 0.01f;
         // 自分より高い壁がこれより近い (m) 物は、後ろに隠れられないので、さえぎらない
         private const float WallGap = 0.3f;
 
@@ -45,10 +43,8 @@ namespace ZombieGame
         private readonly Vector2[] directions = new Vector2[Directions];
         private Vector2 eye;
 
-        /// <summary>
-        /// 向きごとの、見える距離 (m)。xはさえぎる物の手前まで、yは向こう側まで。さえぎる物そのものは見えることにする。
-        /// </summary>
-        public Vector2[] Reach { get; } = new Vector2[Directions];
+        /// <summary>向きごとの、見える距離 (m)。さえぎる物の手前まで。</summary>
+        public float[] Reach { get; } = new float[Directions];
 
         /// <summary>boxesは動かない物だけにする。傾いた箱は使えない。</summary>
         public SightMap(IEnumerable<BoxCollider> boxes)
@@ -87,7 +83,7 @@ namespace ZombieGame
         public void Look(Vector3 from)
         {
             eye = Flat(from);
-            Array.Fill(Reach, new Vector2(Endless, Endless));
+            Array.Fill(Reach, Endless);
             foreach (Blocker blocker in blockers)
             {
                 if (!blocker.Contains(eye, 0f)) Cover(blocker);
@@ -98,7 +94,7 @@ namespace ZombieGame
         public bool CanSee(Vector3 point)
         {
             Vector2 offset = Flat(point) - eye;
-            return offset.magnitude <= Reach[(int)(TurnOf(offset) * Directions) % Directions].y;
+            return offset.magnitude <= Reach[(int)(TurnOf(offset) * Directions) % Directions];
         }
 
         // 4つの面のどれかが、自分より高い物のすぐそばにあるか
@@ -153,16 +149,8 @@ namespace ZombieGame
                 float depthY = half.y * (perY < 0f ? -perY : perY);
                 float enter = middleX - depthX > middleY - depthY ? middleX - depthX : middleY - depthY;
                 float leave = middleX + depthX < middleY + depthY ? middleX + depthX : middleY + depthY;
-                if (enter < leave) Reach[index] = Nearer(Reach[index], new Vector2(enter, leave));
+                if (enter < leave && enter < Reach[index]) Reach[index] = enter;
             }
-        }
-
-        // xが入る距離、yが出る距離の、手前の方を返す。くっついていれば、つなげて1つにする
-        private static Vector2 Nearer(Vector2 a, Vector2 b)
-        {
-            if (b.x < a.x) (a, b) = (b, a);
-            if (b.x <= a.y + JoinGap && b.y > a.y) a.y = b.y;
-            return a;
         }
 
         // 0で割らないようにする

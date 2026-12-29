@@ -46,7 +46,7 @@ def write_mesh(name, streams, t, skin=None):
 shutil.rmtree(A/'Models', ignore_errors=True); shutil.rmtree(A/'Textures', ignore_errors=True); meta('Models', 'DefaultImporter', folder=True); mref = lambda n: f'{{fileID: 4300000, guid: {guid(n+".asset")}, type: 2}}'
 TOWN = np.load('town_out.npz'); CH = [tuple(map(str, r)) for r in TOWN['list']]
 for n, mt, k in CH:
-    g = lambda c: TOWN[f'{n}/{c}']; pad = lambda a, v: np.c_[a, np.full(len(a), v)]; at = [(0,'f4',g('P')), (1,'n1',pad(g('N'), 0.))]
+    g = lambda c: TOWN[f'{n}/{c}']; at = [(0,'f4',g('P')), (1,'n1',np.c_[g('N'), g('G')])]       # 法線の4つ目の数は、地面の印
     if mt == 'Foliage': at += [(3,'u1',np.c_[g('C')[:,:3]/1.5, g('C')[:,3]]), (4,'u2',g('U'))]
     elif mt == 'Props': at += [(2,'n1',g('X')), (4,'u2',g('U')), (5,'u2',g('V'))]
     else: at += [(4,'f4',g('U')), (5,'u2',g('V'))]

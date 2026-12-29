@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// プレイヤーから見えない所を黒くし、そこに隠れている者を画面に描かないようにする。
+    /// プレイヤーから見えない所の地面を黒くし、そこに隠れている者を画面に描かないようにする。
     /// どこが見えるかはSightMapが調べ、黒く塗るのは町のシェーダー (Sight.hlsl) がする。
     /// </summary>
     [RequireComponent(typeof(Health))]
@@ -35,7 +35,7 @@ namespace ZombieGame
         private SightMap map;
         private Texture2D reach; // 地図をシェーダーに渡す、横長の画像
 
-        /// <summary>見えない所の暗さ。1なら真っ黒、0なら暗くしない。</summary>
+        /// <summary>見えない所の地面の暗さ。1なら真っ黒、0なら暗くしない。</summary>
         public float Darkness { get; set; } = 1f;
 
         /// <summary>プレイヤーから見える所かどうか。飛んでいる弾のように、体のない物に使う。</summary>
@@ -50,7 +50,7 @@ namespace ZombieGame
             self = GetComponent<Health>();
             map = new SightMap(town.GetComponentsInChildren<BoxCollider>());
             map.Look(transform.position);
-            reach = new Texture2D(SightMap.Directions, 1, TextureFormat.RGFloat, false, true)
+            reach = new Texture2D(SightMap.Directions, 1, TextureFormat.RFloat, false, true)
             {
                 filterMode = FilterMode.Point
             };

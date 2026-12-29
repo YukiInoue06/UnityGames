@@ -100,8 +100,8 @@ elif mode == 'pack':
         Image.fromarray((np.clip(srgb(np.clip(a/1.5, 0, 1)), 0, 1)*255+.5).astype('u1')[::-1]).save(f'Light{w.capitalize()}.png', optimize=True)
     # 24mごとに分け、画面の外の組を描かずに済ませる
     out = []; cell = lambda P, T: (lambda c: c[:,0]*6+c[:,2])(np.clip(P[T].mean(1)//24+3, 0, 5).astype(int)); res = {}
-    def emit(name, mt, P, N, U, X, C, V, T, k):
-        key = np.concatenate([np.repeat(T.reshape(-1)[:,None], 1, 1), np.round(V.reshape(-1,2)*65535)], 1); q, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel().reshape(-1,3); first = np.full(len(q), 1 << 60); np.minimum.at(first, inv.ravel(), np.arange(inv.size)); od = np.argsort(first); rk = np.empty(len(q), int); rk[od] = np.arange(len(q)); q = q[od]; i = q[:,0].astype(int); assert len(q) < 65536, (name, len(q)); res.update({f'{name}/P': P[i], f'{name}/N': N[i], f'{name}/U': U[i], f'{name}/V': q[:,1:]/65535, f'{name}/T': rk[inv], f'{name}/X': X[i] if X is not None else np.zeros(0), f'{name}/C': C[i] if C is not None else np.zeros(0)}); out.append((name, mt, k))
+    def emit(name, mt, P, N, U, X, C, V, T, k, low):       # low: 地面の一部なら1。見えない所で黒くなる
+        key = np.concatenate([np.repeat(T.reshape(-1)[:,None], 1, 1), np.round(V.reshape(-1,2)*65535)], 1); q, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel().reshape(-1,3); first = np.full(len(q), 1 << 60); np.minimum.at(first, inv.ravel(), np.arange(inv.size)); od = np.argsort(first); rk = np.empty(len(q), int); rk[od] = np.arange(len(q)); q = q[od]; i = q[:,0].astype(int); assert len(q) < 65536, (name, len(q)); res.update({f'{name}/P': P[i], f'{name}/N': N[i], f'{name}/U': U[i], f'{name}/V': q[:,1:]/65535, f'{name}/T': rk[inv], f'{name}/X': X[i] if X is not None else np.zeros(0), f'{name}/C': C[i] if C is not None else np.zeros(0), f'{name}/G': np.broadcast_to(low, len(P))[i].astype(float)}); out.append((name, mt, k))
     for m in [str(x) for x in d['mats']]:
         P, N, U, X, T = (d[f'{m}/{c}'] for c in 'PNUXT')
         if m in FLAT: V = ((P[:,[0,2]]+W2)/(2*W2)).clip(.0005, .9995)[T]; 
@@ -114,8 +114,9 @@ elif mode == 'pack':
                     for za, zb in zip(ed(z0, z1), ed(z0, z1)[1:]): c = np.array([[xa,za],[xb,za],[xb,zb],[xa,zb]]); k = len(Q)*4; Q.append(np.c_[c[:,0], np.full(4, p[0,1]), c[:,1]]); UU.append(np.c_[c, np.ones(4)]@A); TT += [(k,k+2,k+1),(k,k+3,k+2)]
             P, U, T = np.concatenate(Q), np.concatenate(UU), np.array(TT); N = np.tile([0,1.,0], (len(P),1)); V = ((P[:,[0,2]]+W2)/(2*W2)).clip(.0005, .9995)[T]; X = None
         if m == 'Props':
-            c = cell(P, T); [emit(f'Props{i:02d}', m, P, N, U, X, None, V[c == i], T[c == i], 'solid') for i in np.unique(c)]
-        else: emit(m, m, P, N, U, None, None, V, T, 'flat' if m in FLAT else 'solid')
+            import layout as L; at = np.load('atlas.npz'); low = np.concatenate([np.full(len(at[o['mesh']+'/P']), o['group'] == 'Ground' or o['mesh'].startswith('Rug')) for o in L.OBJ if o['mesh'] and L.MESH[o['mesh']][1] in ('Palette','Soft')]); assert len(low) == len(P)      # 縁石、道の線、マンホール、じゅうたんは地面の一部
+            c = cell(P, T); [emit(f'Props{i:02d}', m, P, N, U, X, None, V[c == i], T[c == i], 'solid', low) for i in np.unique(c)]
+        else: emit(m, m, P, N, U, None, None, V, T, 'flat' if m in FLAT else 'solid', m in FLAT)
     P, N, U, C, T = (d['Foliage/'+c] for c in 'PNUCT'); nt = int(d['nt']); c = cell(P, T); z = np.zeros((len(T),3,2))
-    for i in np.unique(c): s = (c == i) & (np.arange(len(T)) < nt); g = (c == i) & (np.arange(len(T)) >= nt); s.any() and emit(f'Trees{i:02d}', 'Foliage', P, N, U, None, C, z[s], T[s], 'tree'); g.any() and emit(f'Weeds{i:02d}', 'Foliage', P, N, U, None, C, z[g], T[g], 'weed')
+    for i in np.unique(c): s = (c == i) & (np.arange(len(T)) < nt); g = (c == i) & (np.arange(len(T)) >= nt); s.any() and emit(f'Trees{i:02d}', 'Foliage', P, N, U, None, C, z[s], T[s], 'tree', 0); g.any() and emit(f'Weeds{i:02d}', 'Foliage', P, N, U, None, C, z[g], T[g], 'weed', 1)
     np.savez('town_out.npz', list=np.array(out), open=opn, **res); print('chunks', len(out), 'verts', sum(len(res[n+'/P']) for n, _, _ in out), 'tris', sum(len(res[n+'/T']) for n, _, _ in out), 'max', max(len(res[n+'/P']) for n, _, _ in out), 'open', opn, f'{time.time()-t0:.0f}s')

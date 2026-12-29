@@ -88,7 +88,7 @@ def house(n, x0, z0, x1, z1, door, trim, west=False, wide=1.7, inner=(), north=(
     gaps = lambda a, b, cut: [(a,d0),(d1,b)] if cut else [(a,b)]
     for a, b in gaps(z0, z1, west): wall(sid, (x0,a), (x0,b), *LL, (-1,0), *S)
     for a, b in gaps(x0, x1, not west): wall(sid, (a,z0), (b,z0), *LL, (0,-1), *S)
-    wall(sid, (x1,z0), (x1,z1), 0, HI, (1,0), *S); wall(sid, (x0,z1), (x1,z1), 0, HI, (0,1), *S); wall(pap, (X0,Z1), (X1,Z1), 0, HI, (0,-1), *W); wall(pap, (X1,Z0), (X1,Z1), 0, HI, (-1,0), *W)
+    wall(sid, (x1,z0), (x1,z1), 0, HI, (1,0), *S); wall(sid, (x0,z1), (x1,z1), 0, HI, (0,1), *S); wall(pap, (x0,Z1), (X1,Z1), 0, HI, (0,-1), *W); wall(pap, (X1,Z0), (X1,Z1), 0, HI, (-1,0), *W)
     for a, b in gaps(Z0, Z1, west): wall(pap, (X0,a), (X0,b), *LL, (1,0), *W)
     for a, b in gaps(X0, X1, not west): wall(pap, (a,Z0), (b,Z0), *LL, (0,1), *W)
     for a, b, c, d in inner:                # 部屋を分ける低い壁

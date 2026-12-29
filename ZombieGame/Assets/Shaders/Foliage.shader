@@ -27,7 +27,7 @@ Shader "Zombie Game/Foliage"
         struct Attributes
         {
             float4 positionOS : POSITION;
-            float3 normalOS   : NORMAL;
+            float4 normalOS   : NORMAL; // w = 地面の草なら1、木や茂みなら0
             half4 color       : COLOR;
             float2 uv         : TEXCOORD0;
         };
@@ -63,7 +63,7 @@ Shader "Zombie Game/Foliage"
                 float4 positionCS : SV_POSITION;
                 float2 uv         : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
-                half3 normalWS    : TEXCOORD2;
+                half4 normalWS    : TEXCOORD2; // w = 地面の草なら1
                 half3 tint        : TEXCOORD3;
                 half3 ambient     : TEXCOORD4;
             };
@@ -74,9 +74,9 @@ Shader "Zombie Game/Foliage"
                 output.positionWS = SwayedPosition(input);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.normalWS = half4(TransformObjectToWorldNormal(input.normalOS.xyz), input.normalOS.w);
                 output.tint = input.color.rgb * 1.5h; // 1より明るい色も入るように、1.5で割って保存してある
-                output.ambient = SampleSH(output.normalWS);
+                output.ambient = SampleSH(output.normalWS.xyz);
                 return output;
             }
 
@@ -87,8 +87,8 @@ Shader "Zombie Game/Foliage"
                 clip(alpha - 0.25h);
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(input.positionWS), input.positionWS, half4(1, 1, 1, 1));
-                half3 sunlight = sun.color * (sun.shadowAttenuation * saturate(dot(normalize(input.normalWS), sun.direction)));
-                return half4(leaf.rgb * input.tint * (input.ambient + sunlight) * SightAt(input.positionWS, 0), alpha);
+                half3 sunlight = sun.color * (sun.shadowAttenuation * saturate(dot(normalize(input.normalWS.xyz), sun.direction)));
+                return half4(leaf.rgb * input.tint * (input.ambient + sunlight) * SightAt(input.positionWS, input.normalWS.w), alpha);
             }
             ENDHLSL
         }
@@ -116,7 +116,7 @@ Shader "Zombie Game/Foliage"
             Varyings Vert(Attributes input)
             {
                 Varyings output;
-                output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(SwayedPosition(input), TransformObjectToWorldNormal(input.normalOS), _LightDirection)));
+                output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(SwayedPosition(input), TransformObjectToWorldNormal(input.normalOS.xyz), _LightDirection)));
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return output;
             }

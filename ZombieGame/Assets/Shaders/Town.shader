@@ -52,7 +52,7 @@ Shader "Zombie Game/Town"
             struct Attributes
             {
                 float4 positionOS : POSITION;
-                float3 normalOS   : NORMAL;
+                float4 normalOS   : NORMAL; // w = 地面なら1
                 float4 tangentOS  : TANGENT;
                 float2 uv         : TEXCOORD0;
                 float2 lightUV    : TEXCOORD1;
@@ -63,7 +63,7 @@ Shader "Zombie Game/Town"
                 float4 positionCS : SV_POSITION;
                 float4 uv         : TEXCOORD0; // xy = 色、zw = 焼き付けた光
                 float3 positionWS : TEXCOORD1;
-                half3 normalWS    : TEXCOORD2;
+                half4 normalWS    : TEXCOORD2; // w = 地面なら1
                 #if defined(_NORMALMAP)
                 half4 tangentWS   : TEXCOORD3;
                 #endif
@@ -74,7 +74,7 @@ Shader "Zombie Game/Town"
                 Varyings output = (Varyings)0;
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.normalWS = half4(TransformObjectToWorldNormal(input.normalOS.xyz), input.normalOS.w);
                 output.uv = float4(TRANSFORM_TEX(input.uv, _BaseMap), input.lightUV);
                 #if defined(_NORMALMAP)
                 output.tangentWS = half4(TransformObjectToWorldDir(input.tangentOS.xyz), input.tangentOS.w);
@@ -86,7 +86,7 @@ Shader "Zombie Game/Town"
             {
                 half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv.xy) * _Tint;
                 half3 baked = SAMPLE_TEXTURE2D(_LightTex, sampler_LightTex, input.uv.zw).rgb * _LightScale;
-                half3 normal = normalize(input.normalWS);
+                half3 normal = normalize(input.normalWS.xyz);
 
                 #if defined(_NORMALMAP)
                 half3 bump = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv.xy));
@@ -110,7 +110,7 @@ Shader "Zombie Game/Town"
                 color += sunlight * highlight + half3(0.8h, 0.96h, 1.2h) * (gloss * gloss * fresnel);
                 #endif
 
-                return half4(color * SightAt(input.positionWS, input.normalWS), base.a);
+                return half4(color * SightAt(input.positionWS, input.normalWS.w), base.a);
             }
             ENDHLSL
         }
