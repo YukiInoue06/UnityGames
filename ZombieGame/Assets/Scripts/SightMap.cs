@@ -88,15 +88,10 @@ namespace ZombieGame
         {
             eye = Flat(from);
             Array.Fill(Reach, new Vector2(Endless, Endless));
-            foreach (Blocker blocker in blockers) Cover(blocker, false);
-
-            bool joined;
-            do
+            foreach (Blocker blocker in blockers)
             {
-                joined = false;
-                foreach (Blocker blocker in blockers) joined |= Cover(blocker, true);
+                if (!blocker.Contains(eye, 0f)) Cover(blocker);
             }
-            while (joined);
         }
 
         /// <summary>最後に見まわした所から、pointが見えるかどうか。高さは考えない。</summary>
@@ -121,14 +116,12 @@ namespace ZombieGame
             return false;
         }
 
-        // blockerがさえぎる向きをすべて調べる。joinなら、もう見えている物につながっているときだけ、見える距離を伸ばす
-        private bool Cover(in Blocker blocker, bool join)
+        // blockerがさえぎる向きをすべて調べて、見える距離を縮める
+        private void Cover(in Blocker blocker)
         {
-            if (blocker.Contains(eye, 0f)) return false;
-            Vector2 forward = blocker.Forward;
+            Vector2 right = blocker.Right;
+            Vector2 half = blocker.Half;
             Vector2 offset = blocker.Center - eye;
-            float x = Vector2.Dot(offset, blocker.Right);
-            float y = Vector2.Dot(offset, forward);
 
             // 箱の外からは、4つの角が必ず半周より狭い範囲に収まる
             float middle = TurnOf(offset);
@@ -136,54 +129,46 @@ namespace ZombieGame
             float to = 0f;
             for (int i = 0; i < 4; i++)
             {
-                Vector2 corner = offset + blocker.Right * (i % 2 == 0 ? blocker.Half.x : -blocker.Half.x)
-                    + forward * (i < 2 ? blocker.Half.y : -blocker.Half.y);
+                Vector2 corner = offset + right * (i % 2 == 0 ? half.x : -half.x)
+                    + blocker.Forward * (i < 2 ? half.y : -half.y);
                 float turn = TurnOf(corner) - middle;
                 turn -= Mathf.Round(turn);
                 from = Mathf.Min(from, turn);
                 to = Mathf.Max(to, turn);
             }
 
-            bool changed = false;
+            float x = Vector2.Dot(offset, right);
+            float y = Vector2.Dot(offset, blocker.Forward);
             int last = Mathf.FloorToInt((middle + to) * Directions - 0.5f);
             for (int i = Mathf.CeilToInt((middle + from) * Directions - 0.5f); i <= last; i++)
             {
+                // 箱の向きに合わせて見て、横と縦の面に当たる距離から、箱に入る距離と出る距離を求める
                 int index = i & (Directions - 1);
                 Vector2 direction = directions[index];
-                float enter = 0f;
-                float leave = Endless;
-                Cross(x, blocker.Half.x, Vector2.Dot(direction, blocker.Right), ref enter, ref leave);
-                Cross(y, blocker.Half.y, Vector2.Dot(direction, forward), ref enter, ref leave);
-                if (enter >= leave) continue;
-
-                Vector2 reach = Reach[index];
-                if (!join)
-                {
-                    if (enter < reach.x) Reach[index] = new Vector2(enter, leave);
-                }
-                else if (enter <= reach.y + JoinGap && leave > reach.y)
-                {
-                    Reach[index] = new Vector2(reach.x, leave);
-                    changed = true;
-                }
+                float perX = 1f / AwayFromZero(direction.x * right.x + direction.y * right.y);
+                float perY = 1f / AwayFromZero(direction.y * right.x - direction.x * right.y);
+                float middleX = x * perX;
+                float middleY = y * perY;
+                float depthX = half.x * (perX < 0f ? -perX : perX);
+                float depthY = half.y * (perY < 0f ? -perY : perY);
+                float enter = middleX - depthX > middleY - depthY ? middleX - depthX : middleY - depthY;
+                float leave = middleX + depthX < middleY + depthY ? middleX + depthX : middleY + depthY;
+                if (enter < leave) Reach[index] = Nearer(Reach[index], new Vector2(enter, leave));
             }
-
-            return changed;
         }
 
-        // 箱を1つの軸で見て、入る距離と出る距離をせばめる。centerは目から箱のまん中まで、speedは1m進む間に軸の向きに進む長さ
-        private static void Cross(float center, float half, float speed, ref float enter, ref float leave)
+        // xが入る距離、yが出る距離の、手前の方を返す。くっついていれば、つなげて1つにする
+        private static Vector2 Nearer(Vector2 a, Vector2 b)
         {
-            if (Mathf.Abs(speed) < 1e-6f)
-            {
-                if (Mathf.Abs(center) > half) leave = 0f;
-                return;
-            }
+            if (b.x < a.x) (a, b) = (b, a);
+            if (b.x <= a.y + JoinGap && b.y > a.y) a.y = b.y;
+            return a;
+        }
 
-            float a = (center - half) / speed;
-            float b = (center + half) / speed;
-            enter = Mathf.Max(enter, Mathf.Min(a, b));
-            leave = Mathf.Min(leave, Mathf.Max(a, b));
+        // 0で割らないようにする
+        private static float AwayFromZero(float value)
+        {
+            return value > 1e-6f || value < -1e-6f ? value : 1e-6f;
         }
 
         // 向きを、1周で0から1まで増える数にする。角度と違って割り算だけで求まる。Sight.hlslと同じ式にする
