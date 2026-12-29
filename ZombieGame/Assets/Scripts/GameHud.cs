@@ -1,11 +1,10 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace ZombieGame
 {
     /// <summary>
-    /// 体力と経験値のバー、残りの敵ゾンビの数、小さい地図、見えない相手の音の方向、吸い取れる体の印、強くなった敵のレベル、攻撃を受けたときの赤い画面。
+    /// 体力と経験値のバー、残りの敵ゾンビの数、小さい地図、見えない相手の音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
     /// 最後の1体のゾンビになると勝ち、プレイヤーが倒れると負けになり、順位の表示とやり直しも受け持つ。
     /// </summary>
     public class GameHud : MonoBehaviour
@@ -46,7 +45,6 @@ namespace ZombieGame
         private SpitAttack spit;
         private SoundRadar radar;
         private MiniMap miniMap;
-        private readonly List<(Health Health, ZombieLevel Level)> rivals = new List<(Health, ZombieLevel)>();
         private int zombies; // 最初にいたゾンビの数。プレイヤーも含む
         private int rivalsLeft;
         private float lastFallTime = float.NegativeInfinity;
@@ -77,12 +75,6 @@ namespace ZombieGame
         private void Start()
         {
             startTime = Time.time;
-            for (int i = 0; i < Health.All.Count; i++)
-            {
-                Health other = Health.All[i];
-                if (other != player && other.TryGetComponent(out ZombieLevel rivalLevel)) rivals.Add((other, rivalLevel));
-            }
-
             rivalsLeft = CountRivals();
             zombies = rivalsLeft + 1;
         }
@@ -134,7 +126,6 @@ namespace ZombieGame
             DrawRemains();
             radar.Draw(Unit);
             DrawEnemyBars();
-            DrawRivalLevels();
             DrawStatus();
             miniMap.Draw(Unit);
             DrawGain();
@@ -292,19 +283,6 @@ namespace ZombieGame
                 Vector2 head = ToGui(enemy.transform.position + Vector3.up * EnemyBarHeight);
                 Rect bar = new Rect(head.x - Unit * 5f, head.y - Unit, Unit * 10f, Unit * 1.4f);
                 DrawBar(bar, Unit * 0.3f, enemy.Ratio, new Color(0.95f, 0.75f, 0.2f));
-            }
-        }
-
-        // レベルが上がって手ごわくなったゾンビは、見れば分かるようにする
-        private void DrawRivalLevels()
-        {
-            for (int i = 0; i < rivals.Count; i++)
-            {
-                Health rival = rivals[i].Health;
-                if (rivals[i].Level.Level < 2 || rival.IsDead || rival.IsHidden) continue;
-
-                Vector2 head = ToGui(rival.transform.position + Vector3.up * EnemyBarHeight);
-                DrawLine($"LV {rivals[i].Level.Level}", head + Vector2.down * (Unit * 2.4f), 2.6f, RivalColor);
             }
         }
 
