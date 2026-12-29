@@ -27,9 +27,24 @@ namespace ZombieGame
             public float LastSeenTime = float.NegativeInfinity;
         }
 
+        private static PlayerSight current;
+
         private readonly List<Other> others = new List<Other>();
         private Health self;
         private int turn;
+
+        private Vector3 Eye => transform.position + Vector3.up * EyeHeight;
+
+        /// <summary>プレイヤーから見える所かどうか。飛んでいる弾のように、体のない物に使う。</summary>
+        public static bool CanSee(Vector3 point)
+        {
+            return current == null || !IsBlocked(current.Eye, point);
+        }
+
+        private void Awake()
+        {
+            current = this;
+        }
 
         private void Start()
         {
@@ -67,7 +82,7 @@ namespace ZombieGame
         // 頭か、どちらかの肩が見えればよい
         private bool CanSee(Health other)
         {
-            Vector3 eye = transform.position + Vector3.up * EyeHeight;
+            Vector3 eye = Eye;
             Vector3 feet = other.transform.position;
             if (!IsBlocked(eye, feet + Vector3.up * HeadHeight)) return true;
 

@@ -18,6 +18,7 @@ namespace ZombieGame
         private static readonly int StaggerForward = Animator.StringToHash("StaggerForward");
         private static readonly int Absorb = Animator.StringToHash("Absorb");
         private static readonly int Leap = Animator.StringToHash("Leap");
+        private static readonly int Spit = Animator.StringToHash("Spit");
         private static readonly int Shoot = Animator.StringToHash("Shoot");
 
         // Animator Controllerのパラメーターの名前
@@ -29,6 +30,7 @@ namespace ZombieGame
         private static readonly int LeftTimeParameter = Animator.StringToHash("LeftTime");
         private static readonly int AbsorbTimeParameter = Animator.StringToHash("AbsorbTime");
         private static readonly int LeapTimeParameter = Animator.StringToHash("LeapTime");
+        private static readonly int SpitTimeParameter = Animator.StringToHash("SpitTime");
         private static readonly int ShootTimeParameter = Animator.StringToHash("ShootTime");
 
         private const int WholeBody = 0;
@@ -55,7 +57,8 @@ namespace ZombieGame
 
         private Health health;
         private MeleeAttack attack;
-        private LeapAttack leap; // 飛びつけるのはゾンビだけなので、人間ではnull
+        private LeapAttack leap; // 飛びつくのと、弾を吐くのはゾンビだけなので、人間ではnull
+        private SpitAttack spit;
         private GunAttack gun;   // 銃を持たない者はnull
 
         private int state;
@@ -68,6 +71,7 @@ namespace ZombieGame
 
         private float attackStart;
         private bool attacksWithLeft;
+        private float spitStart = float.NegativeInfinity;
         private float hitTime;
         private Vector3 recoil;
         private Vector3 recoilSpeed;
@@ -99,6 +103,7 @@ namespace ZombieGame
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
             leap = GetComponent<LeapAttack>();
+            spit = GetComponent<SpitAttack>();
             gun = GetComponent<GunAttack>();
             attackStart = attack.StartTime;
             hitTime = health.LastHitTime;
@@ -171,7 +176,14 @@ namespace ZombieGame
             if (shooting) animator.SetFloat(ShootTimeParameter, gun.Progress);
 
             bool legsRun = false;
-            if (attack.IsActive)
+            bool spitting = spit != null && spit.IsActive;
+            if (spitting)
+            {
+                if (spit.StartTime != spitStart) BeginSpit();
+                animator.SetFloat(SpitTimeParameter, spit.Progress);
+                legsRun = animator.layerCount > UpperBody && speed > 1f; // 歩いているときは、上半身だけで吐く
+            }
+            else if (attack.IsActive)
             {
                 if (attack.StartTime != attackStart) BeginAttack();
                 animator.SetFloat(attacksWithLeft ? LeftTimeParameter : RightTimeParameter, attack.Progress);
@@ -186,7 +198,8 @@ namespace ZombieGame
             if (state == Absorb && speed < 0.15f) fade = 0.45f; // 吸い終わったら、ゆっくり立ち上がる
             if (leaping) Enter(Leap, 0.08f);
             else if (shooting) Enter(Shoot, 0.15f);
-            else if (attack.IsActive && !legsRun) Enter(attacksWithLeft ? AttackLeft : AttackRight, attack.Windup * 0.4f);
+            else if (spitting && !legsRun) Enter(Spit, 0.1f);
+            else if (attack.IsActive && !spitting && !legsRun) Enter(attacksWithLeft ? AttackLeft : AttackRight, attack.Windup * 0.4f);
             else if (IsStaggering) Enter(IsPushedForward() ? StaggerForward : StaggerBack, 0.1f);
             else if (AbsorbProgress >= 0f) Enter(Absorb, 0.25f);
             else if (speed > 0.15f) Enter(Move, fade);
@@ -241,6 +254,12 @@ namespace ZombieGame
             attacksWithLeft = !attacksWithLeft; // 左右の腕で交互に殴る
             if (animator.layerCount > UpperBody)
                 animator.CrossFadeInFixedTime(attacksWithLeft ? AttackLeft : AttackRight, 0.08f, UpperBody);
+        }
+
+        private void BeginSpit()
+        {
+            spitStart = spit.StartTime;
+            if (animator.layerCount > UpperBody) animator.CrossFadeInFixedTime(Spit, 0.08f, UpperBody);
         }
 
         // ---- 上に足す動き ----

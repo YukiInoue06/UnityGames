@@ -67,7 +67,8 @@ def loudness(x):
     y = np.fft.irfft(X*a*f*f/(f*f+250**2), n); w = SR//8; c = np.cumsum(np.concatenate([[0], y*y])); return 10*np.log10(((c[w:]-c[:-w])/w).max()+1e-12)
 # すぐそばで鳴ったときの大きさ (dB)。unity.pyが、ファイルとの差を SoundPlayer の Volume に書き込む
 LOUD = dict(StepGrass=-23, StepHard=-23, StepWood=-23, ClawSwing=-21, BatSwing=-20, PunchSwing=-23, ClawHit=-14, BatHit=-13, PunchHit=-16, LeapJump=-20, LeapLand=-17, GunShot=-9, GunReady=-20, GunReload=-23,
-            ZombieAttack=-17, ZombieLeap=-15, ZombieHurt=-17, ZombieDeath=-15, ZombieMoan=-23, ManHurt=-17, WomanHurt=-17, ManDeath=-14, WomanDeath=-15, BodyFall=-19, BatDrop=-23, GunDrop=-22, Absorb=-24, AbsorbDone=-19, LevelUp=-15, Win=-16, GameOver=-18, Begin=-18)
+            ZombieAttack=-17, ZombieLeap=-15, ZombieHurt=-17, ZombieDeath=-15, ZombieMoan=-23, ManHurt=-17, WomanHurt=-17, ManDeath=-14, WomanDeath=-15, BodyFall=-19, BatDrop=-23, GunDrop=-22, Absorb=-24, AbsorbDone=-19, LevelUp=-15, Win=-16, GameOver=-18, Begin=-18,
+            ZombieGargle=-17, SpitShot=-19, SpitHit=-15)
 def played(kind):
     """ゲームで鳴らす大きさ。大きい音ほど控えめにして、乱闘で重なっても割れないようにする。足音の大きさは変えない。"""
     return LOUD[kind]-.35*max(LOUD[kind]+23, 0)
@@ -149,6 +150,18 @@ def make():
     K['GameOver'] = [cut(room(mix((brass([note(n) for n in (38, 50, 53, 57)], 1.1, 2600, .5), 0, 0), (speed(brass([note(n) for n in (37, 49, 50, 56)], 2.4, 2400, .9), (1.03, .9)), .8, 0), (hit(1.2), 0, -2), (hit(1.2), .8, 0)), 2.5, 1500, -15), 0, 3.8, 1.4)]
     # タイトル画面から始めるとき: 低い衝撃と、尾を引く咆哮
     K['Begin'] = [cut(room(hp(mix((hit(1.2), 0, -3), (speed(R4, (.88, .62)), .06, 2), (speed(R5, (.8, .6)), .1, -4), (brass([note(n) for n in (38, 45, 50)], 1.6, 1200, .6), .02, -9)), 60), 2.2, 1800, -13), 0, 2.8, 1.2)]
+    # 緑の弾: のどを鳴らす、吐く、べちゃっとはじける
+    def bubbles(s, count, lo, hi, env):
+        """泡がはじける音。1つずつが、高くなりながらすぐに消える。"""
+        y = np.zeros(int(s*SR))
+        for _ in range(count):
+            n = int(rng.uniform(.018, .05)*SR); t = np.arange(n)/SR; at = int(rng.random()*(len(y)-n)); f = rng.uniform(lo, hi); y[at:at+n] += np.sin(2*np.pi*np.cumsum(f*(1+t*rng.uniform(6, 16)))/SR)*np.exp(-t*SR/n*4)*rng.uniform(.4, 1)
+        return y*np.interp(np.linspace(0, 1, len(y)), np.linspace(0, 1, len(env)), env)
+    def gargle(x, r, beat, s=.55):
+        x = speed(x, r)[:int(s*SR)]; t = T(len(x)/SR+1)[:len(x)]; return fade(x*(.35+.65*np.abs(np.sin(np.pi*np.cumsum(beat*(1+.5*t/s+.12*np.sin(t*41)))/SR))**1.5), .01, .2)
+    K['ZombieGargle'] = [mix((gargle(z, r, b), 0, 0), (bubbles(.5, 22, 260, 900, (.5,1,1,.3)), .02, -5), (hp(speed(wet, .7)[:int(.4*SR)], 500), .04, -9)) for z, r, b in ((cut(Z[1], .1, 1.2), (.95, 1.25), 26), (cut(Z[4], 0, .83), (.8, 1.1), 30), (cut(Z[2], .2, 1.3), (.85, 1.2), 23))]
+    K['SpitShot'] = [mix((sweep(.2, (a, 1500, 600), .7, .1), 0, 0), (thump(.12, 130, 420, .02, .03), 0, -4), (speed(cut(wet, .02, .2), 1.35), .01, -3), (bubbles(.16, 7, 500, 1600, (1,.6,0)), .02, -8)) for a in (3600, 3000, 4200)]
+    K['SpitHit'] = [mix((speed(wet, q), 0, 0), (bp(noise(.12)*decay(.12, .028), 350, 3200), 0, -2), (thump(.16, 75, 200, .02, .04), 0, -3), (bubbles(.42, 16, 420, 1500, (.3,1,.6,.25,0)), .05, -7), (grains(.35, 1500, 6000, 12, .012, (0,1,.5,.2,0)), .05, -12)) for q in (.8, .95, .7)]
     assert K.keys() == LOUD.keys(); return {k: level(k, v) for k, v in K.items()}
 
 if __name__ == '__main__':

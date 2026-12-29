@@ -3,16 +3,17 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// プレイヤーが動かすゾンビ。進む方向を向いて動き、近くの相手に踏み込んで殴る。離れた相手には飛びつく。
+    /// プレイヤーが動かすゾンビ。進む方向を向いて動き、近くの相手に踏み込んで殴る。
+    /// 離れた相手には、飛びつくか、緑の弾を吐く。
     /// 倒れた人間のそばで立ち止まると吸い取る。
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(Health), typeof(MeleeAttack))]
-    [RequireComponent(typeof(LeapAttack), typeof(Absorber))]
+    [RequireComponent(typeof(LeapAttack), typeof(SpitAttack), typeof(Absorber))]
     public class PlayerController : MonoBehaviour
     {
         private const float ChestHeight = 1.1f;
-        // 殴っている間に押された飛びつきのボタンを、覚えておく時間 (秒)
-        private const float LeapMemory = 0.35f;
+        // 殴っている間に押された、飛びつきや弾のボタンを、覚えておく時間 (秒)
+        private const float ButtonMemory = 0.35f;
 
         [Header("速さ (m/秒)")]
         [SerializeField] private float walkSpeed = 2.5f;
@@ -27,6 +28,8 @@ namespace ZombieGame
         [SerializeField, Range(0f, 360f)] private float aimAngle = 220f;
         [Tooltip("飛びつくときに、自動でねらう範囲の角度 (度)")]
         [SerializeField, Range(0f, 360f)] private float leapAngle = 140f;
+        [Tooltip("緑の弾を吐くときに、自動でねらう範囲の角度 (度)")]
+        [SerializeField, Range(0f, 360f)] private float spitAngle = 110f;
 
         [Header("動きの滑らかさ")]
         [Tooltip("目標の速さに近づく勢い (m/秒^2)。小さいほど動き出しと停止が重くなる")]
@@ -43,10 +46,12 @@ namespace ZombieGame
         private Health health;
         private MeleeAttack attack;
         private LeapAttack leap;
+        private SpitAttack spit;
         private Absorber absorber;
         private Vector3 horizontalVelocity;
         private float verticalSpeed;
         private float leapUntil = float.NegativeInfinity;
+        private float spitUntil = float.NegativeInfinity;
 
         private void Awake()
         {
@@ -54,6 +59,7 @@ namespace ZombieGame
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
             leap = GetComponent<LeapAttack>();
+            spit = GetComponent<SpitAttack>();
             absorber = GetComponent<Absorber>();
             // ほかの者の体に触れると、段差とまちがえて上に登り、柵も越えてしまう。体どうしは自分でよける
             controller.excludeLayers = 1 << gameObject.layer;
@@ -74,11 +80,16 @@ namespace ZombieGame
             BeginAttacks(moveDirection);
 
             // 目の前に戦える相手がいる間は、勝手に吸い取りに行かない
-            bool attacking = attack.IsActive || leap.IsActive;
-            absorber.Tick(moveDirection == Vector3.zero && !attacking && (absorber.IsDraining || FindTarget() == null));
+            absorber.Tick(moveDirection == Vector3.zero && !IsAttacking && (absorber.IsDraining || FindTarget() == null));
             if (leap.IsActive)
             {
                 ContinueLeap();
+                return;
+            }
+
+            if (spit.IsActive)
+            {
+                ContinueSpit(moveDirection);
                 return;
             }
 
@@ -100,17 +111,25 @@ namespace ZombieGame
             Turn(moveDirection);
         }
 
+        private bool IsAttacking => attack.IsActive || leap.IsActive || spit.IsActive;
+
         private void BeginAttacks(Vector3 moveDirection)
         {
-            if (GameInput.Leap) leapUntil = Time.time + LeapMemory;
-            if (attack.IsActive || leap.IsActive) return;
+            if (GameInput.Leap) leapUntil = Time.time + ButtonMemory;
+            if (GameInput.Spit) spitUntil = Time.time + ButtonMemory;
+            if (IsAttacking) return;
 
+            // 移動の向きを入れていれば、その向きの相手をねらう
+            Vector3 forward = moveDirection != Vector3.zero ? moveDirection : transform.forward;
             if (Time.time < leapUntil && leap.IsReady)
             {
                 leapUntil = float.NegativeInfinity;
-                // 移動の向きを入れていれば、その向きの相手をねらう
-                Vector3 forward = moveDirection != Vector3.zero ? moveDirection : transform.forward;
                 leap.Begin(FindTarget(leap.Range, leapAngle, forward), forward);
+            }
+            else if (Time.time < spitUntil && spit.IsReady)
+            {
+                spitUntil = float.NegativeInfinity;
+                spit.Begin(FindTarget(spit.Range, spitAngle, forward), forward);
             }
             else if (GameInput.Attack) attack.Begin(FindTarget());
         }
@@ -122,6 +141,15 @@ namespace ZombieGame
             Move(leap.Velocity);
             Turn(leap.Direction);
             body.Focus = leap.Target;
+        }
+
+        // 吐いている間も、歩いて動ける
+        private void ContinueSpit(Vector3 moveDirection)
+        {
+            spit.Tick();
+            Move(moveDirection * walkSpeed);
+            Turn(spit.Direction);
+            body.Focus = null; // 顔を向けると、のけぞる動きが見えなくなる
         }
 
         private void ContinueAttack(Vector3 moveDirection)

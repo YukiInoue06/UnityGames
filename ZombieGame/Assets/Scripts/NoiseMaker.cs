@@ -39,7 +39,7 @@ namespace ZombieGame
         [SerializeField] private float walkRange = 7f;
         [Tooltip("走る足音")]
         [SerializeField] private float runRange = 12f;
-        [Tooltip("殴る、飛びつく、銃を構える音")]
+        [Tooltip("殴る、飛びつく、弾を吐く、銃を構える音")]
         [SerializeField] private float attackRange = 18f;
         [Tooltip("銃声")]
         [SerializeField] private float shotRange = 60f;
@@ -47,6 +47,7 @@ namespace ZombieGame
         private Health health;
         private MeleeAttack attack;
         private LeapAttack leap; // 飛びつけない者はnull
+        private SpitAttack spit; // 弾を吐けない者はnull
         private GunAttack gun;   // 銃を持たない者はnull
         private int steps;
         private float noticedAttack = float.NegativeInfinity;
@@ -79,6 +80,7 @@ namespace ZombieGame
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
             leap = GetComponent<LeapAttack>();
+            spit = GetComponent<SpitAttack>();
             gun = GetComponent<GunAttack>();
         }
 
@@ -100,6 +102,7 @@ namespace ZombieGame
 
             float attackTime = attack.StartTime;
             if (leap != null) attackTime = Mathf.Max(attackTime, leap.StartTime);
+            if (spit != null) attackTime = Mathf.Max(attackTime, spit.StartTime);
             if (gun != null) attackTime = Mathf.Max(attackTime, gun.StartTime);
             if (attackTime > noticedAttack)
             {

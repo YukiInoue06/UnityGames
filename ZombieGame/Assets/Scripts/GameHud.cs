@@ -42,6 +42,7 @@ namespace ZombieGame
         private PlayerLevel level;
         private Absorber absorber;
         private LeapAttack leap;
+        private SpitAttack spit;
         private SoundRadar radar;
         private MiniMap miniMap;
         private int zombies; // 最初にいたゾンビの数。プレイヤーも含む
@@ -66,6 +67,7 @@ namespace ZombieGame
             level = player.GetComponent<PlayerLevel>();
             absorber = player.GetComponent<Absorber>();
             leap = player.GetComponent<LeapAttack>();
+            spit = player.GetComponent<SpitAttack>();
             radar = new SoundRadar(player.transform, viewCamera);
             miniMap = new MiniMap(player.transform, map, mapSize);
         }
@@ -83,6 +85,7 @@ namespace ZombieGame
             if (!IsOver) CheckResult();
             TouchControls.Hidden = IsOver;
             TouchControls.LeapCharge = leap.Charge;
+            TouchControls.SpitCharge = spit.Charge;
             if (CanRetry && GameInput.Confirm) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
@@ -196,8 +199,9 @@ namespace ZombieGame
         private void DrawKeyGuide()
         {
             const float size = 2.4f;
-            string wait = leap.IsReady ? "" : $" ({Mathf.CeilToInt(leap.Wait)})";
-            DrawLine($"WASD  MOVE     SHIFT  RUN     SPACE / CLICK  ATTACK     E / RIGHT CLICK  LEAP{wait}     WHEEL  ZOOM",
+            string leapWait = leap.IsReady ? "" : $" ({Mathf.CeilToInt(leap.Wait)})";
+            string spitWait = spit.IsReady ? "" : $" ({Mathf.CeilToInt(spit.Wait)})";
+            DrawLine($"WASD  MOVE     SHIFT  RUN     SPACE / CLICK  ATTACK     E / RIGHT CLICK  LEAP{leapWait}     Q  SPIT{spitWait}     WHEEL  ZOOM",
                 new Vector2(Screen.width * 0.5f, Screen.height - Unit * 3f), size, new Color(1f, 1f, 1f, 0.75f));
         }
 

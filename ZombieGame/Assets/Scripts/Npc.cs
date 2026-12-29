@@ -47,6 +47,9 @@ namespace ZombieGame
         /// <summary>飛びつき攻撃。できない者はnull。</summary>
         protected LeapAttack Leap { get; private set; }
 
+        /// <summary>緑の弾を吐く攻撃。できない者はnull。</summary>
+        protected SpitAttack Spit { get; private set; }
+
         /// <summary>銃。持っていない者はnull。</summary>
         protected GunAttack Gun { get; private set; }
 
@@ -55,6 +58,7 @@ namespace ZombieGame
             Self = GetComponent<Health>();
             Attack = GetComponent<MeleeAttack>();
             Leap = GetComponent<LeapAttack>();
+            Spit = GetComponent<SpitAttack>();
             Gun = GetComponent<GunAttack>();
             nextWanderTime = Time.time + Random.Range(0f, 3f);
             nextLookTime = Time.time + Random.Range(0f, LookInterval); // 全員が同じフレームに見回さないようにする
@@ -69,9 +73,12 @@ namespace ZombieGame
             if (Self.IsDead) return;
 
             bool leaping = Leap != null && Leap.IsActive;
+            bool spitting = Spit != null && Spit.IsActive;
             bool shooting = Gun != null && Gun.IsActive;
-            body.IsStaggering = !Attack.IsActive && !leaping && !shooting && Time.time - Self.LastHitTime < StaggerTime;
+            bool busy = Attack.IsActive || leaping || spitting || shooting;
+            body.IsStaggering = !busy && Time.time - Self.LastHitTime < StaggerTime;
             if (leaping) ContinueLeap();
+            else if (spitting) ContinueSpit();
             else if (shooting) ContinueShot();
             else if (Attack.IsActive) ContinueAttack();
             else if (body.IsStaggering) Stop();
@@ -103,6 +110,13 @@ namespace ZombieGame
             Leap.Tick();
             Face(Leap.Direction);
             Agent.Move(Self.StepAroundBodies(Leap.Velocity * Time.deltaTime));
+        }
+
+        private void ContinueSpit()
+        {
+            Spit.Tick();
+            Face(Spit.Direction);
+            body.Focus = null; // 顔を向けると、のけぞる動きが見えなくなる
         }
 
         private void ContinueShot()

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// 吸い取った命やレベルアップの光と、銃のねらいの線や火花。光の粒を1つのメッシュにまとめて、カメラの方へ向けて描く。
+    /// 吸い取った命やレベルアップの光、銃のねらいの線や火花、ゾンビが吐く緑の弾。光の粒を1つのメッシュにまとめて、カメラの方へ向けて描く。
     /// </summary>
     public class GlowEffect : MonoBehaviour
     {
@@ -21,6 +21,8 @@ namespace ZombieGame
         private static readonly Color LockedAimColor = new Color(1f, 0.05f, 0.03f, 1f);
         private static readonly Color FireColor = new Color(1f, 0.7f, 0.3f);
         private static readonly Color BulletColor = new Color(1f, 0.85f, 0.5f);
+        private static readonly Color SlimeColor = new Color(0.2f, 0.75f, 0.03f);
+        private static readonly Color SlimeGlowColor = new Color(0.25f, 1f, 0.08f, 0.45f);
 
         private enum Motion
         {
@@ -28,6 +30,8 @@ namespace ZombieGame
             Fly,   // 飛び散って、ゆっくり止まる
             Swell, // その場でふくらむ
             Ring,  // 地面の上を輪になって広がる
+            Still, // 1コマだけ描く。続けて見せるときは、毎フレーム足し直す。Goalがあれば、StartはGoalから見た位置
+            Drop,  // 飛び散って、地面へ落ちる
             Beam   // StartからDriftの先まで届く、まっすぐな線
         }
 
@@ -41,16 +45,18 @@ namespace ZombieGame
             public float Life;
             public float Size;
             public Color Color;
+            public bool Solid; // 光ではなく、後ろを隠す丸い粒
         }
 
         [SerializeField] private Material material;
 
         private readonly List<Glow> glows = new List<Glow>();
         private readonly Vector3[] vertices = new Vector3[Capacity * 4];
-        private readonly Vector3[] shapes = new Vector3[Capacity * 4]; // xy = 粒の中での位置、z = 粒なら0・輪なら1・線なら2
+        private readonly Vector3[] shapes = new Vector3[Capacity * 4]; // xy = 粒の中での位置、z = 光の粒なら0・輪なら1・線なら2・丸い粒なら3
         private readonly Color[] colors = new Color[Capacity * 4];
         private Mesh mesh;
         private Transform view;
+        private float nextDripTime;
 
         private void Awake()
         {
@@ -132,14 +138,49 @@ namespace ZombieGame
             }
         }
 
+        /// <summary>吐く前に、口元に集まる緑の光。毎フレーム呼ぶ。mouthは頭から見た口の位置、strengthは0〜1で、大きいほど強い。</summary>
+        public void Gather(Transform head, Vector3 mouth, float strength)
+        {
+            Color color = SlimeGlowColor;
+            color.a *= strength;
+            Add(Motion.Still, mouth, Vector3.zero, head, 0f, 0f, 0.15f + 0.35f * strength, color);
+            Add(Motion.Still, mouth, Vector3.zero, head, 0f, 0f, 0.09f * strength, SlimeColor, true);
+        }
+
+        /// <summary>飛んでいる緑の弾。毎フレーム呼ぶ。しずくが尾を引く。</summary>
+        public void Fly(Vector3 ball, Vector3 velocity, float size)
+        {
+            Add(Motion.Still, ball, Vector3.zero, null, 0f, 0f, size * 4f, SlimeGlowColor);
+            Add(Motion.Still, ball, Vector3.zero, null, 0f, 0f, size, SlimeColor, true);
+            if (Time.time < nextDripTime) return;
+            nextDripTime = Time.time + 0.022f;
+            Vector3 drift = velocity * Random.Range(0.25f, 0.5f) + Random.insideUnitSphere * 0.7f;
+            Add(Motion.Drop, ball - velocity.normalized * size * 0.6f, drift, null, 0f, Random.Range(0.25f, 0.45f),
+                size * Random.Range(0.25f, 0.5f), SlimeColor, true);
+        }
+
+        /// <summary>緑の弾が、何かにぶつかってはじける。</summary>
+        public void Splash(Vector3 center, Vector3 velocity)
+        {
+            Add(Motion.Swell, center, Vector3.zero, null, 0f, 0.3f, 1.1f, SlimeGlowColor);
+            Vector3 back = -0.15f * velocity;
+            for (int i = 0; i < 26; i++)
+            {
+                Vector3 drift = back + Random.insideUnitSphere * 2.8f;
+                drift.y = Mathf.Abs(drift.y) + 0.6f;
+                Add(Motion.Drop, center, drift, null, 0f, Random.Range(0.35f, 0.7f), Random.Range(0.025f, 0.08f), SlimeColor, true);
+            }
+        }
+
         private void Add(
-            Motion motion, Vector3 start, Vector3 drift, Transform goal, float delay, float life, float size, Color color)
+            Motion motion, Vector3 start, Vector3 drift, Transform goal, float delay, float life, float size, Color color,
+            bool solid = false)
         {
             if (glows.Count >= Capacity) return;
             glows.Add(new Glow
             {
                 Motion = motion, Start = start, Drift = drift, Goal = goal,
-                StartTime = Time.time + delay, Life = life, Size = size, Color = color
+                StartTime = Time.time + delay, Life = life, Size = size, Color = color, Solid = solid
             });
         }
 
@@ -164,7 +205,7 @@ namespace ZombieGame
         private void Place(int index, Glow glow)
         {
             float age = Time.time - glow.StartTime;
-            float t = age / glow.Life;
+            float t = glow.Life > 0f ? age / glow.Life : 0f;
             Vector3 center = PositionAt(glow, age);
             Vector3 along;
             Vector3 across;
@@ -180,9 +221,11 @@ namespace ZombieGame
                 center += along;
                 across = Vector3.Cross(along, view.forward).normalized * glow.Size;
             }
-            else if (glow.Motion == Motion.Swell)
+            else if (glow.Motion == Motion.Swell || glow.Motion == Motion.Still || glow.Solid)
             {
-                float radius = glow.Size * Mathf.Sqrt(t);
+                float radius = glow.Size;
+                if (glow.Motion == Motion.Swell) radius *= Mathf.Sqrt(t);
+                else if (glow.Motion == Motion.Drop) radius *= Mathf.Min(1f, 3f * (1f - t)); // 消える前に小さくなる
                 along = view.right * radius;
                 across = view.up * radius;
             }
@@ -197,9 +240,9 @@ namespace ZombieGame
 
             // 出てすぐに明るくなり、終わりに向けて消える
             Color color = glow.Color;
-            if (glow.Motion != Motion.Beam) color.a *= Mathf.Min(1f, t * 8f);
-            if (glow.Motion != Motion.Pull) color.a *= 1f - t * t;
-            float shape = glow.Motion == Motion.Ring ? 1f : glow.Motion == Motion.Beam ? 2f : 0f;
+            if (glow.Motion != Motion.Beam && glow.Motion != Motion.Still && !glow.Solid) color.a *= Mathf.Min(1f, t * 8f);
+            if (glow.Motion != Motion.Pull && !glow.Solid) color.a *= 1f - t * t;
+            float shape = glow.Solid ? 3f : glow.Motion == Motion.Ring ? 1f : glow.Motion == Motion.Beam ? 2f : 0f;
             for (int k = 0; k < 4; k++)
             {
                 float x = k % 2 * 2f - 1f;
@@ -212,7 +255,10 @@ namespace ZombieGame
 
         private static Vector3 PositionAt(Glow glow, float age)
         {
-            float t = age / glow.Life;
+            // 体の動きが決まってから位置を求めるので、すばやく動く頭からも遅れない
+            if (glow.Motion == Motion.Still) return glow.Goal != null ? glow.Goal.TransformPoint(glow.Start) : glow.Start;
+            if (glow.Motion == Motion.Drop) return glow.Start + glow.Drift * age + Vector3.down * (4.9f * age * age);
+            float t = glow.Life > 0f ? age / glow.Life : 0f;
             if (glow.Motion == Motion.Fly) return glow.Start + glow.Drift * (glow.Life * (t - 0.4f * t * t));
             if (glow.Motion != Motion.Pull) return glow.Start;
 

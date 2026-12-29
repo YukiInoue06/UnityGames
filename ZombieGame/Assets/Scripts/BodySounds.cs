@@ -19,6 +19,8 @@ namespace ZombieGame
         // うろついているゾンビのうなり声が聞こえる距離 (m)。画面に見えている者だけ
         private const float MoanRange = 9f;
         private const float FallRange = 14f;
+        // 弾がはじけた音が聞こえる距離 (m)
+        private const float SplashRange = 16f;
         // 倒れるときに、胸がこの高さ (m) より下がったら、地面に当たったとみなす
         private const float LyingHeight = 0.42f;
         private const float DroppedHeight = 0.15f;
@@ -36,6 +38,7 @@ namespace ZombieGame
         private Health health;
         private MeleeAttack attack;
         private LeapAttack leap;  // 飛びつけない者はnull
+        private SpitAttack spit;  // 弾を吐けない者はnull
         private GunAttack gun;    // 銃を持たない者はnull
         private NoiseMaker noise; // プレイヤーはnull
         private bool isWoman;
@@ -46,6 +49,9 @@ namespace ZombieGame
         private float noticedAttack = float.NegativeInfinity;
         private float noticedSwing = float.NegativeInfinity;
         private float noticedLeap = float.NegativeInfinity;
+        private float noticedSpit = float.NegativeInfinity;
+        private float noticedSpitShot = float.NegativeInfinity;
+        private float noticedSplash = float.NegativeInfinity;
         private float noticedAim = float.NegativeInfinity;
         private float noticedShot = float.NegativeInfinity;
         private int leapStage; // 0=かがんでいる、1=飛んでいる、2=着地した
@@ -62,6 +68,7 @@ namespace ZombieGame
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
             leap = GetComponent<LeapAttack>();
+            spit = GetComponent<SpitAttack>();
             gun = GetComponent<GunAttack>();
             noise = GetComponent<NoiseMaker>();
         }
@@ -80,6 +87,7 @@ namespace ZombieGame
         private void LateUpdate()
         {
             NoticeHit();
+            if (spit != null) Splash(); // 弾は、吐いた者が倒れた後にも落ちる
             if (health.IsDead)
             {
                 Fall();
@@ -89,6 +97,7 @@ namespace ZombieGame
             Walk();
             Swing();
             if (leap != null) Leap();
+            if (spit != null) Spit();
             if (gun != null) Shoot();
             if (!IsPlayer && health.Team == Team.Zombie) Moan();
         }
@@ -132,6 +141,28 @@ namespace ZombieGame
                 Play(leapStage == 0 ? SoundKind.LeapJump : SoundKind.LeapLand, AttackRange);
         }
 
+        private void Spit()
+        {
+            if (spit.StartTime > noticedSpit)
+            {
+                noticedSpit = spit.StartTime;
+                Say(SoundKind.ZombieGargle);
+            }
+
+            if (spit.ShotTime <= noticedSpitShot) return;
+            noticedSpitShot = spit.ShotTime;
+            Play(SoundKind.SpitShot, AttackRange);
+        }
+
+        // だれかに当たったときは、当たった者が鳴らす
+        private void Splash()
+        {
+            if (spit.LandTime <= noticedSplash) return;
+            noticedSplash = spit.LandTime;
+            if (spit.Victim == null)
+                SoundPlayer.Play(SoundKind.SpitHit, spit.LandPoint, SplashRange, 0.7f, Random.Range(0.95f, 1.05f));
+        }
+
         private void Shoot()
         {
             if (gun.StartTime > noticedAim)
@@ -170,8 +201,11 @@ namespace ZombieGame
             else if (Time.time >= nextVoiceTime) Say(ChooseVoice(SoundKind.ZombieHurt, SoundKind.ManHurt, SoundKind.WomanHurt));
         }
 
-        // 今、相手に当たった音。弾が当たった音は、肉を裂く音にする
-        private SoundKind HitSound => gun != null && gun.ShotTime == Time.time ? SoundKind.ClawHit : hit;
+        // 今、相手に当たった音。銃の弾が当たった音は、肉を裂く音にする
+        private SoundKind HitSound =>
+            spit != null && spit.Victim != null && spit.LandTime == Time.time ? SoundKind.SpitHit
+            : gun != null && gun.ShotTime == Time.time ? SoundKind.ClawHit
+            : hit;
 
         private void Fall()
         {

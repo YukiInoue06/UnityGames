@@ -45,6 +45,7 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 - 動きの切り替えは `Assets/Scripts/BodyAnimator.cs` が決める。`Animator Controller` には状態だけがあり、矢印 (Transition) はない。
 - 攻撃の動きは、**ちょうど真ん中で当たる**ように作ってある。当たるまでの時間を `MeleeAttack` で変えても、見た目は自動で合う。
 - 銃の動きは、**ちょうど真ん中で撃つ**ように作ってある。構える時間を `GunAttack` で変えても、見た目は自動で合う。
+- 緑の弾を吐く動きも、**ちょうど真ん中で吐く**ように作ってある。のけぞる時間を `SpitAttack` で変えても、見た目は自動で合う。
 - 飛びつきの動きは、**1/3で飛び出し、2/3で着地する**ように作ってある。かがむ、飛ぶ、立ち直る時間を `LeapAttack` で変えても、見た目は自動で合う。
 - 歩きと走りは、左足がいちばん前に出た時を先頭にそろえてある。そろえないと、混ぜたときに足がもつれる。
 
@@ -69,7 +70,7 @@ BVH形式に変換されたもの (github.com/una-dinosauria/cmu-mocap) を使�
 | [Kenney](https://kenney.nl) | Impact Sounds、RPG Audio、Sci-Fi Sounds | 足音、殴る音、着地、倒れる音、落とした武器、銃声 |
 | [artisticdude](https://opengameart.org/content/zombies-sound-pack) | Zombies Sound Pack | ゾンビの声 |
 | [ianzazz](https://opengameart.org/content/zombie-noises-and-moans) | Zombie noises and moans | ゾンビのうなり声 |
-| [rubberduck](https://opengameart.org/users/rubberduck) | 80 CC0 creature SFX #2、80 CC0 RPG SFX、100 CC0 SFX | ゾンビの声、爪が当たる音、着地、倒れる音 |
+| [rubberduck](https://opengameart.org/users/rubberduck) | 80 CC0 creature SFX #2、80 CC0 RPG SFX、100 CC0 SFX | ゾンビの声、爪が当たる音、緑の弾、着地、倒れる音 |
 | [OwlishMedia](https://opengameart.org/content/sound-effects-pack) | Sound Effects Pack | 悲鳴、拳が当たる音 |
 | [zer0_sol](https://opengameart.org/content/shotgun-reload-sound-effects)、[SpringySpringo](https://opengameart.org/content/gun-reload-sounds) | Shotgun Reload Sound effects、Gun reload sounds | 銃を構える音、次の弾を込める音 |
 | [JaggedStone](https://opengameart.org/content/magic-spell-sfx) | Magic Spell SFX | レベルアップ |

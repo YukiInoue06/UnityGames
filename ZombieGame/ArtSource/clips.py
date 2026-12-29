@@ -117,6 +117,13 @@ def leap(n=73):
     _, p = m.world(); swing = smooth(JUMP-.22, JUMP+.12); w = smooth(0, .14)*(1-smooth(LAND+.06, .97))*(.6+.4*swing); turn = np.radians(-35+144*swing-51*down); arm = .42+.11*swing          # 腕は、後ろから下を通って前へ振り上げ、着地で振り下ろす
     for s, k in SIDES: h = p[:,IX[s+' Hand']]; g = p[:,IX[s+' Upper Arm']]+np.stack([k*(.16-.14*swing-.07*down), -arm*np.cos(turn), arm*np.sin(turn)], 1); reach(m, s, ARM, h+(g-h)*w[:,None])
     return above(curl(m, 20+14*down, 20+14*down))
+def spit(base, n=73):
+    """のどにためてのけぞり、真ん中で頭を突き出して吐く。両腕は、反動で後ろへ振れる。"""
+    t = np.linspace(0, 1, n); m = Motion(np.repeat(one(base, 0).q, n, 0), np.repeat(one(base, 0).hips, n, 0)); f = feet(m); back = ramp(t, 0, .3)*(1-ramp(t, .38, HIT)); out = ramp(t, .38, HIT)*(1-ramp(t, .62, 1)); gulp = np.sin(t*2*np.pi*9)*back
+    m.hips[:,2] += .09*out-.07*back; m.hips[:,1] -= .05*out+.03*back; m.add('Hips', x=5*out-3*back).add('Spine', x=15*out-11*back).add('Chest', x=14*out-17*back+1.5*gulp).add('Neck', x=12*out-14*back+2*gulp).add('Head', x=-12*out-20*back)
+    for s, _ in SIDES: q = 1 if s == 'Left' else -1; m.add(s+' Upper Arm', x=34*out-14*back, z=-q*(20*out+14*back)).add(s+' Lower Arm', x=-22*(out+back))
+    for s in f: reach(m, s, LEG, f[s])
+    return above(curl(m, 16*out, 16*out))
 def rest(m, after=.75):
     """倒れた後、地面に落ち着いた姿勢で止める。"""
     n = len(m); w = np.clip((np.arange(n)/n-after)/(1-after), 0, 1); w = w*w*(3-2*w); end = Motion(np.repeat(m.q[-1:], n, 0), np.repeat(m.hips[-1:], n, 0)); return blend(m, end, w)
@@ -134,6 +141,7 @@ def build():
     r = fit(cycle('104_37', .23, .75), 5., 1.1); n = len(r); r = blend(r, like(wild, n), .9, TORSO+ARMS); r = blend(r, like(reachH, n), .2, ARMS); C['ZombieRun'] = curl(r.add('Spine', x=8).add('Neck', x=-8).add('Head', x=-8), 32, 32)
     a = strike('124_01', 3.0, 4.6, ((0,3.33),(.16,3.42),(.35,3.6),(HIT,3.735),(.62,3.83),(.8,4.0),(1,4.26))); C['ZombieClawRight'] = above(curl(aim(a, 'Right', .16), 34, 38)); C['ZombieClawLeft'] = C['ZombieClawRight'].mirror()
     C['ZombieAbsorb'] = absorb(); C['ZombieLeap'] = leap()
+    C['ZombieSpit'] = spit(C['ZombieIdle']); C['ZombieSpitUpper'] = upper(C['ZombieSpit'])
     for k in ('Right','Left'): C[f'ZombieClaw{k}Upper'] = upper(C['ZombieClaw'+k])
     for b in ('Chest','Neck','Head'): k = IX[b]; q = C['ZombieIdle'].q; q[:,k] = slerp(q[:,k], np.tile(unit(q[:,k].mean(0)), (len(q),1)), np.full(len(q), .35))          # のけぞりすぎを抑える
     # ---- 人間 ----

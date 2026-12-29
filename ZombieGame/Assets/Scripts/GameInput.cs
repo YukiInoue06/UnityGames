@@ -44,6 +44,10 @@ namespace ZombieGame
             || (!TouchControls.RecentlyTouched && Mouse.current != null && Mouse.current.rightButton.isPressed)
             || (Keyboard.current != null && Keyboard.current.eKey.isPressed);
 
+        /// <summary>Q を押している間、または弾のボタンに触れている間は、緑の弾を吐く。</summary>
+        public static bool Spit =>
+            TouchControls.Spit || (Keyboard.current != null && Keyboard.current.qKey.isPressed);
+
         /// <summary>決定。タップ、左クリック、Enter、Spaceのどれかを押した瞬間だけtrue。</summary>
         public static bool Confirm =>
             TouchControls.Tapped

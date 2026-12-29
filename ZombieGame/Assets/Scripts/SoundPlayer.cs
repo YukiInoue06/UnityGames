@@ -16,7 +16,8 @@ namespace ZombieGame
         ManHurt, ManDeath, WomanHurt, WomanDeath,
         BodyFall, BatDrop, GunDrop,
         Absorb, AbsorbDone, LevelUp, Win, GameOver,
-        Begin
+        Begin,
+        ZombieGargle, SpitShot, SpitHit
     }
 
     /// <summary>

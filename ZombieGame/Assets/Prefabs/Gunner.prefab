@@ -183,7 +183,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 1
-  maxHealth: 100
+  maxHealth: 170
 --- !u!114 &635654443292474442
 MonoBehaviour:
   m_ObjectHideFlags: 0

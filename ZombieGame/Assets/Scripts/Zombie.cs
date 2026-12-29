@@ -28,10 +28,17 @@ namespace ZombieGame
         [Tooltip("これより近い相手には、飛びつかずに殴る (m)")]
         [SerializeField] private float leapDistance = 2.2f;
 
+        [Header("緑の弾を吐く")]
+        [Tooltip("これより近い相手には、吐かずに歩み寄る (m)")]
+        [SerializeField] private float spitDistance = 3f;
+        [Tooltip("吐けるようになってから、実際に吐くまで、いちばん長くて何秒待つか。何体もが一斉に吐かないようにする")]
+        [SerializeField] private float spitDelay = 3f;
+
         private Health target;
         private Vector3 lastSeenPosition;
         private float lastSeenTime;
         private float lastSmellTime;
+        private float nextSpitTime;
         private float patience; // 間隔のばらつき。全員が一斉に動き出さないようにする
 
         protected override bool IsEnemy(Health other) => true;
@@ -47,6 +54,8 @@ namespace ZombieGame
             Health seen = FindTarget();
             if (seen != null)
             {
+                // 出会い頭には吐かない
+                if (target == null) nextSpitTime = Mathf.Max(nextSpitTime, Time.time + Random.Range(0.2f, 0.5f) * spitDelay);
                 target = seen;
                 lastSeenPosition = seen.transform.position;
                 lastSeenTime = Time.time;
@@ -55,6 +64,12 @@ namespace ZombieGame
                 {
                     Stop();
                     Leap.Begin(seen, Self.OffsetTo(seen));
+                }
+                else if (CanSpitAt(seen))
+                {
+                    Stop();
+                    Spit.Begin(seen, Self.OffsetTo(seen));
+                    nextSpitTime = Time.time + Spit.Wait + Random.value * spitDelay;
                 }
                 else MoveTo(lastSeenPosition, chaseSpeed);
                 return target;
@@ -92,6 +107,13 @@ namespace ZombieGame
             return Leap.IsReady && distance >= leapDistance && distance <= Leap.Range
                 && Vector3.Angle(transform.forward, Self.OffsetTo(other)) < 25f
                 && !NavMesh.Raycast(transform.position, other.transform.position, out _, NavMesh.AllAreas);
+        }
+
+        private bool CanSpitAt(Health other)
+        {
+            float distance = Self.DistanceTo(other);
+            return Spit.IsReady && Time.time >= nextSpitTime && distance >= spitDistance && distance <= Spit.Range
+                && Vector3.Angle(transform.forward, Self.OffsetTo(other)) < 25f;
         }
 
         // 数が減っても、いつかは必ず出会って決着がつくように、ときどき近くのゾンビの方へ向かう
