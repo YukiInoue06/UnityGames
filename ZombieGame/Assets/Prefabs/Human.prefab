@@ -128,6 +128,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a880a2b9a19d1442b6561b0045d73baf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  hearing: 0.4
+  shoutDistance: 8
+  waryTime: 12
+  warySpeed: 2
+  followRange: 10
+  refugeDistance: 16
   viewDistance: 9
   viewAngle: 150
   senseDistance: 2.5
@@ -138,7 +144,7 @@ MonoBehaviour:
   fightSpeed: 1.6
   fleeSpeed: 3.6
   fleeDistance: 7
-  fleeInterval: 0.4
+  fleeInterval: 0.3
   calmTime: 3
   attackInterval: 2
   keepDistance: 4.5

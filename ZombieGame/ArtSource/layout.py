@@ -172,10 +172,7 @@ for k, (x, z, s, i) in enumerate(((1.45,5.4,1.1,1),(1.35,6.9,.95,2),(1.4,9.4,1.2
 for k, (x, z, s, i) in enumerate(((12.5,-14.5,1.4,1),(-16.6,5.2,1.2,2),(1.2,16.4,1.3,1),(-12.8,-16.2,1.,2),(8.4,-5.8,.8,1),(15.2,9.6,1.1,2), (24.6,-3.6,1.2,1),(35.4,-18.4,1.5,2),(23,10.2,1.,1),(-35,-10.4,1.4,1),(-23.4,-4,1.,2),(-17.4,1.4,1.2,1),(-38,5.6,1.3,2),(1.8,34.6,1.2,2),(17.2,31.4,1.1,1),(-33.4,31.4,1.3,2),(-14.4,33.2,1.1,1),(16.4,-33.4,1.,1),(1.4,-33.6,.9,2),(38.6,34,1.3,1))): put(f'Rock {k+1}', f'Rock{i}', (x,-.02,z), k*70, 'Plants', scale=s)
 def clear(x, z): return not any(a-.3 < x < c+.3 and b-.3 < z < d+.3 for a, b, c, d in PAVED)
 
-# ---- 登場人物の最初の場所: (種類, x, z, 向き)。プレイヤーは原点から始まる ----
-HUMANS = [('Human',-12,13,150),('Human',-4.5,14,200),('Gunner',9.5,8.3,180),('StrongHuman',15,3,300),('Human',10,-9,20),('Human',2,-15,90),('StrongHuman',-9,-14,45),('Human',-15,-1,0),      # 始まる場所の近くには、弱い人間を多くする
-          ('StrongHuman',30,8.6,200),('Human',29.4,-10.4,120),('Gunner',28,31.6,180),('StrongHuman',-27,-8.6,60),('StrongHuman',-28.6,-12.8,40),('Gunner',-24.8,8,180),('Gunner',-24.4,-34.8,90),('StrongHuman',9.6,32.4,180)]
-ZOMBIES = [('Zombie',-16,7,120),('Zombie',17.6,13,220),('Zombie',16,-15,310),('Zombie',-6.5,-19.2,60),('Zombie',4,16,200),('Zombie',-16,-16,45),('Zombie',17,-4,270)]
+# ---- 立てこもる家と、外を歩く人の行き先 ----
 def blocked(x, z, room=.8):              # 物や壁にぶつからずに立てるか
     for o in OBJ:
         for k, s, c in o['col']:
@@ -183,6 +180,30 @@ def blocked(x, z, room=.8):              # 物や壁にぶつからずに立て�
             a = math.radians(o['ry']); dx, dz = x-o['pos'][0], z-o['pos'][2]; u, v = dx*math.cos(a)-dz*math.sin(a)-c[0], dx*math.sin(a)+dz*math.cos(a)-c[2]; hx, hz = (s[0]/2, s[2]/2) if k == 'box' else (s[0], s[0])
             if abs(u) < hx+room and abs(v) < hz+room: return True
     return False
+def inside(x0, z0, x1, z1, door):       # 入口から歩いて行ける所: (x, z) → 入口からの道のり
+    step = .25; start = min(((x, z) for x in np.arange(x0+.6, x1-.5, step) for z in np.arange(z0+.6, z1-.5, step) if not blocked(x, z, .4)), key=lambda p: math.dist(p, door)); far = {start: 0.}; todo = [start]
+    for p in todo:                       # 近い順に広げる
+        for dx, dz in ((step,0),(-step,0),(0,step),(0,-step)):
+            q = (p[0]+dx, p[1]+dz)
+            if q not in far and x0+.5 < q[0] < x1-.5 and z0+.5 < q[1] < z1-.5 and not blocked(*q, .4): far[q] = far[p]+step; todo.append(q)
+    return far
+def shelter(n, x0, z0, x1, z1, door, west=False, wide=1.7):
+    """人が立つ場所を、入口の両脇に2つと、家の中に散らして5つ選ぶ。"""
+    at = (x0, door) if west else (door, z0); far = inside(x0, z0, x1, z1, at); spots = []
+    for side_ in (-1, 1):
+        aim = (x0+1.1, door+side_*(wide/2+.65)) if west else (door+side_*(wide/2+.65), z0+1.1); spots.append(min((p for p in far if not blocked(*p, .6)), key=lambda p: math.dist(p, aim)))
+    while len(spots) < 7: spots.append(max((p for p in far if not blocked(*p, .65)), key=lambda p: min(math.dist(p, q) for q in spots)+.25*min(far[p], 6)))
+    return dict(name=n, box=(x0, z0, x1, z1), door=at, porch=(x0-2.2, door) if west else (door, z0-2.2), posts=[(round(float(x), 2), round(float(z), 2)) for x, z in spots])
+SHELTERS = [shelter('House',2,3,12,11,6.15), shelter('East House',26,6,36,14,30.15), shelter('West House',-31.5,5,-20.5,13.5,-25.05), shelter('North House',5,29.5,15,37.5,9.15), shelter('Northwest House',-29.5,29,-18.5,37.5,-23.15), shelter('South House',4,-39,14,-31,-35.65,west=True), shelter('Store',21,29.5,35,38.5,28,wide=3.)]
+WALKS = [(-3.2,-6),(-3.2,2.5),(-3.2,11),(-10.8,-9),(-10.8,1),(-10.8,11.5),(-3.2,30),(-10.8,33),(-3.2,-33),(-10.8,-36), (3,-21.2),(14,-21.2),(24,-21.2),(35,-21.2),(4,-28.8),(26,-28.8),(36,-28.6),(-20,-20.8),(-31,-21.2),(-14,-28.8),(-34,-28.8), (4,19.2),(12,26.8),(24,19.2),(33,26.8),(-15,26.8),(-20,19.2),(-32,19.2),(-33,26.8),      # 歩道
+         (0,-1),(9,-1),(14,6),(12.5,-15),(8,14), (24,-9.5),(30,-12.5),(34.5,-3.5),(29,2.5),(22,3), (-25,-7),(-34.5,-12.5),(-20,-1),(-29,-4),(-17,10), (24,-33),(29,-33),(16,-34), (-22.5,-34.8),(-29.8,-35), (1.5,-35.6),(17.5,30),(37.4,30),(-34,33.5),(-15,31)]      # 庭、公園、キャンプ、駐車場、置き場
+assert not [p for p in WALKS if blocked(*p, .5)], [p for p in WALKS if blocked(*p, .5)]
+assert not [h['name'] for h in SHELTERS if blocked(*h['porch'], .5)], [h['name'] for h in SHELTERS if blocked(*h['porch'], .5)]
+
+# ---- 登場人物の最初の場所: (種類, x, z, 向き)。プレイヤーは原点から始まる。家の中から始めた人間は、その家に立てこもる ----
+HUMANS = [('Human',-12,13,150),('Human',-4.5,14,200),('Human',10,-9,20),('Human',2,-15,90),('StrongHuman',15,3,300),('StrongHuman',-9,-14,45),('StrongHuman',-27,-8.6,60),('Gunner',-24.4,-34.8,90),      # 外を歩く。始まる場所の近くには、弱い人間を多くする
+          ('Gunner',8.1,7.6,203),('Human',5.35,9.6,173),('StrongHuman',30.35,10.85,182),('Gunner',-25.4,10.35,176),('Human',-29.15,12.1,150),('StrongHuman',11.1,33.85,204),('Gunner',28.1,36.35,181),('StrongHuman',25.85,30.6,117)]      # 家に立てこもる
+ZOMBIES = [('Zombie',-16,7,120),('Zombie',17.6,13,220),('Zombie',16,-15,310),('Zombie',-6.5,-19.2,60),('Zombie',4,16,200),('Zombie',-16,-16,45),('Zombie',17,-4,270)]
 G = np.random.default_rng(30)
 while len(ZOMBIES) < 30:                 # 残りは、ほかの者からいちばん離れた所へ1体ずつ置いて、町じゅうに散らす
     best = max((p for p in G.uniform(1.5-HALF, HALF-1.5, (60,2)) if not blocked(*p)), key=lambda p: min([math.hypot(*p)-6]+[math.hypot(p[0]-q[1], p[1]-q[2])+(2 if q in HUMANS else 0) for q in HUMANS+ZOMBIES]))

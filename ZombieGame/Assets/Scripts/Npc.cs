@@ -16,6 +16,8 @@ namespace ZombieGame
         public const float StaggerTime = 0.35f;
         // 人数が多いと、毎フレーム全員を見比べるのは重い。まわりを見回すのは、この間隔 (秒) ごとにする
         private const float LookInterval = 0.15f;
+        // うろつく先が見つからなかったときに、選び直すまでの時間 (秒)
+        private const float RetryTime = 0.2f;
 
         [Header("見つける")]
         [Tooltip("見える距離 (m)")]
@@ -41,6 +43,8 @@ namespace ZombieGame
         private float nextLookTime;
         private Health spotted; // 最後に見回したときに、いちばん近くに見えた敵
 
+        protected float ViewDistance => viewDistance;
+
         protected NavMeshAgent Agent { get; private set; }
         protected Health Self { get; private set; }
         protected MeleeAttack Attack { get; private set; }
@@ -54,7 +58,7 @@ namespace ZombieGame
         /// <summary>銃。持っていない者はnull。</summary>
         protected GunAttack Gun { get; private set; }
 
-        private void Start()
+        protected virtual void Start()
         {
             Self = GetComponent<Health>();
             Attack = GetComponent<MeleeAttack>();
@@ -136,15 +140,28 @@ namespace ZombieGame
             // 着いたら少し立ち止まり、それから次の場所へ向かう
             if (!HasArrived())
             {
-                nextWanderTime = Time.time + Random.Range(1f, 4f);
+                nextWanderTime = Time.time + ChooseRestTime();
             }
             else if (Time.time >= nextWanderTime)
             {
-                Vector2 offset = Random.insideUnitCircle * wanderRadius;
-                Vector3 target = transform.position + new Vector3(offset.x, 0f, offset.y);
-                if (NavMesh.SamplePosition(target, out NavMeshHit hit, 1f, NavMesh.AllAreas))
-                    MoveTo(hit.position, wanderSpeed);
+                if (ChooseSpot(out Vector3 spot)) MoveTo(spot, WanderSpeed);
+                else nextWanderTime = Time.time + RetryTime;
             }
+        }
+
+        protected virtual float WanderSpeed => wanderSpeed;
+
+        /// <summary>着いた場所で立ち止まっている時間 (秒)。</summary>
+        protected virtual float ChooseRestTime() => Random.Range(1f, 4f);
+
+        /// <summary>うろつくときの、次の行き先を選ぶ。今は動かないほうがよければfalse。</summary>
+        protected virtual bool ChooseSpot(out Vector3 spot)
+        {
+            Vector2 offset = Random.insideUnitCircle * wanderRadius;
+            Vector3 target = transform.position + new Vector3(offset.x, 0f, offset.y);
+            bool found = NavMesh.SamplePosition(target, out NavMeshHit hit, 1f, NavMesh.AllAreas);
+            spot = hit.position;
+            return found;
         }
 
         /// <summary>その場で止まり、少し間を置いてから、またうろつき始める。</summary>
@@ -223,9 +240,16 @@ namespace ZombieGame
 
         protected void Face(Vector3 direction)
         {
+            Face(direction, Agent.angularSpeed);
+        }
+
+        /// <summary>その場で向きを変える。turnSpeedは回る速さ (度/秒)。</summary>
+        protected void Face(Vector3 direction, float turnSpeed)
+        {
+            direction.y = 0f;
             if (direction.sqrMagnitude < 0.01f) return;
             transform.rotation = Quaternion.RotateTowards(
-                transform.rotation, Quaternion.LookRotation(direction), Agent.angularSpeed * Time.deltaTime);
+                transform.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.deltaTime);
         }
     }
 }

@@ -75,6 +75,30 @@ namespace ZombieGame
 
         public float ShotRange => shotRange;
 
+        /// <summary>
+        /// positionにいる者に聞こえる、teamの者が立てた音のうち、いちばん大きいもの。sinceより前の音は除く。
+        /// hearingは耳のよさで、聞こえる距離に掛ける。
+        /// </summary>
+        public static bool Hear(Vector3 position, Team team, float hearing, float since, out Noise loudest)
+        {
+            Noise best = default;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].Team != team) continue;
+                Compare(all[i].Step);
+                Compare(all[i].Attack);
+            }
+
+            loudest = best;
+            return best.Range > 0f;
+
+            void Compare(Noise noise)
+            {
+                noise.Range *= hearing;
+                if (noise.Time >= since && noise.LoudnessAt(position) > best.LoudnessAt(position)) best = noise;
+            }
+        }
+
         private void Awake()
         {
             health = GetComponent<Health>();
