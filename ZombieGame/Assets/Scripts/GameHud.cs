@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 namespace ZombieGame
 {
     /// <summary>
-    /// 体力と経験値のバー、残りの敵ゾンビの数、小さい地図、見えない相手の音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
+    /// 体力と経験値のバー、残りの敵ゾンビの数、小さい地図、ガスが動くまでの時間、見えない相手の音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
     /// 最後の1体のゾンビになると勝ち、プレイヤーが倒れると負けになり、順位の表示と、ロビーに戻ることも受け持つ。
     /// オンラインの試合では、倒れた後も、決着がつくまで残りのゾンビを見て回れる。
     /// </summary>
@@ -26,20 +26,30 @@ namespace ZombieGame
         private const float LevelUpTime = 2.6f;
         // 始まってから、目標を画面に出しておく時間
         private const float GoalTime = 4f;
+        // 初めてガスが動き出したときに、逃げ方を教える時間
+        private const float GasTextTime = 5f;
+        // ガスの中にいるときに、安全な方を指す矢印の、プレイヤーからの距離
+        private const float GasArrowDistance = 17f;
 
         private static readonly Color LevelColor = new Color(1f, 0.8f, 0.1f);
         private static readonly Color RivalColor = new Color(1f, 0.25f, 0.15f);
         private static readonly Color LifeColor = new Color(0.45f, 0.95f, 0.3f);
+        private static readonly Color GasColor = new Color(1f, 0.82f, 0.2f);
 
         [SerializeField] private Health player;
         [Tooltip("右上に出す地図の画像")]
         [SerializeField] private Texture2D map;
         [Tooltip("地図の画像の一辺の長さ (m)")]
-        [SerializeField] private float mapSize = 120f;
+        [SerializeField] private float mapSize = 240f;
+        [Tooltip("地図に、ガスの範囲を重ねて描く素材")]
+        [SerializeField] private Material gasMap;
 
         private Camera viewCamera;
         private Texture2D disc;
         private Texture2D zombieIcon;
+        private Texture2D gasIcon;
+        private Texture2D arrow;
+        private Texture2D rim; // 画面の縁だけを塗る
         private ZombieLevel level;
         private Absorber absorber;
         private LeapAttack leap;
@@ -70,12 +80,15 @@ namespace ZombieGame
             viewCamera = Camera.main;
             disc = GuiShape.Create(64, GuiShape.Disc);
             zombieIcon = GuiShape.Create(128, ZombieShape);
+            gasIcon = GuiShape.Create(64, GasShape);
+            arrow = GuiShape.Create(64, MiniMap.ArrowShape);
+            rim = GuiShape.Create(64, (x, y) => new Vector2(x, y).magnitude - 0.55f, 0.85f);
             level = player.GetComponent<ZombieLevel>();
             absorber = player.GetComponent<Absorber>();
             leap = player.GetComponent<LeapAttack>();
             spit = player.GetComponent<SpitAttack>();
             radar = new SoundRadar(player.transform, viewCamera);
-            miniMap = new MiniMap(player.transform, map, mapSize);
+            miniMap = new MiniMap(player.transform, map, mapSize, gasMap);
         }
 
         private void Start()
@@ -190,11 +203,13 @@ namespace ZombieGame
                 return;
             }
 
+            DrawInGas();
             DrawRemains();
             radar.Draw(Unit);
             DrawEnemyBars();
             DrawStatus();
             miniMap.Draw(Unit);
+            DrawGasTimer();
             DrawGain();
             DrawLevelUp();
             DrawGoal();
@@ -224,6 +239,7 @@ namespace ZombieGame
             radar.Draw(Unit);
             DrawRivalCount(new Vector2(safe.xMin + Unit * 4f, Screen.height - safe.yMax + Unit * 8f));
             miniMap.Draw(Unit);
+            DrawGasTimer();
 
             Vector2 bottom = new Vector2(Screen.width * 0.5f, Screen.height - Unit * 14f);
             DrawLine($"WATCHING {spectator.Name}", bottom, 5f, Color.white);
@@ -251,6 +267,74 @@ namespace ZombieGame
             Rect number = new Rect(place.x + Unit * 8.4f, place.y - Unit * 4f, Unit * 30f, Unit * 8f);
             GuiText.Draw(rivalsLeft.ToString(), number, TextAnchor.MiddleLeft, Unit * (6.5f + 1.5f * flash),
                 Color.Lerp(Color.white, RivalColor, flash));
+        }
+
+        // ガスが動き出すまでと、止まるまでの時間。画面の上のまん中に出す
+        private void DrawGasTimer()
+        {
+            GasZone gas = GasZone.Current;
+            if (gas == null) return;
+
+            GasState state = gas.State;
+            Vector2 center = new Vector2(Screen.width * 0.5f, Screen.height - Screen.safeArea.yMax + Unit * 6.5f);
+            bool isLast = state.Stage >= gas.StageCount;
+            Color color = state.IsShrinking || isLast
+                ? Color.Lerp(GasColor, Color.white, 0.35f + 0.35f * Mathf.Sin(Time.time * 6f)) : Color.white;
+            Vector2 icon = center - new Vector2(Unit * (isLast ? 0f : 6f), 0f);
+            GuiShape.Draw(gasIcon, icon + Vector2.one * (Unit * 0.3f), Unit * 7f, new Color(0f, 0f, 0f, 0.7f));
+            GuiShape.Draw(gasIcon, icon, Unit * 7f, GasColor);
+            DrawLine(isLast ? "NOWHERE IS SAFE" : state.IsShrinking ? "GAS IS CLOSING IN" : "GAS MOVES IN",
+                center + Vector2.up * (Unit * 4.8f), 2.4f, new Color(color.r, color.g, color.b, 0.9f));
+            if (isLast) return;
+
+            int seconds = Mathf.CeilToInt(state.Remaining);
+            Rect clock = new Rect(center.x - Unit * 1.5f, center.y - Unit * 4f, Unit * 30f, Unit * 8f);
+            GuiText.Draw($"{seconds / 60}:{seconds % 60:00}", clock, TextAnchor.MiddleLeft, Unit * 5f, color);
+        }
+
+        // ガスの中では、画面の縁を黄色くして、安全な方を矢印で指す
+        private void DrawInGas()
+        {
+            GasZone gas = GasZone.Current;
+            if (gas == null) return;
+
+            GasState state = gas.State;
+            if (state.IsShrinking && state.Stage == 0)
+            {
+                float alpha = Mathf.Clamp01(GasTextTime - (gas.StageLength - state.Remaining));
+                DrawLine("POISON GAS IS CLOSING IN", LevelUpCenter, 5f, new Color(GasColor.r, GasColor.g, GasColor.b, alpha));
+                bool isDoomed = GasZone.IsDoomed(player.transform.position);
+                DrawLine(isDoomed ? "FOLLOW THE LINE ON THE MAP TO SAFETY" : "YOU ARE SAFE HERE FOR NOW", LevelUpCenter + Vector2.up * (Unit * 6f), 3f,
+                    new Color(1f, 1f, 1f, alpha));
+            }
+
+            if (state.Circle.DepthAt(player.transform.position) >= 0f) return;
+            GUI.color = new Color(0.85f, 0.68f, 0.05f, 0.5f + 0.15f * Mathf.Sin(Time.time * 5f));
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), rim);
+            if (state.Next.Radius <= 0f) return;
+
+            Vector2 middle = ToGui(player.transform.position + Vector3.up);
+            Vector2 way = (ToGui(state.Next.Center + Vector3.up) - middle).normalized;
+            Vector2 point = middle + way * (Unit * GasArrowDistance);
+            Matrix4x4 matrix = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(way.x, -way.y) * Mathf.Rad2Deg, point);
+            GuiShape.Draw(arrow, point, Unit * 7.5f, new Color(0f, 0f, 0f, 0.7f));
+            GuiShape.Draw(arrow, point, Unit * 5.5f, GasColor);
+            GUI.matrix = matrix;
+        }
+
+        // もくもくした雲の下に、流れるもやを2本引いた形
+        private static float GasShape(float x, float y)
+        {
+            Vector2 point = new Vector2(x, y);
+            float left = 0.33f - (point - new Vector2(-0.48f, 0.12f)).magnitude;
+            float middle = 0.46f - (point - new Vector2(-0.02f, 0.34f)).magnitude;
+            float right = 0.36f - (point - new Vector2(0.48f, 0.14f)).magnitude;
+            float bottom = GuiShape.Line(point, new Vector2(-0.48f, -0.02f), new Vector2(0.5f, -0.02f), 0.2f);
+            float mist = Mathf.Max(
+                GuiShape.Line(point, new Vector2(-0.62f, -0.45f), new Vector2(0.38f, -0.45f), 0.09f),
+                GuiShape.Line(point, new Vector2(-0.3f, -0.74f), new Vector2(0.66f, -0.74f), 0.09f));
+            return Mathf.Max(Mathf.Max(left, middle), Mathf.Max(Mathf.Max(right, bottom), mist));
         }
 
         // 両腕を前に出して歩くゾンビを、横から見た形

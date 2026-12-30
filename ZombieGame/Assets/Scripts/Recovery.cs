@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ZombieGame
 {
-    /// <summary>しばらく攻撃を受けなければ、体力が少しずつ戻る。プレイヤーもほかのゾンビも、同じように回復する。</summary>
+    /// <summary>しばらく攻撃を受けなければ、体力が少しずつ戻る。ガスの中では戻らない。プレイヤーもほかのゾンビも、同じように回復する。</summary>
     [RequireComponent(typeof(Health))]
     public class Recovery : MonoBehaviour
     {
@@ -27,7 +27,7 @@ namespace ZombieGame
 
         private void Update()
         {
-            if (!OnlineMatch.IsReferee || Time.time - health.LastHitTime < delay) return;
+            if (!OnlineMatch.IsReferee || Time.time - health.LastHitTime < delay || GasZone.IsGas(transform.position)) return;
             healed += speed * Time.deltaTime;
             int whole = Mathf.FloorToInt(healed);
             healed -= whole;

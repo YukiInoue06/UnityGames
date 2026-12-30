@@ -33,6 +33,7 @@ namespace ZombieGame
         private int sentWatched = -1;
         private int sentReach;
         private GameObject rival;       // 遊ぶ人が抜けた後の、敵ゾンビの手本
+        private float startTime;
         private float nextSendTime;
         private float worldTime = float.NegativeInfinity; // 最後に受け取った町の様子の、送られた時刻
         private bool told; // 決着がついたことを、全員に送り終えた
@@ -47,6 +48,14 @@ namespace ZombieGame
 
         /// <summary>遊ぶ人の中で、自分が何番目か。</summary>
         public int OwnSlot { get; private set; }
+
+        /// <summary>始まってからの時間 (秒)。部屋の主の時計で数え、ほかの端末では、町の様子と同じだけ遅らせる。</summary>
+        public float Elapsed => IsHost ? Time.time - startTime : clocks[0].Time;
+
+        /// <summary>Elapsedが使える。部屋の主でない端末では、町の様子が初めて届くまでfalse。</summary>
+        public bool HasClock => !float.IsNegativeInfinity(Elapsed);
+
+        public int GasSeed => plan.GasSeed;
 
         /// <summary>この画面で見ている者の番号。倒れて、ほかのゾンビを見て回るときに変わる。</summary>
         public int Watched { get; set; }
@@ -83,6 +92,7 @@ namespace ZombieGame
         private void Prepare(Room joined, MatchPlan matchPlan, Health player)
         {
             Current = this;
+            startTime = Time.time;
             room = joined;
             room.Match = this;
             plan = matchPlan;
@@ -234,8 +244,7 @@ namespace ZombieGame
             for (int i = 0; i < plan.Players.Length; i++)
             {
                 if (i == OwnSlot || !room.IsPlaying(plan.Players[i])) continue;
-                Packet packet = feeds[i].Make(states, Time.time, isLast);
-                if (packet != null) room.SendTo(plan.Players[i], packet, isLast);
+                foreach (Packet packet in feeds[i].Make(states, Elapsed, isLast)) room.SendTo(plan.Players[i], packet, isLast);
             }
         }
 
@@ -295,7 +304,7 @@ namespace ZombieGame
         private void ReceiveWorld(Packet packet)
         {
             float time = packet.ReadFloat();
-            if (time <= worldTime) return; // 追い越されて、遅れて届いた
+            if (time < worldTime) return; // 追い越されて、遅れて届いた。同じ時刻なら、分けて送られた続き
             worldTime = time;
             clocks[0].Receive(time, Time.time);
             while (!packet.IsFinished)

@@ -15,6 +15,8 @@ namespace ZombieGame
 
         // この高さ (m) をふさぐ物だけが、立っている者の頭を隠す
         private const float HideHeight = 1.65f;
+        // これより遠くにある物 (m) は、画面に映らないので調べない
+        private const float FarDistance = 45f;
         // 何にもさえぎられない向きの、見える距離 (m)。画面に映る範囲よりずっと遠くにする
         private const float Endless = 1000f;
         // 自分より高い壁がこれより近い (m) 物は、後ろに隠れられないので、さえぎらない
@@ -86,6 +88,9 @@ namespace ZombieGame
             Array.Fill(Reach, Endless);
             foreach (Blocker blocker in blockers)
             {
+                Vector2 offset = blocker.Center - eye;
+                float reach = FarDistance + blocker.Half.x + blocker.Half.y;
+                if (offset.x > reach || offset.x < -reach || offset.y > reach || offset.y < -reach) continue;
                 if (!blocker.Contains(eye, 0f)) Cover(blocker);
             }
         }

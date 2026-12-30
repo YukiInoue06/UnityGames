@@ -23,6 +23,9 @@ namespace ZombieGame
         /// <summary>2人目からの遊ぶ人が、何番目の敵ゾンビに代わって、その場所から始めるか。</summary>
         public int[] Starts { get; private set; }
 
+        /// <summary>ガスがどこへ向かってせまくなるかを決める番号。</summary>
+        public int GasSeed { get; private set; }
+
         public int[] ZombieLooks { get; private set; }
         public int[] HumanLooks { get; private set; }
 
@@ -35,6 +38,7 @@ namespace ZombieGame
                 Players = new ulong[members.Count],
                 Characters = new int[members.Count],
                 Starts = ChooseStarts(members.Count - 1, player, zombies),
+                GasSeed = Random.Range(0, ushort.MaxValue),
                 ZombieLooks = new int[zombies.Count],
                 HumanLooks = new int[humans.Count]
             };
@@ -117,6 +121,7 @@ namespace ZombieGame
             foreach (ulong id in Players) packet.WriteId(id);
             WriteAll(packet, Characters);
             WriteAll(packet, Starts);
+            packet.WriteNumber(GasSeed);
             WriteAll(packet, ZombieLooks);
             WriteAll(packet, HumanLooks);
         }
@@ -130,6 +135,7 @@ namespace ZombieGame
                 Players = players,
                 Characters = ReadAll(packet),
                 Starts = ReadAll(packet),
+                GasSeed = packet.ReadNumber(),
                 ZombieLooks = ReadAll(packet),
                 HumanLooks = ReadAll(packet)
             };

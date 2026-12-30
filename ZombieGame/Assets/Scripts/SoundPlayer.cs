@@ -17,7 +17,8 @@ namespace ZombieGame
         BodyFall, BatDrop, GunDrop,
         Absorb, AbsorbDone, LevelUp, Win, GameOver,
         Begin,
-        ZombieGargle, SpitShot, SpitHit
+        ZombieGargle, SpitShot, SpitHit,
+        GasAlarm
     }
 
     /// <summary>

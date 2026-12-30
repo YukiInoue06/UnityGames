@@ -7,6 +7,7 @@ namespace ZombieGame
     /// 自分で動くゾンビ。最後の1体になろうとして、人間もほかのゾンビもプレイヤーも、目に入った相手から襲う。
     /// 見失うと、最後に見た場所まで行く。だれも見えないときは、ときどきほかのゾンビの居場所をかぎつけて向かう。
     /// 敵が近くにいない間に、倒れた人間を吸い取って強くなる。体の強さは、プレイヤーと同じ部品と数値で決まる。
+    /// ガスが迫ると、ほかのことをやめて安全な方へ走る。
     /// </summary>
     [RequireComponent(typeof(Absorber), typeof(ZombieLevel))]
     public class Zombie : Npc
@@ -14,6 +15,10 @@ namespace ZombieGame
         // 倒れた体に向かい始めてから、この時間 (秒) で吸い始められなければ、たどり着けないとみなす
         private const float FoodPatience = 7f;
         private const float FoodLookInterval = 0.3f;
+        // 試合が予定より早く進んでいるときに、ほかのゾンビと戦い始める距離を、どれだけ縮めるか (割合)
+        private const float CalmRate = 0.65f;
+        // ガスの中でも、縁からこれより奥でなければ、手の届く相手を殴る (m)
+        private const float FightInGas = 2f;
 
         [Header("追いかける")]
         [Tooltip("人間の逃げ足より遅くしておく。飛びつけば追いつける")]
@@ -64,8 +69,11 @@ namespace ZombieGame
         // 人間はいつでも襲う。ほかのゾンビには、試合の進み具合に合わせた距離まで近づいたときだけ向かう
         protected override bool IsEnemy(Health other)
         {
-            return other.Team == Team.Human || other == target
-                || Self.DistanceTo(other) <= Mathf.Lerp(quarrelDistance, ViewDistance, MatchPace.Rage);
+            if (other.Team == Team.Human || other == target) return true;
+
+            float rage = MatchPace.Rage;
+            float limit = rage >= 0f ? Mathf.Lerp(quarrelDistance, ViewDistance, rage) : quarrelDistance * (1f + CalmRate * rage);
+            return Self.DistanceTo(other) <= limit;
         }
 
         private void Awake()
@@ -87,6 +95,12 @@ namespace ZombieGame
         protected override Health Think()
         {
             Health seen = FindTarget();
+            if (Gas.IsUrgent)
+            {
+                RunFromGas(seen);
+                return seen;
+            }
+
             if (Eat(seen)) return null;
 
             if (seen != null)
@@ -108,6 +122,7 @@ namespace ZombieGame
                     Spit.Begin(seen, Self.OffsetTo(seen));
                     nextSpitTime = Time.time + Spit.Wait + Random.value * spitDelay;
                 }
+                else if (GasZone.IsGas(lastSeenPosition)) Stop(); // ガスの中までは追わない
                 else MoveTo(lastSeenPosition, ChaseSpeed);
                 return target;
             }
@@ -128,6 +143,15 @@ namespace ZombieGame
             }
 
             return target;
+        }
+
+        // 安全な方へ走る。縁のそばにいるうちは、手の届く相手だけ殴る
+        private void RunFromGas(Health seen)
+        {
+            OnInterrupted();
+            target = null;
+            if (seen != null && !GasZone.IsGas(transform.position, -FightInGas) && Self.DistanceTo(seen) <= Attack.Range) Attack.Begin(seen);
+            else MoveTo(Gas.Place, ChaseSpeed);
         }
 
         // 倒れた人間がいれば、吸い取りに行く。いないか、敵が近ければfalse
@@ -180,7 +204,7 @@ namespace ZombieGame
             for (int i = 0; i < HumanRemains.All.Count; i++)
             {
                 HumanRemains remains = HumanRemains.All[i];
-                if (!remains.IsReady || remains == refused) continue;
+                if (!remains.IsReady || remains == refused || GasZone.IsGas(remains.Center, 1f)) continue;
 
                 float distance = (remains.Center - transform.position).magnitude;
                 if (distance >= nearestDistance || Physics.Linecast(eye, remains.Center + Vector3.up * 0.3f)) continue;
@@ -214,9 +238,15 @@ namespace ZombieGame
                 && Vector3.Angle(transform.forward, Self.OffsetTo(other)) < 25f;
         }
 
-        // 数が減っても、いつかは必ず出会って決着がつくように、ときどき近くのゾンビの方へ向かう
+        // 数が減っても、いつかは必ず出会って決着がつくように、ときどき近くのゾンビの方へ向かう。ガスが来る前には、安全な方へ移る
         private void Prowl()
         {
+            if (Gas.ShouldLeave(false))
+            {
+                MoveTo(Gas.Place, smellSpeed);
+                return;
+            }
+
             float wait = smellInterval * patience / Mathf.Max(MatchPace.Rage, 0.1f);
             if (Time.time - lastSmellTime < wait)
             {
@@ -232,7 +262,7 @@ namespace ZombieGame
 
         private bool IsRival(Health other)
         {
-            return other != Self && other.Team == Team.Zombie && !other.IsDead;
+            return other != Self && other.Team == Team.Zombie && !other.IsDead && !GasZone.IsGas(other.transform.position);
         }
 
         private Health FindNearestRival()

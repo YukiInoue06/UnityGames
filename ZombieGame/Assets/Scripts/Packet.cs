@@ -13,7 +13,7 @@ namespace ZombieGame
 
         private const int NoOne = byte.MaxValue;
         // 町の端までが収まる広さと、地面の高さの違いが収まる幅 (m)
-        private const float HalfTown = 64f;
+        private const float HalfTown = 128f;
         private const float Lowest = -0.5f;
         private const float HeightStep = 0.005f;
 

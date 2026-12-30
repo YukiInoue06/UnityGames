@@ -15,6 +15,9 @@ namespace ZombieGame
         private const int GoneBit = 64;
         private const int LifeBit = 128;
         private const float AgeStep = 0.01f;
+        /// <summary>1人分を書いたときの、いちばん長い場合の長さ (バイト)。</summary>
+        public const int LargestSize = 21;
+
         // これより小さい違いは、動いたうちに入れない (m、度)
         private const float SamePlace = 0.01f;
         private const float SameYaw = 2f;

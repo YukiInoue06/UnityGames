@@ -16,6 +16,9 @@ namespace ZombieGame
         // 細長くない画面でも、輪をこれより小さくしない
         private const float MinRadius = 32f;
         private const float IconSize = 5.5f;
+        // 画面の上のまん中には、ガスの時間が出ている。印がそれに重ならないように、空けておく幅の半分と、高さ
+        private const float TimerWidth = 13f;
+        private const float TimerHeight = 20f;
         // 画面に入ってきた相手の音は、端からこの距離 (画面の短い辺の何%か) までの間に薄くして消す
         private const float EdgeFade = 4f;
         private const float HeadHeight = 1.6f;
@@ -79,6 +82,12 @@ namespace ZombieGame
             Rect safe = Screen.safeArea;
             Vector2 center = new Vector2(safe.center.x, Screen.height - safe.center.y);
             float radius = RadiusToward(direction, safe.size * 0.5f, unit);
+            if (GasZone.Current != null && direction.y < 0f)
+            {
+                float aside = Mathf.Abs(direction.x) * radius / unit;
+                float below = (safe.height * 0.5f - unit * TimerHeight) / -direction.y;
+                radius = Mathf.Min(radius, Mathf.Lerp(below, radius, Mathf.InverseLerp(TimerWidth, TimerWidth + 8f, aside)));
+            }
 
             Matrix4x4 matrix = GUI.matrix;
             GUIUtility.RotateAroundPivot(angle, center);

@@ -97,6 +97,12 @@ namespace ZombieGame
             health = foreseen > 0 && amount > 0 ? Mathf.Min(health, amount) : amount;
         }
 
+        /// <summary>ガスを吸って体力が減る。攻撃ではないので、よろけたり、相手に気づいたりはしない。</summary>
+        public void Choke(int damage)
+        {
+            health = Mathf.Max(health - damage, 0);
+        }
+
         private void NoticeHit(Health attacker)
         {
             LastHitTime = Time.time;

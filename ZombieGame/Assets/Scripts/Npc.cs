@@ -45,6 +45,9 @@ namespace ZombieGame
 
         protected float ViewDistance => viewDistance;
 
+        /// <summary>ガスから逃げる時と、逃げる先。</summary>
+        protected GasSense Gas { get; private set; }
+
         protected NavMeshAgent Agent { get; private set; }
         protected Health Self { get; private set; }
         protected MeleeAttack Attack { get; private set; }
@@ -61,6 +64,7 @@ namespace ZombieGame
         protected virtual void Start()
         {
             Self = GetComponent<Health>();
+            Gas = new GasSense(transform);
             Attack = GetComponent<MeleeAttack>();
             Leap = GetComponent<LeapAttack>();
             Spit = GetComponent<SpitAttack>();
@@ -161,7 +165,7 @@ namespace ZombieGame
             Vector3 target = transform.position + new Vector3(offset.x, 0f, offset.y);
             bool found = NavMesh.SamplePosition(target, out NavMeshHit hit, 1f, NavMesh.AllAreas);
             spot = hit.position;
-            return found;
+            return found && !GasZone.IsGas(spot);
         }
 
         /// <summary>その場で止まり、少し間を置いてから、またうろつき始める。</summary>

@@ -10,6 +10,7 @@ namespace ZombieGame
     /// 武器のない者は奥に隠れる。押し入られてどうしようもなくなると、外へ逃げ出す。
     /// 外を歩く者は、町のあちこちを回る。武器のない者は、武器を持った者が近くにいれば付いて行き、
     /// ゾンビを引き離せたときは、守ってくれる人のいる家へ逃げ込む。
+    /// ガスが迫ると、立てこもる者も家を捨てて、まだ安全な家か広場へ移る。
     /// </summary>
     public class Human : Npc
     {
@@ -46,6 +47,8 @@ namespace ZombieGame
         [SerializeField] private float followRange = 10f;
         [Tooltip("守ってくれる人のいる家へ、逃げ込もうとする距離 (m)")]
         [SerializeField] private float refugeDistance = 16f;
+        [Tooltip("ガスに追われたときに、次に立てこもる家を探す距離 (m)")]
+        [SerializeField] private float moveDistance = 45f;
 
         [Header("戦う")]
         [Tooltip("体力の割合がこれより多い間は、逃げずに戦う。1なら最初から逃げる")]
@@ -81,6 +84,7 @@ namespace ZombieGame
         private float nextAttackTime;
         private float nextPostTime;
         private bool isRetreating;
+        private bool isLeaving; // ガスを逃れて、安全な所へ向かっている
 
         private Vector3 danger; // ゾンビがいると気づいた場所
         private float dangerTime = float.NegativeInfinity;
@@ -168,6 +172,11 @@ namespace ZombieGame
             }
 
             if (threat != null && (threat.IsDead || Time.time - lastThreatTime > calmTime)) CalmDown();
+            if (Gas.IsUrgent)
+            {
+                LeaveForSafety(fleeSpeed);
+                return threat;
+            }
 
             if (threat == null) KeepWatch();
             else if (IsBrave()) Fight();
@@ -245,13 +254,59 @@ namespace ZombieGame
                 return;
             }
 
+            if (Agent.velocity.magnitude > 0.2f) lastStepTime = Time.time;
+            // 向かっている途中で次の範囲に入っても、決めた所までは行く
+            bool onTheWay = isLeaving && (place - transform.position).magnitude > 0.5f && Time.time - lastStepTime < GiveUpTime;
+            if (onTheWay || Gas.ShouldLeave(home != null))
+            {
+                LeaveForSafety(warySpeed);
+                return;
+            }
+
+            isLeaving = false;
             if (home != null && !IsNearHome()) home = null;
+            // ガスを逃れてたどり着いた家には、そのまま立てこもる
+            if (home == null && HasArrived()) home = Shelter.At(transform.position);
             // せまい所で向かい合って進めないときは、あきらめて立ち止まり、相手を通す
-            if (HasArrived() || Agent.velocity.magnitude > 0.2f) lastStepTime = Time.time;
+            if (HasArrived()) lastStepTime = Time.time;
             else if (Time.time - lastStepTime > GiveUpTime) Stop();
             if (!Follow()) Wander();
             if (HasArrived()) Glance();
             else nextGlanceTime = 0f; // 着いたら、すぐに見回す
+        }
+
+        // ガスに包まれない所へ移る。まだ安全な家が近くにあれば、そこへ立てこもりに行く
+        private void LeaveForSafety(float speed)
+        {
+            if (home != null || !isLeaving)
+            {
+                home = null;
+                guard = null;
+                isLeaving = true;
+                if (FindSafeHouse(out Vector3 post)) Gas.Place = post;
+            }
+
+            place = Gas.Place;
+            MoveTo(place, speed);
+        }
+
+        private bool FindSafeHouse(out Vector3 post)
+        {
+            post = transform.position;
+            float nearest = moveDistance;
+            for (int i = 0; i < Shelter.All.Count; i++)
+            {
+                Shelter house = Shelter.All[i];
+                float distance = (house.Door - transform.position).magnitude;
+                if (distance >= nearest || GasZone.IsDoomed(house.Porch)) continue;
+
+                Vector3 spot = house.Post(Random.Range(0, house.PostCount));
+                if (GasZone.IsDoomed(spot) || IsTaken(spot, Self)) continue;
+                post = spot;
+                nearest = distance;
+            }
+
+            return nearest < moveDistance;
         }
 
         // 立ち止まっている間は、あちこちを見回す。立てこもっている間は、入口の方を見る
@@ -448,7 +503,7 @@ namespace ZombieGame
             {
                 Human other = all[i];
                 if (other == this || !other.IsGuard || other.home == null) continue;
-                if (!other.home.Contains(other.transform.position)) continue;
+                if (!other.home.Contains(other.transform.position) || GasZone.IsDoomed(other.home.Door)) continue;
 
                 float distance = (other.home.Door - transform.position).magnitude;
                 if (distance >= nearestDistance) continue;

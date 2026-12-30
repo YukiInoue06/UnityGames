@@ -33,6 +33,7 @@ namespace ZombieGame
         public bool Choose(Health walker, Vector3? danger, out Vector3 best)
         {
             Vector3 position = walker.transform.position;
+            bool doomed = GasZone.IsDoomed(position);
             Vector3 forward = walker.transform.forward;
             best = position;
             float bestScore = float.NegativeInfinity;
@@ -41,6 +42,7 @@ namespace ZombieGame
                 Vector3 offset = Flat(places[i] - position);
                 float distance = offset.magnitude;
                 if (distance < Nearest || distance > Farthest || Human.IsTaken(places[i], walker)) continue;
+                if (!doomed && GasZone.IsDoomed(places[i])) continue; // もうすぐガスに包まれる所へは行かない
 
                 float score = Random.value * 2f + Vector3.Dot(offset / distance, forward);
                 if (danger.HasValue)

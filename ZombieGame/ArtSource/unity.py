@@ -27,6 +27,7 @@ def write_mesh(name, streams, t, skin=None):
     """streams: 流れごとに [(場所の番号, 数値の種類, 配列)] を並べたもの。場所: 0位置 1法線 2接線 3色 4UV 5UV2 12重み 13骨。tをリストにすると、材質ごとに分ける。"""
     split = t if isinstance(t, list) else [t]; t = np.concatenate(split)
     n = len(streams[0][0][2]); ch = [(0,0,0,0)]*14; data = b''
+    if name.startswith('Town'): slot, k, q = streams[0][0]; streams[0][0] = (slot, k, np.round(np.asarray(q)*1024)/1024) # 1mmより細かい端数は、見た目に出ないのに、ダウンロードを大きくする
     for s, at in enumerate(streams):
         data += b'\0'*(-len(data) % 16); o = 0; cols = []
         for slot, k, a in at: a = np.asarray(a); assert len(a) == n; ch[slot] = (s, o, FMT[k][0], a.shape[1]); e = enc(a, k).reshape(n, -1); cols.append(np.frombuffer(e.tobytes(), 'u1').reshape(n, -1)); o += cols[-1].shape[1]; assert o % 4 == 0
@@ -68,6 +69,11 @@ for n, k in BODY.items():
 for n in ('Bat','Gun'): P, N, T = getattr(weapon, n.lower())(); write_mesh(n, [[(0,'f4',P),(1,'f4',N)]], T)
 
 # ---- テクスチャ ----
+def smoke(n=256):
+    """ガスのもやの模様。上下左右がつながる、白黒のむら。"""
+    g = np.random.default_rng(8); q = np.hypot(*np.meshgrid(np.fft.fftfreq(n)*n, np.fft.fftfreq(n)*n)); a = np.real(np.fft.ifft2(np.fft.fft2(g.standard_normal((n,n)))*np.where((q >= 1) & (q < 60), np.maximum(q, 1)**-1.55, 0))); lo, hi = np.percentile(a, (1, 99)); return Image.fromarray((np.clip((a-lo)/(hi-lo), 0, 1)*255+.5).astype('u1'))
+# ガスがせまくなる予定: (動き出すまでの秒数、せまくなる秒数、終わったときの安全な範囲の半径m、中にいると1秒に減る体力)。全部足した時間に、必ず終わる。たいていは、それより1分ほど早く決着がつく
+GAS = [(55,50,56,3), (35,40,36,5), (30,35,22,8), (20,30,10,12), (15,35,0,20)]
 WEBTEX = '''  - serializedVersion: 4
     buildTarget: WebGL
     maxTextureSize: {size}
@@ -155,9 +161,9 @@ TextureImporter:
 ''')
 meta('Textures', 'DefaultImporter', folder=True); OLD = lambda n: Image.open(f'tiles/{n}.png')
 texture('Props', 'Props.png', size=4096, npot=2, web=51); texture('PropsNormal', 'PropsN.png', normal=True);   # 51 = ASTC 8x8
-texture('Foliage', 'Foliage.png', alpha=True, cover=True, aniso=2); texture('LightGround', 'LightGround.png', aniso=1); texture('LightProps', 'LightProps.png', mips=False, aniso=1)
+texture('Foliage', 'Foliage.png', alpha=True, cover=True, aniso=2); texture('LightGround', 'LightGround.png', mips=False, aniso=1, size=4096, npot=0); texture('LightProps', 'LightProps.png', mips=False, aniso=1, size=4096, npot=0)
 for n in ('Grass','Asphalt','Concrete','WoodFloor','Siding','Wallpaper'): texture(n, f'tiles/{n}.png', repeat=True)
-texture('MiniMap', minimap.draw(), size=1024, aniso=1, quality=2); texture('Title', 'Title.png', alpha=True, mips=False, size=1024, aniso=1, quality=2)
+texture('Smoke', smoke(), repeat=True, srgb=False, size=256); texture('MiniMap', minimap.draw(), aniso=1, web=50); texture('Title', 'Title.png', alpha=True, mips=False, size=1024, aniso=1, quality=2)
 Image.open('Title.png').save(A/'WebGLTemplates/Landscape/logo.webp', quality=86, method=6); meta('WebGLTemplates/Landscape/logo.webp', 'DefaultImporter')     # 読み込み中のページに出す
 TOWNMAT = list(dict.fromkeys(mt for _, mt, _ in CH if mt != 'Foliage')); LIT = lambda n: 'LightProps' if L.tile(n) in ('Siding','Wallpaper','Props') else 'LightGround'
 a = np.asarray(OLD('Decals')).astype(float).copy(); h = a.shape[0]//2; b = a[:h,h:]; b[...,:3] = b[...,:3]*[.62,.55,.55]; texture('Decals', Image.fromarray(np.clip(a, 0, 255).astype('u1')), alpha=True)
@@ -169,7 +175,7 @@ for n, k, looks in SKIN:
 # ---- 陰影の計算 (シェーダー) と素材 ----
 meta('Shaders', 'DefaultImporter', folder=True)
 meta('Shaders/Sight.hlsl', 'ShaderIncludeImporter')
-for n in ('Town','Foliage','Glow'): meta(f'Shaders/{n}.shader', 'ShaderImporter', '  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n')
+for n in ('Town','Foliage','Glow','Gas','GasMap'): meta(f'Shaders/{n}.shader', 'ShaderImporter', '  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n')
 for p in (A/'Materials').iterdir(): p.unlink()
 base = subprocess.run(['git','-C',REPO,'show','8d84162:ZombieGame/Assets/Materials/Jacket.mat'], capture_output=True, text=True, check=True).stdout; tref = lambda n: f'{{fileID: 2800000, guid: {guid(n+".png")}, type: 3}}' if n else '{fileID: 0}'
 def custom(n, sh, tex, fl, kw=(), queue=-1, colors={}):
@@ -179,6 +185,7 @@ def custom(n, sh, tex, fl, kw=(), queue=-1, colors={}):
 for n in TOWNMAT:
     bump = n == 'Props'; clear = n == 'Decals'; custom(n, 'Town', {'_BaseMap': L.tile(n), '_BumpMap': 'PropsNormal' if bump else None, '_LightTex': LIT(n)}, {'_UseBump': int(bump), '_LightScale': 1.5, '_SrcBlend': 5 if clear else 1, '_DstBlend': 10 if clear else 0, '_ZWrite': int(not clear)}, ['_NORMALMAP'] if bump else [], queue=3000 if clear else -1, colors={'_Tint': L.TINT[n][1] if n in L.TINT else (1,1,1)})
 custom('Foliage', 'Foliage', {'_BaseMap': 'Foliage'}, {'_Cutoff': .45, '_Wind': .035}); custom('Glow', 'Glow', {}, {'_Intensity': 1.6})
+custom('Gas', 'Gas', {'_BaseMap': 'Smoke'}, {'_Density': .34, '_WallHeight': 3.4}, queue=3050, colors={'_BaseColor': (.36,.34,.12), '_TopColor': (.86,.80,.46), '_EdgeColor': (.95,.86,.3)}); custom('GasMap', 'GasMap', {}, {}, colors={'_BaseColor': (.86,.72,.16), '_EdgeColor': (1,1,1)})
 def person(n, tex, nm):
     s = base.replace('m_Name: Jacket', 'm_Name: '+n).replace('&-927252573079854391', '&-'+str(int(guid(n+'/v')[:14], 16)))
     def one(a, b): nonlocal s; k = re.subn(a, b, s, flags=re.M); assert k[1] == 1, (n, a, k[1]); s = k[0]
@@ -256,7 +263,7 @@ def prefab(name, looks, hp, npc, attack, team=None, arm=None, gun=None, exp=0, l
       +mono(ids('noise'), g, guid('NoiseMaker.cs'), fields(body=r1(ids('anim')), walkRange=7, runRange=12, attackRange=18, shotRange=60))+(mono(ids('gun'), g, guid('GunAttack.cs'), fields(**gun, muzzle=r1(ids('Muzzle/T')), effect=r1(ids('glow'))))+glow(ids, g) if gun else '')
       +('' if leap else mono(ids('look'), g, guid('BodyLook.cs'), f'  body: {r1(ids("Body/T"))}\n  model: {r1(ids("Model/R"))}\n  bodies:\n'+''.join(f'  - mesh: {mref(m)}\n    isWoman: {int("Woman" in m)}\n    outfits:\n'+''.join(f'    - {mat(q)}\n' for q in o) for m, o in looks)+f'  minScale: {size[0]}\n  maxScale: {size[1]}\n'))+s)
     meta(f'Prefabs/{name}.prefab', 'PrefabImporter'); return g, ids('T')
-looks = lambda *n: [(k, [k+str(i) for i in (1,2,3)]) for k in n]; HUMAN = dict(hearing=.4, shoutDistance=8, waryTime=12, warySpeed=2, followRange=10, refugeDistance=16, viewDistance=9, viewAngle=150, senseDistance=2.5, wanderSpeed=1.3, wanderRadius=6, lungeSpeed=1.5, fleeBelow=1, fightSpeed=1.6, fleeSpeed=3.6, fleeDistance=7, fleeInterval=.3, calmTime=3, attackInterval=2, keepDistance=4.5, tooCloseToShoot=2)
+looks = lambda *n: [(k, [k+str(i) for i in (1,2,3)]) for k in n]; HUMAN = dict(hearing=.4, shoutDistance=8, waryTime=12, warySpeed=2, followRange=10, refugeDistance=16, moveDistance=45, viewDistance=9, viewAngle=150, senseDistance=2.5, wanderSpeed=1.3, wanderRadius=6, lungeSpeed=1.5, fleeBelow=1, fightSpeed=1.6, fleeSpeed=3.6, fleeDistance=7, fleeInterval=.3, calmTime=3, attackInterval=2, keepDistance=4.5, tooCloseToShoot=2)
 glow = lambda ids, g: mono(ids('glow'), g, guid('GlowEffect.cs'), fields(material=mat('Glow')))
 # キャラクターの一覧。だれになるかは、試合が始まるときに ZombieBody が決める
 w('Prefabs/ZombieCharacters.asset', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+comp(114, 11400000, f'MonoBehaviour:\n{HEAD}  m_GameObject: {{fileID: 0}}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {{fileID: 11500000, guid: {guid("CharacterRoster.cs")}, type: 3}}\n  m_Name: ZombieCharacters\n  m_EditorClassIdentifier: \n  characters:\n'+''.join(f'  - name: {t}\n    mesh: {mref(m)}\n    isWoman: {int(k.startswith("zombiew"))}\n    outfits:\n'+''.join(f'    - {mat(m+str(i+1))}\n' for i in range(n))+f'    health: {hp}\n    attack: {atk}\n    speed: {spd}\n    recovery: {rec}\n' for t, m, k, n, hp, atk, spd, rec in CHARACTERS))); meta('Prefabs/ZombieCharacters.asset', extra='  mainObjectFileID: 11400000\n')
@@ -306,8 +313,8 @@ for h in L.SHELTERS:
 out += [gobj(gi, 'Shelters', [ti]), trans(ti, gi, (0,0,0), (0,0,0), ks, 0)]
 gi, ti, k = new(), new(), new(); crowds.append(ti); out += [gobj(gi, 'Walk Places', [ti, k]), trans(ti, gi, (0,0,0), (0,0,0), [], 0), mono(k, gi, guid('WalkPlaces.cs'), fields(places=v3s((x, 0, z) for x, z in L.WALKS)))]
 pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, CHARACTERS[0][1], CHARACTERS[0][1]+'1', 'Zombie'), fighter(pl, 100010, 'Zombie', HP, dict(range=1.5, windup=.2, duration=.6, damage=DAMAGE), style=0, leap=dict(range=4.5, freeDistance=3, crouch=.2, flight=.4, recovery=.35, power=LEAP_POWER, cooldown=4, homing=1), spit=dict(range=8.5, windup=.22, recovery=.3, speed=12, lead=1, power=SPIT_POWER, cooldown=5), chosen=True), player_extra(pl, 100010), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
-opening, pace = new(), new(); out += [mono(opening, 200010, guid('LobbyScreen.cs'), fields(player=r1(100013), view=r1(100014), hud=r1(200012), pace=r1(pace), logo=tref('Title'))), mono(pace, 200010, guid('MatchPace.cs'), fields(length=300, slack=4, lastFew=3))]
-ears = new(); out.append(mono(ears, 100001, guid('SoundPlayer.cs'), fields(listener=r1(100011), sounds='\n'+''.join(map(sound, KINDS)).rstrip('\n'), hardGrounds=areas('Road','Sidewalk','Parking','StoreFloor'), woodFloors=areas(*(n for n in L.MESH if n.endswith('Floor') and n != 'StoreFloor')))))
+opening, pace, gas = new(), new(), new(); out += [mono(opening, 200010, guid('LobbyScreen.cs'), fields(player=r1(100013), view=r1(100014), hud=r1(200012), pace=r1(pace), gas=r1(gas), logo=tref('Title'))), mono(pace, 200010, guid('MatchPace.cs'), fields(length=sum(s[0]+s[1] for s in GAS), slack=4, lastFew=3)), mono(gas, 200010, guid('GasZone.cs'), fields(startRadius=115, townSize=L.HALF, stages=''.join('\n  - wait: %g\n    shrink: %g\n    radius: %g\n    damage: %g' % s for s in GAS), material=mat('Gas')))]
+ears = new(); out.append(mono(ears, 100001, guid('SoundPlayer.cs'), fields(listener=r1(100011), sounds='\n'+''.join(map(sound, KINDS)).rstrip('\n'), hardGrounds=areas('Road','Sidewalk','Parking',*(n for n, (_, mt) in L.MESH.items() if mt == 'StoreFloor')), woodFloors=areas(*(n for n, (_, mt) in L.MESH.items() if mt == 'WoodFloor')))))
 def fix(c, i, s, b):
     def one(a, r): nonlocal b; k = re.subn(a, r, b, flags=re.M); assert k[1] == 1, (i, a, k[1]); b = k[0]
     ch = lambda ks: '  m_Children:\n'+''.join(f'  - {{fileID: {k}}}\n' for k in ks)
@@ -316,10 +323,10 @@ def fix(c, i, s, b):
     if i == '100010': one(r'  - component: \{fileID: 200001\}\n', ''.join(f'  - component: {r1(pl(q))}\n' for q in PARTS+LEAP+EXTRA))
     if i == '100013': one(r'  aimSpeed: .*\n', '  lungeSpeed: 5\n  aimDistance: 2.4\n  aimAngle: 220\n  leapAngle: 140\n  spitAngle: 110\n'); one(r'(  viewCamera: .*\n)', rf'\g<1>  body: {r1(pl("anim"))}\n')
     if 'aimLookAhead' in b: one(r'  aimLookAhead: .*\n', '')
-    if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}\n  map: {tref("MiniMap")}\n  mapSize: {minimap.SIZE}')
+    if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}\n  map: {tref("MiniMap")}\n  mapSize: {minimap.SIZE}\n  gasMap: {mat("GasMap")}')
     if i == '100001': one(r'(  - component: \{fileID: 100004\}\n)', rf'\g<1>  - component: {r1(ears)}\n')
     if i == '100014': b = re.sub(r'  close\w+: .*\n', '', b); one(r'(  zoomTime: .*\n)', r'\g<1>  closeZoom: 1.4\n  closePitch: 17\n  closeSide: 0.45\n')
-    if i == '200010': one(r'(  - component: \{fileID: 200012\}\n)', rf'\g<1>  - component: {r1(opening)}\n  - component: {r1(pace)}\n')
+    if i == '200010': one(r'(  - component: \{fileID: 200012\}\n)', rf'\g<1>  - component: {r1(opening)}\n  - component: {r1(pace)}\n  - component: {r1(gas)}\n')
     if i == '100003': one(r'm_BackGroundColor: .*', 'm_BackGroundColor: {r: 0.09, g: 0.11, b: 0.07, a: 1}')
     if i == '100007': one(r'm_LocalRotation: .*', 'm_LocalRotation: '+quat(40,-28,0)); one(r'm_LocalEulerAnglesHint: .*', 'm_LocalEulerAnglesHint: {x: 40, y: -28, z: 0}')
     if i == '100008': one(r'^  m_Color: .*', '  m_Color: {r: 1, g: 0.94, b: 0.855, a: 1}'); one(r'^  m_Intensity: .*', '  m_Intensity: 1.15'); one(r'm_UseColorTemperature: .*', 'm_UseColorTemperature: 0')

@@ -136,6 +136,7 @@ MonoBehaviour:
   warySpeed: 2
   followRange: 10
   refugeDistance: 16
+  moveDistance: 45
   viewDistance: 10
   viewAngle: 150
   senseDistance: 2.5

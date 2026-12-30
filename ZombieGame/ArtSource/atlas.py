@@ -3,7 +3,7 @@ import sys, math, time, numpy as np
 import layout as L, soft, parts; from parts import paint_parts, noise, fbm, ss, V, F
 from geo import rot
 SZ = 2880; CAM = np.array([-.5417,.6428,-.5417]); mode = sys.argv[1] if __name__ == '__main__' else ''; t0 = time.time(); nrm = lambda v: v/np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
-FAC = {'HouseTrim': .75, 'HouseTrimC': .7, 'HouseTrimF': .7, 'StoreTrim': .7, 'ContainerR': .42, 'ContainerB': .42, 'Bus': .5, 'Tent': .6, 'TentB': .6, 'RugBedroom': .6, 'RugDining': .6, 'EdgeLine': .8, 'CrateA': .9, 'CrateB': .9}
+FAC = {'HouseTrim': .75, 'HouseTrimC': .7, 'HouseTrimF': .7, 'StoreTrim': .7, 'SchoolTrim': .6, 'WarehouseTrim': .6, 'MarketTrim': .6, 'ContainerR': .42, 'ContainerB': .42, 'Bus': .5, 'Tent': .6, 'TentB': .6, 'RugBedroom': .6, 'RugDining': .6, 'EdgeLine': .8, 'CrateA': .9, 'CrateB': .9}
 def models():
     out = []
     for n, (me, mt) in L.MESH.items():

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ZombieGame
@@ -15,6 +16,7 @@ namespace ZombieGame
 
         private readonly SentState[] sent;
         private readonly bool[] news;
+        private readonly List<Packet> packets = new List<Packet>();
         private float lastTime = float.NegativeInfinity;
         private int next;    // 次に順番が来る者
         private float turns; // 前に送ってから、何人の順番が来たか
@@ -30,9 +32,13 @@ namespace ZombieGame
             Watched = watched;
         }
 
-        /// <summary>今送るデータを作る。まだ送らなくてよければnull。everythingなら、全員の様子を送る。</summary>
-        public Packet Make(CharacterState[] states, float now, bool everything)
+        /// <summary>
+        /// 今送るデータを作る。まだ送らなくてよければ空。everythingなら、全員の様子を送る。
+        /// 1つに入りきらなければ、同じ時刻のデータをいくつかに分ける。
+        /// </summary>
+        public IReadOnlyList<Packet> Make(CharacterState[] states, float now, bool everything)
         {
+            packets.Clear();
             everything |= lastTime == float.NegativeInfinity;
             bool urgent = everything || now - lastTime >= MaxSilence;
             Vector3 center = states[Watched].Position;
@@ -42,26 +48,34 @@ namespace ZombieGame
                 urgent |= news[i];
             }
 
-            if (!urgent) return null;
+            if (!urgent) return packets;
 
             turns = everything ? states.Length : Mathf.Min(turns + (now - lastTime) / RoundTime * states.Length, states.Length);
             lastTime = now;
             int due = (int)turns;
             turns -= due;
-            Packet packet = new Packet(PacketKind.World);
-            packet.WriteFloat(now);
+            Packet packet = Open(now);
             for (int i = 0; i < states.Length; i++)
             {
                 bool turn = (i - next + states.Length) % states.Length < due;
                 if (!turn && !news[i]) continue;
                 CharacterState state = states[i];
                 state.HasLife = turn || sent[i].HasNewLife(state);
+                if (packet.Length + 1 + CharacterState.LargestSize > Packet.Capacity) packet = Open(now);
                 packet.WriteIndex(i);
                 state.Write(packet);
                 sent[i].Keep(states[i]);
             }
 
             next = (next + due) % states.Length;
+            return packets;
+        }
+
+        private Packet Open(float now)
+        {
+            Packet packet = new Packet(PacketKind.World);
+            packet.WriteFloat(now);
+            packets.Add(packet);
             return packet;
         }
     }

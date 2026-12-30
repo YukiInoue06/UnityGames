@@ -67,7 +67,7 @@ def loudness(x):
     y = np.fft.irfft(X*a*f*f/(f*f+250**2), n); w = SR//8; c = np.cumsum(np.concatenate([[0], y*y])); return 10*np.log10(((c[w:]-c[:-w])/w).max()+1e-12)
 # すぐそばで鳴ったときの大きさ (dB)。unity.pyが、ファイルとの差を SoundPlayer の Volume に書き込む
 LOUD = dict(StepGrass=-23, StepHard=-23, StepWood=-23, ClawSwing=-21, BatSwing=-20, PunchSwing=-23, ClawHit=-14, BatHit=-13, PunchHit=-16, LeapJump=-20, LeapLand=-17, GunShot=-9, GunReady=-20, GunReload=-23,
-            ZombieAttack=-17, ZombieLeap=-15, ZombieHurt=-17, ZombieDeath=-15, ZombieMoan=-23, ManHurt=-17, WomanHurt=-17, ManDeath=-14, WomanDeath=-15, BodyFall=-19, BatDrop=-23, GunDrop=-22, Absorb=-24, AbsorbDone=-19, LevelUp=-15, Win=-16, GameOver=-18, Begin=-18,
+            ZombieAttack=-17, ZombieLeap=-15, ZombieHurt=-17, ZombieDeath=-15, ZombieMoan=-23, ManHurt=-17, WomanHurt=-17, ManDeath=-14, WomanDeath=-15, BodyFall=-19, BatDrop=-23, GunDrop=-22, Absorb=-24, AbsorbDone=-19, LevelUp=-15, Win=-16, GameOver=-18, Begin=-18, GasAlarm=-20,
             ZombieGargle=-17, SpitShot=-19, SpitHit=-15)
 def played(kind):
     """ゲームで鳴らす大きさ。大きい音ほど控えめにして、乱闘で重なっても割れないようにする。足音は、録音の半分くらいに聞こえるまで下げる。"""
@@ -162,6 +162,11 @@ def make():
     K['ZombieGargle'] = [mix((gargle(z, r, b), 0, 0), (bubbles(.5, 22, 260, 900, (.5,1,1,.3)), .02, -5), (hp(speed(wet, .7)[:int(.4*SR)], 500), .04, -9)) for z, r, b in ((cut(Z[1], .1, 1.2), (.95, 1.25), 26), (cut(Z[4], 0, .83), (.8, 1.1), 30), (cut(Z[2], .2, 1.3), (.85, 1.2), 23))]
     K['SpitShot'] = [mix((sweep(.2, (a, 1500, 600), .7, .1), 0, 0), (thump(.12, 130, 420, .02, .03), 0, -4), (speed(cut(wet, .02, .2), 1.35), .01, -3), (bubbles(.16, 7, 500, 1600, (1,.6,0)), .02, -8)) for a in (3600, 3000, 4200)]
     K['SpitHit'] = [mix((speed(wet, q), 0, 0), (bp(noise(.12)*decay(.12, .028), 350, 3200), 0, -2), (thump(.16, 75, 200, .02, .04), 0, -3), (bubbles(.42, 16, 420, 1500, (.3,1,.6,.25,0)), .05, -7), (grains(.35, 1500, 6000, 12, .012, (0,1,.5,.2,0)), .05, -12)) for q in (.8, .95, .7)]
+    # ガスが動き出すときの、遠くのサイレン。手回しの警報機のように、ゆっくり上がって下がる
+    def siren(s, lo, hi):
+        t = T(s); f = lo+(hi-lo)*np.interp(t/s, (0, .34, .52, 1), (0, 1, 1, .12))**1.1; at = np.cumsum(f*(1+.004*np.sin(t*31)))/SR; y = sum(np.sin(2*np.pi*h*at+h)*a for h, a in ((1, 1), (2, .55), (3, .42), (4, .2), (5, .16), (7, .07)))
+        return fade(y*np.interp(t/s, (0, .12, .55, 1), (.2, 1, .9, 0)), .05, .5)
+    K['GasAlarm'] = [cut(room(hp(lp(mix((siren(3.2, 170, 430), 0, 0), (siren(3.2, 204, 516), .02, -4), (bp(noise(3.2)*np.interp(T(3.2)/3.2, (0, .3, 1), (0, 1, 0)), 900, 4200), 0, -20)), 2600), 190), 2.6, 2200, -9), 0, 4.6, 1.6)]
     assert K.keys() == LOUD.keys(); return {k: level(k, v) for k, v in K.items()}
 
 if __name__ == '__main__':

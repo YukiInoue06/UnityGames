@@ -28,6 +28,8 @@ namespace ZombieGame
         private const float HouseExitBonus = 3f;
         // 同じ部屋の隅に固まると、みんな追いつめられる。ほかの人間がいる所は、これだけ悪いとみなす
         private const float CrowdPenalty = 5f;
+        // ガスの中へは、ほかに行く所がないときだけ逃げ込む
+        private const float GasPenalty = 12f;
         // 遠回りになる分を、1mにつきこれだけ悪いとみなす。今いる所が十分によければ動かない
         private const float RunPenalty = 0.35f;
 
@@ -77,6 +79,7 @@ namespace ZombieGame
                 float score = nearest + LongestRunFrom(spot, direction) * 0.5f;
                 if (IsCovered(threat, spot)) score += CoverBonus;
                 if (HasGuard(spot)) score += GuardBonus;
+                if (GasZone.IsGas(spot, 1f)) score -= GasPenalty;
                 // ほとんど同じよさの所の間で迷って、行ったり来たりしないようにする
                 score += StraightBonus * Vector3.Dot(direction, velocity.normalized);
                 if (score <= bestScore) continue;
@@ -149,6 +152,7 @@ namespace ZombieGame
 
             float score = nearest + bonus;
             if (Human.IsTaken(spot, self)) score -= CrowdPenalty;
+            if (GasZone.IsGas(spot, 1f)) score -= GasPenalty;
             if (score <= bestScore || !CanRunTo(spot, out float run)) return;
             score -= run * RunPenalty;
             if (score <= bestScore) return;

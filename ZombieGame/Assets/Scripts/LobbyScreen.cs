@@ -16,7 +16,7 @@ namespace ZombieGame
         // ページが切り替わる時間。この間は押せないので、続けてタップしても、次のページのボタンを押してしまわない
         private const float PageTime = 0.35f;
         // 始めてから、カメラが引き終わって動けるようになるまでの時間。押した指が、そのまま最初の攻撃になるのも防ぐ
-        private const float BeginTime = 1.2f;
+        public const float BeginTime = 1.2f;
         private const float LeaveTime = 0.45f;
         // ブラウザが音を出せるようになるのは、画面に触れた指を離した少し後。その前に鳴らすと、途中で切れる
         private const float SoundDelay = 0.25f;
@@ -34,6 +34,7 @@ namespace ZombieGame
         [SerializeField] private IsometricCamera view;
         [SerializeField] private GameHud hud;
         [SerializeField] private MatchPace pace;
+        [SerializeField] private GasZone gas;
         [SerializeField] private Texture2D logo;
 
         private Npc[] npcs;
@@ -202,6 +203,7 @@ namespace ZombieGame
             player.enabled = playing;
             hud.enabled = playing;
             pace.enabled = playing;
+            gas.enabled = playing;
         }
 
         // 画面の大きさが変わってもよいように、毎回並べ直す
