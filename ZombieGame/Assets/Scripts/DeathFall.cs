@@ -32,6 +32,7 @@ namespace ZombieGame
             if (agent != null) agent.enabled = false;
 
             body.Die(ChooseFall());
+            if (TryGetComponent(out WeaponSwitch weapons)) weapon = weapons.Held;
             if (weapon != null) Drop(weapon);
         }
 

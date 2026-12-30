@@ -15,6 +15,9 @@ MonoBehaviour:
   characters:
   - name: FIREFIGHTER
     mesh: {fileID: 4300000, guid: 08ce5e3b36233821c9048b2ef4ad7f68, type: 2}
+    evolved:
+    - {fileID: 4300000, guid: a6a3e6549234f0be370f3369e6435282, type: 2}
+    - {fileID: 4300000, guid: e64e11e41e191c27d7f4bf061451f251, type: 2}
     isWoman: 0
     outfits:
     - {fileID: 2100000, guid: 12804639120fb16680802979ae1038c0, type: 2}
@@ -25,6 +28,9 @@ MonoBehaviour:
     recovery: 5
   - name: POLICE OFFICER
     mesh: {fileID: 4300000, guid: 33e716d1cba0795bdfde207930655a27, type: 2}
+    evolved:
+    - {fileID: 4300000, guid: 7a0fa900127517325673974b2d2907ea, type: 2}
+    - {fileID: 4300000, guid: f5a5af9eb4ecaa81b253e5cd2012d1d1, type: 2}
     isWoman: 0
     outfits:
     - {fileID: 2100000, guid: 66150b24eab465d6028e7836420c33d8, type: 2}
@@ -35,6 +41,9 @@ MonoBehaviour:
     recovery: 5
   - name: OFFICE WORKER
     mesh: {fileID: 4300000, guid: 8616b83e86396958c9a19cf76153617f, type: 2}
+    evolved:
+    - {fileID: 4300000, guid: 187f44ca2dd38e38a6c744d88775ff3c, type: 2}
+    - {fileID: 4300000, guid: 1128aa99233b493d98b9e495cdb8890c, type: 2}
     isWoman: 0
     outfits:
     - {fileID: 2100000, guid: 0e600f47698f01793bbe54aa5f347f3a, type: 2}
@@ -45,6 +54,9 @@ MonoBehaviour:
     recovery: 4
   - name: CIVILIAN A
     mesh: {fileID: 4300000, guid: 4f3ce53107fe496f3bd7b1b9c373db8d, type: 2}
+    evolved:
+    - {fileID: 4300000, guid: 11ae326562136d7de720914afcc117ad, type: 2}
+    - {fileID: 4300000, guid: c61904b511045fd45d708c5b82beb63a, type: 2}
     isWoman: 0
     outfits:
     - {fileID: 2100000, guid: 68683c8a7f91abfd0b08eb874ad364b1, type: 2}
@@ -56,6 +68,9 @@ MonoBehaviour:
     recovery: 5
   - name: CIVILIAN B
     mesh: {fileID: 4300000, guid: 2536ab46711ffad96b31f7cafc7f7b24, type: 2}
+    evolved:
+    - {fileID: 4300000, guid: 4406b9693cafe14e33911b73c551f8e5, type: 2}
+    - {fileID: 4300000, guid: 144c07e21152c05b7405c3cc2f5e8a1e, type: 2}
     isWoman: 1
     outfits:
     - {fileID: 2100000, guid: 2e500295ed9b41d43ccd4a03f4dbddde, type: 2}
@@ -65,3 +80,10 @@ MonoBehaviour:
     attack: 34
     speed: 102
     recovery: 7
+  evolveLevels:
+  - 3
+  - 6
+  evolveSizes:
+  - 1.08
+  - 1.2
+  growth: {fileID: 2100000, guid: 8c8284f3eef008c7af04c13ca1410921, type: 2}

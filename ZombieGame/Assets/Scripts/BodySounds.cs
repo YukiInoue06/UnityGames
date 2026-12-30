@@ -20,6 +20,8 @@ namespace ZombieGame
         private const float MoanRange = 9f;
         // ほかのゾンビのレベルが上がったときは、自分と聞き分けられるように、低く鳴らす
         private const float RivalChimePitch = 0.7f;
+        // 体が進化したときの、低くとどろくような声
+        private const float EvolvePitch = 0.62f;
         private const float FallRange = 14f;
         // 弾がはじけた音が聞こえる距離 (m)
         private const float SplashRange = 16f;
@@ -42,6 +44,7 @@ namespace ZombieGame
         private LeapAttack leap;  // 飛びつけない者はnull
         private SpitAttack spit;  // 弾を吐けない者はnull
         private GunAttack gun;    // 銃を持たない者はnull
+        private WeaponSwitch weapons;
         private Absorber absorber; // 吸い取れない者はnull
         private ZombieLevel level;
         private NoiseMaker noise; // プレイヤーはnull
@@ -59,6 +62,7 @@ namespace ZombieGame
         private float noticedSplash = float.NegativeInfinity;
         private int noticedMeals;
         private int noticedLevel = 1;
+        private int noticedStage;
         private float noticedAim = float.NegativeInfinity;
         private float noticedShot = float.NegativeInfinity;
         private int leapStage; // 0=かがんでいる、1=飛んでいる、2=着地した
@@ -77,6 +81,7 @@ namespace ZombieGame
             leap = GetComponent<LeapAttack>();
             spit = GetComponent<SpitAttack>();
             gun = GetComponent<GunAttack>();
+            weapons = GetComponent<WeaponSwitch>();
             absorber = GetComponent<Absorber>();
             level = GetComponent<ZombieLevel>();
             noise = GetComponent<NoiseMaker>();
@@ -107,6 +112,7 @@ namespace ZombieGame
             if (spit != null) Spit();
             if (gun != null) Shoot();
             if (absorber != null) Absorb();
+            if (character != null) Evolve();
             if (!IsPlayer && health.Team == Team.Zombie) Moan();
         }
 
@@ -206,6 +212,15 @@ namespace ZombieGame
             if (!health.IsHidden) SoundPlayer.Play(SoundKind.LevelUp, transform.position, MoanRange, 1f, pitch);
         }
 
+        private void Evolve()
+        {
+            if (character.Stage == noticedStage) return;
+            noticedStage = character.Stage;
+            nextVoiceTime = Time.time + VoiceInterval;
+            if (!health.IsHidden)
+                Play(SoundKind.ZombieLeap, MoanRange, 1f, character.Character.VoicePitch * voicePitch * EvolvePitch);
+        }
+
         private void Moan()
         {
             if (Time.time < nextMoanTime) return;
@@ -238,10 +253,12 @@ namespace ZombieGame
                 Play(SoundKind.BodyFall, FallRange);
             }
 
+            if (weapons != null) weapon = weapons.Held;
             if (!dropped && weapon != null && weapon.position.y < DroppedHeight)
             {
                 dropped = true;
-                Play(gun != null ? SoundKind.GunDrop : SoundKind.BatDrop, FallRange);
+                bool isGun = gun != null && !(weapons != null && weapons.HasBlade);
+                Play(isGun ? SoundKind.GunDrop : SoundKind.BatDrop, FallRange);
             }
 
             if (Time.time - noticedHit > FallTime) enabled = false; // もう何も鳴らない

@@ -13,7 +13,7 @@ namespace ZombieGame
         private const float HurtTime = 0.5f;
         // 吸い終わって立ち上がってから、次の体を吸い始めるまでの時間
         private const float RestTime = 0.5f;
-        // 殴れる相手を決める高さと同じ。低い壁やベッドごしなら届く
+        // 殴れる相手を決める高さと同じ。ベッドや机ごしなら届く
         private const float ChestHeight = 1.1f;
         // かざした両手が、ちょうど体の上に来る距離
         private const float ReachDistance = 0.65f;

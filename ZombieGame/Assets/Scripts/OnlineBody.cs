@@ -32,6 +32,7 @@ namespace ZombieGame
         private LeapAttack leap;     // できない者はnull
         private SpitAttack spit;
         private GunAttack gun;
+        private WeaponSwitch weapons;
         private Absorber absorber;
         private ZombieLevel level;
         private BodyAnimator body;
@@ -64,6 +65,7 @@ namespace ZombieGame
             leap = GetComponent<LeapAttack>();
             spit = GetComponent<SpitAttack>();
             gun = GetComponent<GunAttack>();
+            weapons = GetComponent<WeaponSwitch>();
             absorber = GetComponent<Absorber>();
             level = GetComponent<ZombieLevel>();
             body = GetComponent<BodyAnimator>();
@@ -170,6 +172,7 @@ namespace ZombieGame
             if (leap != null) Notice(ActionKind.Leap, leap.StartTime);
             if (spit != null) Notice(ActionKind.Spit, spit.StartTime);
             if (gun != null) Notice(ActionKind.Shoot, gun.StartTime);
+            if (weapons != null) Notice(weapons.IsMelee ? ActionKind.TakeBlade : ActionKind.TakeGun, weapons.StartTime);
         }
 
         private void Notice(ActionKind kind, float start)
@@ -287,6 +290,7 @@ namespace ZombieGame
             switch (state.Action)
             {
                 case ActionKind.Claw:
+                    HoldWeapon(true);
                     attack.Begin(target);
                     break;
                 case ActionKind.Leap:
@@ -296,9 +300,24 @@ namespace ZombieGame
                     spit.Begin(target, direction);
                     break;
                 case ActionKind.Shoot when target != null:
+                    HoldWeapon(false);
                     gun.Begin(target);
                     break;
+                case ActionKind.TakeBlade:
+                    HoldWeapon(true);
+                    break;
+                case ActionKind.TakeGun:
+                    HoldWeapon(false);
+                    break;
             }
+        }
+
+        // 持ち替えたという知らせが届かなくても、殴ったり撃ったりしたことが届けば、武器は合う
+        private void HoldWeapon(bool melee)
+        {
+            if (weapons == null) return;
+            weapons.Hold(melee);
+            if (melee) gun.Cancel(); // 近づかれて、撃つのをやめた
         }
     }
 }

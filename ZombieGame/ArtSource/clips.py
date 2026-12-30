@@ -79,12 +79,13 @@ def shoot(base, n=91):
     m.add('Spine', x=-4*kick+3*pull).add('Chest', x=-7*kick+3*up, y=5*pull).add('Neck', x=4*up, z=-6*up).add('Head', x=6*up-5*kick, y=-8*up, z=-9*up)
     for s in f: reach(m, s, LEG, f[s])
     at = at+np.outer(kick, [0,.02,-.075])+np.outer(pull, [0,-.03,-.01]); return above(carry(m, at, turn+np.outer(kick, [-10,0,0])+np.outer(pull, [5,-4,-8]), .12*pull))
-def shove(base, n=61):
-    """近づいた相手を、横にした銃で押し返す。"""
-    t = np.linspace(0, 1, n); m = Motion(np.repeat(one(base, 0).q, n, 0), np.repeat(one(base, 0).hips, n, 0)); f = feet(m); back = ramp(t, 0, .24)*(1-ramp(t, .26, HIT)); hit = ramp(t, .26, HIT)*(1-ramp(t, .62, 1)); wide = ramp(t, 0, .24)*(1-ramp(t, .66, 1))
-    m.hips[:,2] += .09*hit-.05*back; m.hips[:,1] -= .04*hit; m.add('Spine', x=9*hit-5*back).add('Chest', x=9*hit-6*back, y=-24*wide).add('Neck', x=-6*hit).add('Head', x=-8*hit, y=10*wide)
-    for s in f: reach(m, s, LEG, f[s])
-    at, turn = mixed(LOW, (np.array([.17,.02,.17]), np.array([-4,-78,0])), wide); return above(carry(m, at+np.outer(hit, [0,.10,.23])-np.outer(back, [0,0,.03]), turn))
+def switch(gun, swing, ready, n=28):
+    """銃を背中へ回し、入れ替わりに、肩の後ろから近接武器を抜いて身構える。手の中の物は、ちょうど真ん中で入れ替わる。"""
+    t = np.linspace(0, 1, n); hold = lambda m, i: Motion(np.repeat(one(m, i).q, n, 0), np.repeat(one(m, i).hips, n, 0)); a, b, c = hold(gun, 0), hold(swing, int(.32*len(swing))), hold(ready, 0); fa, fc = feet(a), feet(c)
+    m = blend(blend(a, b, ramp(t, 0, .5)), c, ramp(t, .5, 1)); back = ramp(t, .05, .5)*(1-ramp(t, .5, .9)); m.add('Spine', x=-4*back).add('Chest', x=-5*back, y=16*back); _, p = m.world(); q = p[:,IX['Chest']]
+    reach(m, 'Right', ARM, p[:,IX['Right Hand']]+(q+np.array([.17,.30,-.17])-p[:,IX['Right Hand']])*back[:,None])          # 右手は、肩ごしに背中へ
+    for s, k in ((s, ramp(t, *w)) for s, w in (('Left',(.05,.45)), ('Right',(.5,.92)))): reach(m, s, LEG, fa[s]+(fc[s]-fa[s])*k[:,None]+np.outer(np.sin(np.pi*k)*.05, [0,1,0]))          # 足は、片方ずつ踏みかえる
+    return above(curl(m, 62, 74))
 def stagger(base, z, x=0., n=33):
     """殴られてよろける。足は地面に付けたまま、上半身と腰が遅れて戻る。zは押される向き (+で前)。"""
     m = base.copy(); m = Motion(np.repeat(one(m, 0).q, n, 0), np.repeat(one(m, 0).hips, n, 0)); f = feet(m); t = np.arange(n)/FPS; k = np.interp(t, [0,.07,.16,.33,n/FPS], [0,1,.72,.18,0]); late = np.interp(t, [0,.05,.13,.25,.42,n/FPS], [0,.1,1,.5,-.12,0]); g = lambda v: gaussian_filter1d(v, 1.3, mode='nearest')
@@ -157,8 +158,8 @@ def build():
     # ---- 銃を持った人間 ----
     g = loop(take('80_03', 2.2, 3.4, 0), .8, 1.1).resample(120, True).turn(28); g.smooth(5, loop=True); g.hips = np.stack([gaussian_filter1d(g.hips[:,i], 5, mode='wrap') for i in range(3)], 1); g.speed = 0; plant(g); low = one(take('80_03', .95, 1.05, 0), 0)
     armed = lambda k, pose: carry(blend(C[k].copy(), Motion(np.repeat(low.q, len(C[k]), 0), np.repeat(low.hips, len(C[k]), 0)), .8, ARMS), *pose)          # 腕は記録の構えを借りて、銃を持つ位置に合わせる
-    C['GunIdle'], C['GunWalk'], C['GunRun'] = armed('HumanIdle', REST), armed('HumanWalk', REST), armed('HumanRun', PORT); C['GunShoot'], C['GunShove'] = shoot(g), shove(g)
-    C['GunStaggerBack'], C['GunStaggerForward'] = [carry(stagger(g, z, x), LOW[0], LOW[1]) for z, x in ((-1, .25), (1, -.2))]; C['GunReady'] = carry(g, *LOW)
+    C['GunIdle'], C['GunWalk'], C['GunRun'] = armed('HumanIdle', REST), armed('HumanWalk', REST), armed('HumanRun', PORT); C['GunShoot'] = shoot(g)
+    C['GunStaggerBack'], C['GunStaggerForward'] = [carry(stagger(g, z, x), LOW[0], LOW[1]) for z, x in ((-1, .25), (1, -.2))]; C['GunReady'] = carry(g, *LOW); C['GunSwitch'] = switch(C['GunReady'], C['HumanSwing'], C['HumanReady'])
     # ---- 共通 ----
     z, h = C['ZombieIdle'], C['HumanIdle']
     for k, b in (('Zombie', z), ('Human', h)): C[k+'StaggerBack'], C[k+'StaggerForward'] = stagger(b, -1, .25), stagger(b, 1, -.2)

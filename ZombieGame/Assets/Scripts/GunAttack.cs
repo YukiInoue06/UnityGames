@@ -73,7 +73,8 @@ namespace ZombieGame
         public bool HasClearShot(Health other)
         {
             Vector3 offset = self.OffsetTo(other);
-            return FreeDistance(offset.normalized, offset.magnitude) >= offset.magnitude;
+            return FreeDistance(offset.normalized, offset.magnitude) >= offset.magnitude && !Physics.Linecast(
+                transform.position + Vector3.up * EyeHeight, other.transform.position + Vector3.up * ChestHeight);
         }
 
         public void Begin(Health other)
@@ -82,6 +83,12 @@ namespace ZombieGame
             StartTime = Time.time;
             fired = interrupted = false;
             Direction = self.OffsetTo(Target).normalized;
+        }
+
+        /// <summary>構えるのをやめる。撃つ向きを決めた後は、撃ち終わるまでやめられない。</summary>
+        public void Cancel()
+        {
+            if (fired || aimTime - Elapsed > lockTime) interrupted = true;
         }
 
         /// <summary>IsActiveの間は毎フレーム呼ぶ。</summary>
@@ -123,12 +130,11 @@ namespace ZombieGame
             return end;
         }
 
-        // 壁や物にぶつからずに、弾が飛べる距離。長くてもdistanceまで。低く切って描いてある家の壁も、越えられない
+        // 壁や物にぶつからずに、弾が飛べる距離。長くてもdistanceまで
         private float FreeDistance(Vector3 direction, float distance)
         {
             Vector3 start = transform.position + Vector3.up * EyeHeight;
-            if (Physics.Raycast(start, direction, out RaycastHit hit, distance)) distance = hit.distance;
-            return HouseWalls.FreeDistance(transform.position, direction, distance);
+            return Physics.Raycast(start, direction, out RaycastHit hit, distance) ? hit.distance : distance;
         }
 
         // 弾の通り道の、distanceより手前にいる、いちばん近い敵。仲間には当てない
@@ -144,9 +150,7 @@ namespace ZombieGame
                 Vector3 offset = self.OffsetTo(other);
                 float along = Vector3.Dot(offset, Direction);
                 if (along <= 0f || along > nearestDistance || (offset - Direction * along).magnitude > HitRadius) continue;
-                if (!HasClearShot(other) || Physics.Linecast(
-                    transform.position + Vector3.up * EyeHeight,
-                    other.transform.position + Vector3.up * ChestHeight)) continue;
+                if (!HasClearShot(other)) continue;
                 nearest = other;
                 nearestDistance = along;
             }

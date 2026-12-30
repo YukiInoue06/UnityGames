@@ -149,7 +149,8 @@ MonoBehaviour:
   calmTime: 3
   attackInterval: 2
   keepDistance: 4.5
-  tooCloseToShoot: 2
+  tooCloseToShoot: 2.4
+  farEnoughToShoot: 5.5
   body: {fileID: 795056662170043812}
 --- !u!114 &795056662170043812
 MonoBehaviour:

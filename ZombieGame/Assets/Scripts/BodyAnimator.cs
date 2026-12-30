@@ -20,6 +20,13 @@ namespace ZombieGame
         private static readonly int Leap = Animator.StringToHash("Leap");
         private static readonly int Spit = Animator.StringToHash("Spit");
         private static readonly int Shoot = Animator.StringToHash("Shoot");
+        private static readonly int Switch = Animator.StringToHash("Switch");
+        // 銃を持った者が、近接武器に持ち替えている間に使う状態
+        private static readonly int MeleeIdle = Animator.StringToHash("MeleeIdle");
+        private static readonly int MeleeReady = Animator.StringToHash("MeleeReady");
+        private static readonly int MeleeMove = Animator.StringToHash("MeleeMove");
+        private static readonly int MeleeStaggerBack = Animator.StringToHash("MeleeStaggerBack");
+        private static readonly int MeleeStaggerForward = Animator.StringToHash("MeleeStaggerForward");
 
         // Animator Controllerのパラメーターの名前
         private static readonly int SpeedParameter = Animator.StringToHash("Speed");
@@ -32,6 +39,7 @@ namespace ZombieGame
         private static readonly int LeapTimeParameter = Animator.StringToHash("LeapTime");
         private static readonly int SpitTimeParameter = Animator.StringToHash("SpitTime");
         private static readonly int ShootTimeParameter = Animator.StringToHash("ShootTime");
+        private static readonly int SwitchTimeParameter = Animator.StringToHash("SwitchTime");
 
         private const int WholeBody = 0;
         private const int UpperBody = 1;
@@ -60,6 +68,7 @@ namespace ZombieGame
         private LeapAttack leap; // 飛びつくのと、弾を吐くのはゾンビだけなので、人間ではnull
         private SpitAttack spit;
         private GunAttack gun;   // 銃を持たない者はnull
+        private WeaponSwitch weapons;
 
         private int state;
         private Vector3 lastPosition;
@@ -105,6 +114,7 @@ namespace ZombieGame
             leap = GetComponent<LeapAttack>();
             spit = GetComponent<SpitAttack>();
             gun = GetComponent<GunAttack>();
+            weapons = GetComponent<WeaponSwitch>();
             attackStart = attack.StartTime;
             hitTime = health.LastHitTime;
             lastPosition = transform.position;
@@ -174,6 +184,8 @@ namespace ZombieGame
             if (leaping) animator.SetFloat(LeapTimeParameter, leap.Progress);
             bool shooting = gun != null && gun.IsActive;
             if (shooting) animator.SetFloat(ShootTimeParameter, gun.Progress);
+            bool switching = weapons != null && weapons.IsActive;
+            if (switching) animator.SetFloat(SwitchTimeParameter, weapons.Progress);
 
             bool legsRun = false;
             bool spitting = spit != null && spit.IsActive;
@@ -200,10 +212,12 @@ namespace ZombieGame
             else if (shooting) Enter(Shoot, 0.15f);
             else if (spitting && !legsRun) Enter(Spit, 0.1f);
             else if (attack.IsActive && !spitting && !legsRun) Enter(attacksWithLeft ? AttackLeft : AttackRight, attack.Windup * 0.4f);
-            else if (IsStaggering) Enter(IsPushedForward() ? StaggerForward : StaggerBack, 0.1f);
+            else if (IsStaggering)
+                Enter(IsPushedForward() ? Pose(StaggerForward, MeleeStaggerForward) : Pose(StaggerBack, MeleeStaggerBack), 0.1f);
+            else if (switching) Enter(Switch, 0.1f);
             else if (AbsorbProgress >= 0f) Enter(Absorb, 0.25f);
-            else if (speed > 0.15f) Enter(Move, fade);
-            else Enter(Focus != null && animator.HasState(WholeBody, Ready) ? Ready : Idle, fade);
+            else if (speed > 0.15f) Enter(Pose(Move, MeleeMove), fade);
+            else Enter(Focus != null && animator.HasState(WholeBody, Ready) ? Pose(Ready, MeleeReady) : Pose(Idle, MeleeIdle), fade);
 
             FadeUpperBody(legsRun);
 
@@ -216,13 +230,16 @@ namespace ZombieGame
             animator.SetFloat(ReachParameter, Focus != null ? 1f : 0f, 0.15f, Time.deltaTime);
         }
 
+        // 近接武器に持ち替えた者は、それに合う姿勢にする
+        private int Pose(int usual, int melee) => weapons != null && weapons.IsMelee ? melee : usual;
+
         // 歩きと走りの動きは、始まりで左足、ちょうど真ん中で右足が、いちばん前に出て地面に着く
         private void CountSteps()
         {
             AnimatorStateInfo info = animator.IsInTransition(WholeBody)
                 ? animator.GetNextAnimatorStateInfo(WholeBody)
                 : animator.GetCurrentAnimatorStateInfo(WholeBody);
-            if (state != Move || info.shortNameHash != Move)
+            if (state != Move && state != MeleeMove || info.shortNameHash != state)
             {
                 halfCycle = -1;
                 return;
@@ -268,7 +285,9 @@ namespace ZombieGame
             if (health.LastHitTime == hitTime) return;
             hitTime = health.LastHitTime;
             recoilSpeed += PushDirection() * 260f;
-            if (state == StaggerBack || state == StaggerForward) state = 0; // よろけている間に殴られたら、最初からやり直す
+            // よろけている間に殴られたら、最初からやり直す
+            if (state == StaggerBack || state == StaggerForward
+                || state == MeleeStaggerBack || state == MeleeStaggerForward) state = 0;
         }
 
         /// <summary>最後に殴られて、押された向き。</summary>

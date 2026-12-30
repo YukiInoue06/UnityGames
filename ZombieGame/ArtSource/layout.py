@@ -8,7 +8,7 @@ import models as m
 MESH = {}      # 名前 → (Mesh, 質感)
 OBJ = []       # dict(name, group, mesh, mat, pos, ry, box/cap, shadow)
 def mesh(name, me, mat='Palette'): MESH[name] = (me, mat); return name
-def put(name, me, pos, ry=0, group='Props', col=None, shadow=True, scale=1.): OBJ.append(dict(name=name, mesh=me, pos=tuple(map(float, pos)), ry=float(ry), group=group, col=col or [], shadow=shadow, scale=scale))
+def put(name, me, pos, ry=0, group='Props', col=None, shadow=True, scale=1., cut=False): OBJ.append(dict(name=name, mesh=me, pos=tuple(map(float, pos)), ry=float(ry), group=group, col=col or [], shadow=shadow, scale=scale, cut=cut))
 def boxc(x, y, z, cx=0, cy=None, cz=0): return ('box', (x, y, z), (cx, y/2 if cy is None else cy, cz))
 def capc(r, h): return ('cap', (r, h), (0, h/2, 0))
 def flat(me, x0, z0, x1, z1, y, tile, off=(0,0)):
@@ -89,7 +89,7 @@ put('Decals', mesh('Decals', dec, 'Decals'), (0,0,0), group='Ground', shadow=Fal
 TINT = {'Siding2': ('Siding', (.72,.86,1.)), 'Siding3': ('Siding', (.98,.84,.62)), 'Siding4': ('Siding', (.92,.60,.52)), 'Wallpaper2': ('Wallpaper', (.82,.95,1.)), 'StoreFloor': ('Concrete', (.95,.93,.86)), 'Siding5': ('Siding', (.74,.84,.66)), 'Siding6': ('Siding', (.60,.65,.70)), 'Wallpaper3': ('Wallpaper', (1.,.84,.74))}
 tile = lambda n: TINT[n][0] if n in TINT else n
 
-# ---- 家。南と西の壁は、中が見えるように低く切ってある ----
+# ---- 家。南と西の壁は、中が見えるように低く切って描く。本当は高い壁なので、当たり判定はほかの壁と同じ高さにする ----
 LOW, HI, TH = .9, 2.5, .2; mesh('Window', m.window(1.6,1.05)); mesh('PictureA', m.picture()); mesh('PictureB', m.picture('rug1'))
 def house(n, x0, z0, x1, z1, door, trim, west=False, wide=1.7, inner=(), north=(), east=(), pics=(), looks=('Siding','Wallpaper','WoodFloor')):
     """1軒の家。doorは入口の中心 (西に開く家ではz、ほかはx)。trimは窓や幅木の形の名前で、作るのは最初の1回だけ。"""
@@ -116,8 +116,8 @@ def house(n, x0, z0, x1, z1, door, trim, west=False, wide=1.7, inner=(), north=(
     put(n+' Trim', trim, (x0,0,z0), group='House', shadow=False); xm, zm = (x0+x1)/2, (z0+z1)/2
     for i, (w_, u) in enumerate([('N',u) for u in north]+[('E',u) for u in east]+list(pics)): k = i-len(north)-len(east); put(f'{n} Window {i+1}' if k < 0 else f'{n} Picture {k+1}', 'Window' if k < 0 else 'Picture'+'AB'[k % 2], (u,1.65,Z1-.03) if w_ == 'N' else (X1-.03,1.65,u), 0 if w_ == 'N' else 90, 'House', shadow=False)
     B = [('North',(xm,HI/2,z1-.1),(x1-x0,HI,TH)),('East',(x1-.1,HI/2,(z0+Z1)/2),(TH,HI,Z1-z0))]
-    B += [('West'+' AB'[k*west:][:2*west], (x0+.1,LOW/2,(a+b)/2), (TH,LOW,b-a)) for k, (a, b) in enumerate(gaps(z0, Z1, west))]+[('South'+(' A',' B')[k]*(not west), ((a+b)/2,LOW/2,z0+.1), (b-a,LOW,TH)) for k, (a, b) in enumerate(gaps(X0, X1, not west))]+[('Inner', ((a+c)/2,LOW/2,(b+d)/2), (c-a,LOW,d-b)) for a, b, c, d in inner]
-    for w_, p, s in B: put(f'{n} Wall {w_}'.rstrip(), None, p, group='House', col=[('box', s, (0,0,0))])
+    B += [('West'+' AB'[k*west:][:2*west], (x0+.1,HI/2,(a+b)/2), (TH,HI,b-a)) for k, (a, b) in enumerate(gaps(z0, Z1, west))]+[('South'+(' A',' B')[k]*(not west), ((a+b)/2,HI/2,z0+.1), (b-a,HI,TH)) for k, (a, b) in enumerate(gaps(X0, X1, not west))]+[('Inner', ((a+c)/2,HI/2,(b+d)/2), (c-a,HI,d-b)) for a, b, c, d in inner]
+    for w_, p, s in B: put(f'{n} Wall {w_}'.rstrip(), None, p, group='House', col=[('box', s, (0,0,0))], cut=w_ not in ('North','East'))
 FURN = {'Bed': ('Bed', boxc(1.5,.6,2.15)), 'Nightstand': (m.nightstand, boxc(.5,.7,.45)), 'Shelf': (m.shelf, boxc(1.6,1.8,.42)), 'Table': (m.table, boxc(1.8,.8,1.)), 'Counter': (m.counter, boxc(2.45,.95,.62)), 'Fridge': (m.fridge, boxc(.72,1.8,.7)), 'Sofa': ('Sofa', boxc(1.95,.8,.85)), 'Chair': (m.chair, boxc(.44,.95,.44)), 'RugBedroom': (lambda: m.rug(2.6,1.9), None), 'RugDining': (lambda: m.rug(2.9,2.3), None)}
 COUNT = {}
 def furnish(items):

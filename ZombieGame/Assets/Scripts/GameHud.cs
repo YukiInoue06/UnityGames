@@ -51,6 +51,7 @@ namespace ZombieGame
         private Texture2D arrow;
         private Texture2D rim; // 画面の縁だけを塗る
         private ZombieLevel level;
+        private ZombieBody character;
         private Absorber absorber;
         private LeapAttack leap;
         private SpitAttack spit;
@@ -84,6 +85,7 @@ namespace ZombieGame
             arrow = GuiShape.Create(64, MiniMap.ArrowShape);
             rim = GuiShape.Create(64, (x, y) => new Vector2(x, y).magnitude - 0.55f, 0.85f);
             level = player.GetComponent<ZombieLevel>();
+            character = player.GetComponent<ZombieBody>();
             absorber = player.GetComponent<Absorber>();
             leap = player.GetComponent<LeapAttack>();
             spit = player.GetComponent<SpitAttack>();
@@ -433,7 +435,8 @@ namespace ZombieGame
             float alpha = Mathf.Min(1f, (LevelUpTime - time) * 2f);
             // 出た瞬間だけ大きくして、すぐに落ち着かせる
             float pop = 1f + 0.5f * Mathf.Clamp01(1f - time / 0.2f);
-            DrawLine($"LEVEL {level.Level}", LevelUpCenter, 10f * pop, new Color(LevelColor.r, LevelColor.g, LevelColor.b, alpha));
+            string evolved = character.LastEvolveTime >= level.LastLevelUpTime ? "   EVOLVED!" : "";
+            DrawLine($"LEVEL {level.Level}{evolved}", LevelUpCenter, 10f * pop, new Color(LevelColor.r, LevelColor.g, LevelColor.b, alpha));
             DrawLine(level.GainText, LevelUpCenter + Vector2.up * (Unit * 9f), 3.6f, new Color(1f, 1f, 1f, alpha));
         }
 

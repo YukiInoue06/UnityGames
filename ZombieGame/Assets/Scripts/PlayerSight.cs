@@ -21,7 +21,7 @@ namespace ZombieGame
         private class Other
         {
             public Health Health;
-            public Renderer[] Parts; // 体と、手に持っている物
+            public Renderer[] Parts; // 体と、手に持っている物や背負っている物
             public float LastSeenTime = float.NegativeInfinity;
         }
 
@@ -61,7 +61,7 @@ namespace ZombieGame
             for (int i = 0; i < Health.All.Count; i++)
             {
                 Health health = Health.All[i];
-                others.Add(new Other { Health = health, Parts = health.GetComponentsInChildren<Renderer>() });
+                others.Add(new Other { Health = health, Parts = health.GetComponentsInChildren<Renderer>(true) });
             }
         }
 

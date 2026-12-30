@@ -117,6 +117,23 @@ namespace ZombieGame
             }
         }
 
+        /// <summary>体が進化したときの、全身から噴き出す緑の光。体の形が変わる瞬間を隠す。</summary>
+        public void Evolve(Transform owner)
+        {
+            Vector3 feet = owner.position;
+            Vector3 chest = feet + Vector3.up * 1.1f;
+            for (int i = 0; i < 2; i++)
+                Add(Motion.Ring, feet + Vector3.up * 0.07f, Vector3.zero, null, i * 0.12f, 0.7f, 3.4f - i * 0.9f, SoftLifeColor);
+            Add(Motion.Swell, chest, Vector3.zero, null, 0f, 0.7f, 2.4f, SoftLifeColor);
+            Add(Motion.Swell, chest, Vector3.zero, null, 0f, 0.3f, 1.5f, LifeColor);
+            for (int i = 0; i < 50; i++)
+            {
+                Vector3 drift = Random.onUnitSphere * Random.Range(1.6f, 4.2f);
+                drift.y = Mathf.Abs(drift.y);
+                Add(Motion.Fly, chest + Random.insideUnitSphere * 0.4f, drift, null, Random.Range(0f, 0.15f), Random.Range(0.4f, 0.9f), Random.Range(0.03f, 0.08f), LifeColor);
+            }
+        }
+
         /// <summary>銃のねらいの線。ねらっている間、毎フレーム呼ぶ。向きが決まったら、太く明るくなる。</summary>
         public void Aim(Vector3 muzzle, Vector3 end, bool locked)
         {

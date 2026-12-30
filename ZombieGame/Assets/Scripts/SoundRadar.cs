@@ -30,6 +30,8 @@ namespace ZombieGame
 
         private Transform listener;
         private readonly Camera viewCamera;
+        // 画面で相手を隠す物のレイヤー。低く切って描いてある壁は、当たり判定が高くても、相手を隠さない
+        private readonly int covers = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Cut Wall");
         private readonly Texture2D wave = GuiShape.Create(128, WaveShape);
         private readonly Texture2D glow = GuiShape.Create(64, GlowShape, 1f);
         private readonly Texture2D disc = GuiShape.Create(64, GuiShape.Disc);
@@ -117,7 +119,7 @@ namespace ZombieGame
         {
             Vector3 feet = maker.transform.position;
             bool covered = Physics.Raycast(
-                feet + Vector3.up * HeadHeight, -viewCamera.transform.forward, CoverDistance);
+                feet + Vector3.up * HeadHeight, -viewCamera.transform.forward, CoverDistance, covers);
             if (maker.IsHidden || covered) return 1f;
 
             Vector2 place = ToGui(feet);
