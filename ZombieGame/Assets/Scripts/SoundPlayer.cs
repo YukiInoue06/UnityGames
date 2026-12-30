@@ -30,7 +30,7 @@ namespace ZombieGame
         // 同時に鳴らせる数。足りないときは、いちばん小さい音を止めて使う
         private const int VoiceCount = 24;
         // これより小さい音は、どうせ聞こえないので鳴らさない
-        private const float Faintest = 0.01f;
+        private const float Faintest = 0.0035f;
         // 同じ音がほとんど同時 (秒) に重なると、不自然に大きく聞こえるので、1つだけ鳴らす
         private const float SameTime = 0.04f;
         // 大きいほど、すぐ近くの音は左右に寄らず、まん中から聞こえる (m)

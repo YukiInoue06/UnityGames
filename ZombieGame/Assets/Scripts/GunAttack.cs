@@ -69,6 +69,13 @@ namespace ZombieGame
             self = GetComponent<Health>();
         }
 
+        /// <summary>otherとの間に、弾を止める壁や物がなければtrue。</summary>
+        public bool HasClearShot(Health other)
+        {
+            Vector3 offset = self.OffsetTo(other);
+            return FreeDistance(offset.normalized, offset.magnitude) >= offset.magnitude;
+        }
+
         public void Begin(Health other)
         {
             Target = other;
@@ -92,15 +99,16 @@ namespace ZombieGame
             if (!locked && !Target.IsDead) Direction = self.OffsetTo(Target).normalized;
             if (wait <= 0f) Fire();
             else if (Elapsed > aimTime * RaisedAt && !self.IsHidden)
-                effect.Aim(muzzle.position, EndOfShot(FreeDistance()), locked);
+                effect.Aim(muzzle.position, EndOfShot(FreeDistance(Direction, reach)), locked);
         }
 
         private void Fire()
         {
             fired = true;
             ShotTime = Time.time;
-            Health victim = FindVictim();
-            float distance = victim != null ? self.DistanceTo(victim) : FreeDistance();
+            float distance = FreeDistance(Direction, reach);
+            Health victim = FindVictim(distance);
+            if (victim != null) distance = self.DistanceTo(victim);
             if (victim != null) victim.TakeDamage(damage, self);
             // 隠れている者の居場所が、線や火花で分からないようにする
             if (!self.IsHidden) effect.Shoot(muzzle.position, EndOfShot(distance));
@@ -108,23 +116,26 @@ namespace ZombieGame
 
         private Vector3 EndOfShot(float distance)
         {
+            // 壁に張り付いていて、銃口が壁より先にあるときは、線を後ろへ引かない
+            distance = Mathf.Max(distance, Vector3.Dot(muzzle.position - transform.position, Direction));
             Vector3 end = transform.position + Direction * distance;
             end.y = muzzle.position.y;
             return end;
         }
 
-        // 壁や物にぶつからずに、弾が飛べる距離
-        private float FreeDistance()
+        // 壁や物にぶつからずに、弾が飛べる距離。長くてもdistanceまで。低く切って描いてある家の壁も、越えられない
+        private float FreeDistance(Vector3 direction, float distance)
         {
             Vector3 start = transform.position + Vector3.up * EyeHeight;
-            return Physics.Raycast(start, Direction, out RaycastHit hit, reach) ? hit.distance : reach;
+            if (Physics.Raycast(start, direction, out RaycastHit hit, distance)) distance = hit.distance;
+            return HouseWalls.FreeDistance(transform.position, direction, distance);
         }
 
-        // 弾の通り道にいる、いちばん手前の敵。仲間には当てない
-        private Health FindVictim()
+        // 弾の通り道の、distanceより手前にいる、いちばん近い敵。仲間には当てない
+        private Health FindVictim(float distance)
         {
             Health nearest = null;
-            float nearestDistance = reach;
+            float nearestDistance = distance;
             for (int i = 0; i < Health.All.Count; i++)
             {
                 Health other = Health.All[i];
@@ -133,7 +144,7 @@ namespace ZombieGame
                 Vector3 offset = self.OffsetTo(other);
                 float along = Vector3.Dot(offset, Direction);
                 if (along <= 0f || along > nearestDistance || (offset - Direction * along).magnitude > HitRadius) continue;
-                if (Physics.Linecast(
+                if (!HasClearShot(other) || Physics.Linecast(
                     transform.position + Vector3.up * EyeHeight,
                     other.transform.position + Vector3.up * ChestHeight)) continue;
                 nearest = other;

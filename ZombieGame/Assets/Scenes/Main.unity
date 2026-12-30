@@ -9547,6 +9547,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 300007}
+  - component: {fileID: 299999}
   m_Layer: 0
   m_Name: House
   m_TagString: Untagged
@@ -9736,6 +9737,18 @@ Transform:
   - {fileID: 300507}
   m_Father: {fileID: 100028}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &299999
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 300006}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7fe422ac23e9b007eaf5eb786c7c672f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &300511
 GameObject:
   m_ObjectHideFlags: 0
@@ -82817,7 +82830,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 38f9209dd95f8d80319f1b29d4727519, type: 3}
     - {fileID: 8300000, guid: bdc01d7bd8abdee6768e26eeb405e742, type: 3}
     - {fileID: 8300000, guid: eaaa5e8f5cf67b2a4caf6780e30a2aca, type: 3}
-    volume: 0.323624
+    volume: 0.114826
   - kind: 1
     clips:
     - {fileID: 8300000, guid: f3394fd1ba928f1ce0e0ca8735cdfb64, type: 3}
@@ -82825,14 +82838,14 @@ MonoBehaviour:
     - {fileID: 8300000, guid: d0f088bed0d598b4a8dabd6d8701356a, type: 3}
     - {fileID: 8300000, guid: c009444670bf7edf52fe8542a9891037, type: 3}
     - {fileID: 8300000, guid: 391a7a6c71b3ded7c6d2439276ae64a0, type: 3}
-    volume: 0.3338
+    volume: 0.118437
   - kind: 2
     clips:
     - {fileID: 8300000, guid: e67cd9c4a60698006f0363d189a0cebc, type: 3}
     - {fileID: 8300000, guid: d0e9ba9e3894dec30dc32cbe515b5ea3, type: 3}
     - {fileID: 8300000, guid: 8f5effdc6f35f2f800b94ffe54744a8b, type: 3}
     - {fileID: 8300000, guid: 03aaabedb877ae2bce26a23d80802fe1, type: 3}
-    volume: 0.334084
+    volume: 0.118538
   - kind: 3
     clips:
     - {fileID: 8300000, guid: 9a9be2ade7d904ecffd5cbf9662b0b97, type: 3}

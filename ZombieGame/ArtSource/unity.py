@@ -280,7 +280,7 @@ for p in (A/'Scripts').glob('*.cs'): (A/f'Scripts/{p.name}.meta').exists() or w(
 hd = re.match(r'%YAML.*?\n%TAG.*?\n', RD)[0]; docs = re.findall(r'^--- !u!(\d+) &(-?\d+)( stripped)?\n(.*?)(?=^--- |\Z)', RD, re.M|re.S); T = {i: b for c, i, s, b in docs if c == '4'}; gof = lambda b: re.search(r'm_GameObject: \{fileID: (\d+)', b)[1]
 def under(i): r = []; [r.extend([k]+under(k)) for k, b in T.items() if re.search(rf'm_Father: \{{fileID: {i}\}}', b)]; return r
 dead = {gof(T[i]) for i in under('100028')+under('100011')}|{'200001','200020','200021'}; keep = [(c, i, s, b) for c, i, s, b in docs if i not in dead and c != '1001' and not s and not ((g := re.search(r'm_GameObject: \{fileID: (\d+)', b)) and g[1] in dead)]
-nid = [300000]; idmap = {}
+nid = [300000]; idmap = {}; WALLS = 299999      # 家の壁をまとめた HouseWalls
 def new(): nid[0] += 1; return nid[0]
 def pl(k): return idmap.setdefault('P/'+k, None) or idmap.__setitem__('P/'+k, new()) or idmap['P/'+k]
 out = []; groups = {}
@@ -292,7 +292,7 @@ for g, objs in groups.items():
         i, tr = new(), new(); cs = [tr]; parts = []
         for c in o['col']: k = new(); cs.append(k); parts.append(collider(k, i, c))
         kids.append(tr); out += [gobj(i, o['name'], cs, static=0), trans(tr, i, o['pos'], (o.get('rx', 0), o['ry'], 0), [], ti, o['scale'])]+parts
-    out = out+[gobj(gi, g, [ti]), trans(ti, gi, (0,0,0), (0,0,0), kids, 100028)]
+    walls = [WALLS]*(g == 'House'); out = out+[gobj(gi, g, [ti]+walls), trans(ti, gi, (0,0,0), (0,0,0), kids, 100028)]+[mono(k, gi, guid('HouseWalls.cs'), '') for k in walls]
 gi, ti = new(), new(); gids.append(ti); kids = []        # 見た目: 材質と場所ごとにまとめたメッシュ
 for n, mt, k in CH: i, tr, a, b = new(), new(), new(), new(); kids.append(tr); out += [gobj(i, n, [tr, a, b]), trans(tr, i, (0,0,0), (0,0,0), [], ti), mfilter(a, i, 'Town'+n), mrender(b, i, mt, k in ('solid','tree'))]
 out += [gobj(gi, 'Visuals', [ti]), trans(ti, gi, (0,0,0), (0,0,0), kids, 100028)]

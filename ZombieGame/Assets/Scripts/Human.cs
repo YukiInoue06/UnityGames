@@ -426,7 +426,7 @@ namespace ZombieGame
         {
             if (Gun == null || !Gun.IsReady) return false;
             float distance = Self.DistanceTo(other);
-            return distance <= Gun.Range && distance >= tooCloseToShoot;
+            return distance <= Gun.Range && distance >= tooCloseToShoot && Gun.HasClearShot(other);
         }
 
         // 手の届く所まで歩み寄り、次に殴れるようになるまで身構えて待つ。銃があれば、歩み寄らない
