@@ -33,6 +33,7 @@ namespace ZombieGame
         [SerializeField] private PlayerController player;
         [SerializeField] private IsometricCamera view;
         [SerializeField] private GameHud hud;
+        [SerializeField] private MatchPace pace;
         [SerializeField] private Texture2D logo;
 
         private Npc[] npcs;
@@ -200,6 +201,7 @@ namespace ZombieGame
 
             player.enabled = playing;
             hud.enabled = playing;
+            pace.enabled = playing;
         }
 
         // 画面の大きさが変わってもよいように、毎回並べ直す

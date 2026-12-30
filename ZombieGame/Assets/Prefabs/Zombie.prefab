@@ -144,7 +144,7 @@ MonoBehaviour:
   angerTime: 5
   smellInterval: 15
   smellSpeed: 1.6
-  fewZombies: 8
+  quarrelDistance: 2.5
   leapDistance: 2.2
   spitDistance: 3
   spitDelay: 3

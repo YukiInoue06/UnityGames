@@ -22,12 +22,12 @@ namespace ZombieGame
         [SerializeField] private float memoryTime = 6f;
         [Tooltip("殴られてから、その相手を優先してねらう時間 (秒)")]
         [SerializeField] private float angerTime = 5f;
+        [Tooltip("いちばんおとなしいときでも、ほかのゾンビがこれより近づけば戦う (m)。激しくなるほどのびて、最後は見える相手すべてに向かう")]
+        [SerializeField] private float quarrelDistance = 2.5f;
 
         [Header("かぎつける")]
-        [Tooltip("だれも見えないときに、いちばん近いゾンビの居場所へ向かう間隔 (秒)")]
+        [Tooltip("いちばん激しいときに、いちばん近いゾンビの居場所へ向かう間隔 (秒)。おとなしいほど長くなる")]
         [SerializeField] private float smellInterval = 15f;
-        [Tooltip("ゾンビがこれより多く残っている間は、その分だけ間隔をのばす。最初から集まると、あっという間に減ってしまう")]
-        [SerializeField] private int fewZombies = 8;
         [SerializeField] private float smellSpeed = 1.6f;
 
         [Header("飛びつく")]
@@ -61,7 +61,12 @@ namespace ZombieGame
         private float nextSpitTime;
         private float patience; // 間隔のばらつき。全員が一斉に動き出さないようにする
 
-        protected override bool IsEnemy(Health other) => true;
+        // 人間はいつでも襲う。ほかのゾンビには、試合の進み具合に合わせた距離まで近づいたときだけ向かう
+        protected override bool IsEnemy(Health other)
+        {
+            return other.Team == Team.Human || other == target
+                || Self.DistanceTo(other) <= Mathf.Lerp(quarrelDistance, ViewDistance, MatchPace.Rage);
+        }
 
         private void Awake()
         {
@@ -212,7 +217,7 @@ namespace ZombieGame
         // 数が減っても、いつかは必ず出会って決着がつくように、ときどき近くのゾンビの方へ向かう
         private void Prowl()
         {
-            float wait = smellInterval * patience * Mathf.Clamp((float)CountRivals() / fewZombies, 1f, 3f);
+            float wait = smellInterval * patience / Mathf.Max(MatchPace.Rage, 0.1f);
             if (Time.time - lastSmellTime < wait)
             {
                 Wander();
@@ -228,17 +233,6 @@ namespace ZombieGame
         private bool IsRival(Health other)
         {
             return other != Self && other.Team == Team.Zombie && !other.IsDead;
-        }
-
-        private int CountRivals()
-        {
-            int count = 0;
-            for (int i = 0; i < Health.All.Count; i++)
-            {
-                if (IsRival(Health.All[i])) count++;
-            }
-
-            return count;
         }
 
         private Health FindNearestRival()
