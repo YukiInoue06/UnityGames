@@ -45,7 +45,8 @@ namespace ZombieGame
         private Absorber absorber; // 吸い取れない者はnull
         private ZombieLevel level;
         private NoiseMaker noise; // プレイヤーはnull
-        private bool isWoman;
+        private BodyLook look;       // ゾンビはnull
+        private ZombieBody character; // 人間はnull
         private float voicePitch;
 
         private int steps;
@@ -79,15 +80,13 @@ namespace ZombieGame
             absorber = GetComponent<Absorber>();
             level = GetComponent<ZombieLevel>();
             noise = GetComponent<NoiseMaker>();
+            look = GetComponent<BodyLook>();
+            character = GetComponent<ZombieBody>();
         }
 
         private void Start()
         {
-            // 体つきはBodyLookがAwakeで選ぶので、その後で調べる
-            BodyLook look = GetComponent<BodyLook>();
-            isWoman = look != null && look.IsWoman;
             voicePitch = Random.Range(0.92f, 1.08f);
-            if (isWoman && health.Team == Team.Zombie) voicePitch *= 1.18f;
             nextMoanTime = Time.time + Random.Range(1f, 12f);
         }
 
@@ -252,7 +251,7 @@ namespace ZombieGame
 
         private SoundKind ChooseVoice(SoundKind zombie, SoundKind man, SoundKind woman)
         {
-            return health.Team == Team.Zombie ? zombie : isWoman ? woman : man;
+            return health.Team == Team.Zombie ? zombie : look != null && look.IsWoman ? woman : man;
         }
 
         private void Say(SoundKind voice)
@@ -263,7 +262,8 @@ namespace ZombieGame
         private void Say(SoundKind voice, float range)
         {
             nextVoiceTime = Time.time + VoiceInterval;
-            Play(voice, range, 1f, voicePitch * Random.Range(0.96f, 1.04f));
+            float pitch = character != null ? character.Character.VoicePitch * voicePitch : voicePitch;
+            Play(voice, range, 1f, pitch * Random.Range(0.96f, 1.04f));
         }
 
         private void Play(SoundKind kind, float range)

@@ -130,7 +130,7 @@ GameObject:
   - component: {fileID: 100002}
   - component: {fileID: 100003}
   - component: {fileID: 100004}
-  - component: {fileID: 301366}
+  - component: {fileID: 301367}
   - component: {fileID: 100005}
   - component: {fileID: 100014}
   m_Layer: 0
@@ -427,6 +427,7 @@ GameObject:
   - component: {fileID: 301362}
   - component: {fileID: 301363}
   - component: {fileID: 301364}
+  - component: {fileID: 301365}
   m_Layer: 2
   m_Name: Player
   m_TagString: Player
@@ -560,7 +561,7 @@ GameObject:
   m_Component:
   - component: {fileID: 200011}
   - component: {fileID: 200012}
-  - component: {fileID: 301365}
+  - component: {fileID: 301366}
   m_Layer: 0
   m_Name: HUD
   m_TagString: Untagged
@@ -27460,7 +27461,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: f7ff6930cad0a4298fb9887b3dcb9136, type: 2}
+  - {fileID: 2100000, guid: 12804639120fb16680802979ae1038c0, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -27485,7 +27486,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 4300000, guid: f4d66296c5e3e28329ac05e2c74170e8, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 08ce5e3b36233821c9048b2ef4ad7f68, type: 2}
   m_Bones:
   - {fileID: 301303}
   - {fileID: 301306}
@@ -27711,6 +27712,24 @@ MonoBehaviour:
   m_GameObject: {fileID: 100010}
   m_Enabled: 1
   m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92c7f82686eb5bd9984198352d9f57cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  roster: {fileID: 11400000, guid: b9c787a712cfc0dacdd56033e0316081, type: 2}
+  isChosen: 1
+  body: {fileID: 301301}
+  model: {fileID: 301352}
+  minScale: 1
+  maxScale: 1
+--- !u!114 &301365
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e4e91ddfced170379f4024ff993e3003, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
@@ -27764,7 +27783,7 @@ MonoBehaviour:
   blendDistance: 0
   weight: 1
   sharedProfile: {fileID: 11400000, guid: fd99ad35e64706d84ff15a7222330b12, type: 2}
---- !u!114 &301365
+--- !u!114 &301366
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -27780,7 +27799,7 @@ MonoBehaviour:
   view: {fileID: 100014}
   hud: {fileID: 200012}
   logo: {fileID: 2800000, guid: 7da609f51d429125392faf4c4fd09f62, type: 3}
---- !u!114 &301366
+--- !u!114 &301367
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

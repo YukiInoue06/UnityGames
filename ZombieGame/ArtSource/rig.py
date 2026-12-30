@@ -30,7 +30,7 @@ def weights(P, T, kind):
     M = np.zeros((n, len(NAMES))); np.add.at(M, w, W); M /= M.sum(1, keepdims=True)
     for _ in range(6): M = .5*M+.5*(A@M)
     W = M[w]; one = lambda k: np.eye(len(NAMES))[IX[k]]
-    W[on('hat','hair','beard','brow','eye','teeth') | (P[:,1] > 1.6)] = one('Head'); W[on('pack','pack2','roll','roll2') & (P[:,2] < -.1)] = one('Chest')
+    W[on('hat','hair','beard','brow','eye','teeth','helmet','shield','cap','visor','glasses','band') | (P[:,1] > 1.6)] = one('Head'); W[on('pack','pack2','roll','roll2','tank','harness') & (P[:,2] < -.1)] = one('Chest'); W[on('gear') & (P[:,1] < 1.2)] = one('Hips')
     o = np.argsort(-W, 1)[:,:4]; q = np.take_along_axis(W, o, 1); return o, q/q.sum(1, keepdims=True)
 if __name__ == '__main__':          # 焼き付けた後のモデル (*_lo.npz) に、骨の重みだけを付け直す
     for kind in sys.argv[1:]:

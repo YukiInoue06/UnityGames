@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace ZombieGame
@@ -8,14 +9,19 @@ namespace ZombieGame
     /// </summary>
     public class LobbyMenu
     {
+        private readonly LobbyItem side; // なければnull
         private readonly LobbyItem[] items;
         private int selected;
         private LobbyItem held;
         private Vector2 lastPoint;
 
-        /// <summary>上から順に並べる。いちばん上が、はじめに選ばれている。</summary>
-        public LobbyMenu(params LobbyItem[] items)
+        /// <summary>
+        /// itemsは上から順に並べる。いちばん上が、はじめに選ばれている。
+        /// sideは、何を選んでいても左右のキーで変えられるもの。上下のキーでは選べない。
+        /// </summary>
+        public LobbyMenu(LobbyItem side, params LobbyItem[] items)
         {
+            this.side = side;
             this.items = items;
         }
 
@@ -32,12 +38,13 @@ namespace ZombieGame
             FollowPointer();
             if (GameInput.StepDown != 0)
                 selected = (selected + GameInput.StepDown + items.Length) % items.Length;
-            if (GameInput.StepRight != 0) items[selected].Adjust(GameInput.StepRight);
+            if (GameInput.StepRight != 0) (side ?? items[selected]).Adjust(GameInput.StepRight);
             if (GameInput.Submit) items[selected].Choose();
         }
 
         public void Draw(float unit, float alpha)
         {
+            side?.Draw(unit, false, side == held, alpha);
             for (int i = 0; i < items.Length; i++)
             {
                 // 指で触るときは、選んでいる印はいらない
@@ -57,11 +64,12 @@ namespace ZombieGame
             {
                 // マウスが止まっている間は、キーボードで選んだものを変えない
                 lastPoint = point;
-                int under = IndexAt(point);
-                if (under >= 0 && held == null) selected = under;
+                LobbyItem under = ItemAt(point);
+                int index = Array.IndexOf(items, under);
+                if (index >= 0 && held == null) selected = index;
                 if (GameInput.PointerPressed)
                 {
-                    held = under >= 0 ? items[under] : null;
+                    held = under;
                     held?.Press(point);
                 }
             }
@@ -78,14 +86,15 @@ namespace ZombieGame
             if (released.Place.Contains(point)) released.Choose();
         }
 
-        private int IndexAt(Vector2 point)
+        // 何もなければnull
+        private LobbyItem ItemAt(Vector2 point)
         {
-            for (int i = 0; i < items.Length; i++)
+            foreach (LobbyItem item in items)
             {
-                if (items[i].Place.Contains(point)) return i;
+                if (item.Place.Contains(point)) return item;
             }
 
-            return -1;
+            return side != null && side.Place.Contains(point) ? side : null;
         }
     }
 }

@@ -33,7 +33,7 @@ namespace ZombieGame
         public int LastGain { get; private set; }
         public float LastGainTime { get; private set; } = float.NegativeInfinity;
 
-        /// <summary>歩きと走りの速さが、レベル1の何倍か。</summary>
+        /// <summary>歩きと走りの速さに掛ける値。はじめの値はキャラクターで決まり、レベルが上がると増える。</summary>
         public float SpeedRate { get; private set; } = 1f;
 
         public float LastLevelUpTime { get; private set; } = float.NegativeInfinity;
@@ -42,6 +42,12 @@ namespace ZombieGame
         /// <summary>レベルアップで何が上がったかの説明。</summary>
         public string GainText =>
             $"MAX HP +{healthGain}   ATTACK +{damageGain}   SPEED +{Mathf.RoundToInt(speedGain * 100f)}%";
+
+        /// <summary>レベル1での速さを決める。</summary>
+        public void SetSpeed(float rate)
+        {
+            SpeedRate = rate;
+        }
 
         /// <summary>経験値をもらう。レベルが上がったらtrueを返す。</summary>
         public bool Gain(int amount)

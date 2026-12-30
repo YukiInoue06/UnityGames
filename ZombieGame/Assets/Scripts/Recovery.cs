@@ -19,6 +19,12 @@ namespace ZombieGame
             health = GetComponent<Health>();
         }
 
+        /// <summary>1秒に戻る体力を決める。</summary>
+        public void SetSpeed(float amount)
+        {
+            speed = amount;
+        }
+
         private void Update()
         {
             if (Time.time - health.LastHitTime < delay) return;

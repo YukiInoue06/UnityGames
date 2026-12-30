@@ -1,9 +1,9 @@
 """高精細な原型 → 軽いモデル。色・凹凸・陰影を画像に焼き付け、骨の重みを計算する。"""
 import bpy, numpy as np, sys, math, time
-from sdf import *; import paint as pt, rig
+from sdf import *; import paint as pt, rig, roles
 kind, faces, size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); LOOKS = {'man': [{}, dict(jacket=(116,54,46), jacket2=(88,42,38), jeans=(58,56,60), hat=(52,60,78), hair=(40,32,28), beard=(44,34,28)), dict(jacket=(164,128,62), jacket2=(130,98,46), jeans=(70,82,62), hat=(60,78,58), hair=(120,84,50), beard=(118,82,48)), dict(jacket=(46,48,54), jacket2=(30,32,37), jeans=(54,56,50), hat=(178,40,32), pack=(58,60,64), pack2=(40,42,46), hair=(30,28,28), beard=(34,28,26)), dict(jacket=(66,92,52), jacket2=(48,70,38), jeans=(112,94,66), hat=(232,104,28), pack=(122,92,56), pack2=(92,68,40), hair=(96,74,54), beard=(104,82,62))],
   'woman': [dict(jacket=(168,72,88), jacket2=(134,56,72), hair=(92,54,32)), dict(jacket=(196,190,176), jacket2=(150,146,136), jeans=(48,52,66), hair=(38,30,28)), dict(jacket=(66,118,98), jacket2=(48,92,78), jeans=(104,92,76), hair=(176,132,72))],
-  'zombiew': [dict(top=(70,104,100), pants=(66,64,74), hair=(74,50,34)), dict(top=(158,128,66), pants=(58,66,92), hair=(34,30,30)), dict(top=(142,130,134), pants=(96,60,58), hair=(146,116,74))], 'zombie': [dict(top=(164,158,142), pants=(76,72,80), hair=(62,46,34)), dict(top=(112,50,42), pants=(62,76,104), hair=(120,92,56)), dict(top=(72,92,108), pants=(104,88,66), hair=(36,32,30)), dict(top=(214,104,30), pants=(200,96,30), hair=(30,28,28))]}[kind]      # zombieの4番目は、プレイヤーが動かすゾンビ。manの4番目は、武器を持った強い人間
+  **roles.LOOKS}[kind]      # manの4番目は、武器を持った強い人間
 t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; d = np.load(kind+'_hi.npz'); v, f, n = d['v'], d['f'][:,::-1].copy(), d['n']; sw = [0,2,1]
 from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components          # 小さな破片と、中の空洞を捨てる
 _, cc = connected_components(coo_matrix((np.ones(len(f)*2), (np.r_[f[:,0],f[:,1]], np.r_[f[:,1],f[:,2]])), shape=(len(v),)*2), directed=False); vol = np.bincount(cc[f[:,0]], np.einsum('ij,ij->i', v[f[:,0]], np.cross(v[f[:,1]], v[f[:,2]]))/6); sg = np.sign(vol[np.argmax(np.abs(vol))]); ok = vol*sg > 2e-6; print('parts', len(vol), 'kept', ok.sum(), np.round(np.sort(np.abs(vol))[-5:], 5)); keep = ok[cc]; ix = np.cumsum(keep)-1; f = ix[f[keep[f[:,0]]]]; v, n = v[keep], n[keep]
@@ -11,7 +11,8 @@ m = bpy.data.meshes.new('hi'); m.vertices.add(len(v)); m.vertices.foreach_set('c
 for i, L in enumerate(LOOKS): c = pt.paint(v, n, kind, **L); lin = np.where(c <= .04045, c/12.92, ((c+.055)/1.055)**2.4); a = m.color_attributes.new(f'C{i}', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.concatenate([lin, np.ones((len(c),1))], 1).astype('f4').ravel())
 lo = hi.copy(); lo.data = m.copy(); lo.name = 'lo'; s.collection.objects.link(lo); bpy.context.view_layer.objects.active = lo; lo.select_set(True); hi.select_set(False)
 g = lo.vertex_groups.new(name='w'); w = 1-.0*v[:,1]; hd = (v[:,1] > 1.53) & (v[:,2] > -.0); 
-for sel, x in ((hd, .25), (~hd, 1.)): g.add(np.flatnonzero(sel).tolist(), x, 'REPLACE')
+gi, K = pt.group(v, kind); q = mir(v); bare = ~hd & (gi == K.index('skin')) & (q[:,1] < 1.45) & (np.minimum(ln(q-V(*EL)), ln(q-V(*KN))) < .2) & kind.startswith('zombie')        # しわのない、むき出しのひじとひざは、点が減りすぎると曲げたときに角張る
+for sel, x in ((hd, .25), (bare, .3), (~hd & ~bare, 1.)): g.add(np.flatnonzero(sel).tolist(), x, 'REPLACE')
 md = lo.modifiers.new('d', 'DECIMATE'); md.ratio = faces/len(f); md.vertex_group = 'w'; md.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
 for a in list(lo.data.color_attributes): lo.data.color_attributes.remove(a)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.delete_loose(); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.004, area_weight=.2); bpy.ops.object.mode_set(mode='OBJECT'); lo.data.shade_smooth(); print('lo', len(lo.data.polygons), f'{time.time()-t0:.0f}s', flush=True)

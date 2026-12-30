@@ -67,6 +67,13 @@ namespace ZombieGame
             if (!IsDead) health = Mathf.Min(health + amount, maxHealth);
         }
 
+        /// <summary>体力の上限を決めて、満タンにする。</summary>
+        public void SetMax(int amount)
+        {
+            maxHealth = amount;
+            health = amount;
+        }
+
         /// <summary>体力の上限を上げる。増えた分だけ、今の体力も増える。</summary>
         public void RaiseMax(int amount)
         {

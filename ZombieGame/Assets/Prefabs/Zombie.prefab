@@ -18,7 +18,6 @@ GameObject:
   - component: {fileID: 196415174846622853}
   - component: {fileID: 858393347005911453}
   - component: {fileID: 705509259224599551}
-  - component: {fileID: 1043610610685065503}
   - component: {fileID: 886923266429278917}
   - component: {fileID: 662491526295053959}
   - component: {fileID: 532537885052934716}
@@ -26,6 +25,7 @@ GameObject:
   - component: {fileID: 481752772643538362}
   - component: {fileID: 870356367695568435}
   - component: {fileID: 715256787527589162}
+  - component: {fileID: 247334846188229447}
   m_Layer: 2
   m_Name: Zombie
   m_TagString: Untagged
@@ -338,6 +338,24 @@ MonoBehaviour:
   chest: {fileID: 255318501707502809}
   range: 2.3
   duration: 1.6
+--- !u!114 &247334846188229447
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 849162754939174053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92c7f82686eb5bd9984198352d9f57cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  roster: {fileID: 11400000, guid: b9c787a712cfc0dacdd56033e0316081, type: 2}
+  isChosen: 0
+  body: {fileID: 766120849251401845}
+  model: {fileID: 1048326376455365982}
+  minScale: 0.94
+  maxScale: 1.06
 --- !u!114 &886923266429278917
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -355,35 +373,6 @@ MonoBehaviour:
   runRange: 12
   attackRange: 18
   shotRange: 60
---- !u!114 &1043610610685065503
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 849162754939174053}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 64b9475751820301e3714c794299902d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  body: {fileID: 766120849251401845}
-  model: {fileID: 1048326376455365982}
-  bodies:
-  - mesh: {fileID: 4300000, guid: f4d66296c5e3e28329ac05e2c74170e8, type: 2}
-    isWoman: 0
-    outfits:
-    - {fileID: 2100000, guid: 43681d09e01463aa93db1d424255cfa9, type: 2}
-    - {fileID: 2100000, guid: 045386eca90ede9ca32c103bf4be60dc, type: 2}
-    - {fileID: 2100000, guid: 6eefc6be6e83e2002a4b6d5b37663efe, type: 2}
-  - mesh: {fileID: 4300000, guid: 018032edad30001fef5263cf9943f908, type: 2}
-    isWoman: 1
-    outfits:
-    - {fileID: 2100000, guid: 78d19f45f8ef4bd8ca843d263b3d2af4, type: 2}
-    - {fileID: 2100000, guid: 63d525f0f1f2c81bd790c71cd9a71ec2, type: 2}
-    - {fileID: 2100000, guid: b212477e0837341098c71d0264347b1e, type: 2}
-  minScale: 0.94
-  maxScale: 1.06
 --- !u!1 &956105180258785119
 GameObject:
   m_ObjectHideFlags: 0
@@ -1227,7 +1216,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 43681d09e01463aa93db1d424255cfa9, type: 2}
+  - {fileID: 2100000, guid: 96b372ac5b9ea9a9320b9433db3fb599, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1252,7 +1241,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 4300000, guid: f4d66296c5e3e28329ac05e2c74170e8, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 08ce5e3b36233821c9048b2ef4ad7f68, type: 2}
   m_Bones:
   - {fileID: 369754263121002787}
   - {fileID: 197839641702985939}

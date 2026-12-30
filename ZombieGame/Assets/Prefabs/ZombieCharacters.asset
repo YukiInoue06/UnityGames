@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85299144a5b4f9e33b1c6179f4cd22fe, type: 3}
+  m_Name: ZombieCharacters
+  m_EditorClassIdentifier: 
+  characters:
+  - name: FIREFIGHTER
+    mesh: {fileID: 4300000, guid: 08ce5e3b36233821c9048b2ef4ad7f68, type: 2}
+    isWoman: 0
+    outfits:
+    - {fileID: 2100000, guid: 12804639120fb16680802979ae1038c0, type: 2}
+    - {fileID: 2100000, guid: 96b372ac5b9ea9a9320b9433db3fb599, type: 2}
+    health: 165
+    attack: 31
+    speed: 95
+    recovery: 5
+  - name: POLICE OFFICER
+    mesh: {fileID: 4300000, guid: 33e716d1cba0795bdfde207930655a27, type: 2}
+    isWoman: 0
+    outfits:
+    - {fileID: 2100000, guid: 66150b24eab465d6028e7836420c33d8, type: 2}
+    - {fileID: 2100000, guid: 28fa00164a2930f636f5c7302d9f45fb, type: 2}
+    health: 145
+    attack: 36
+    speed: 100
+    recovery: 5
+  - name: OFFICE WORKER
+    mesh: {fileID: 4300000, guid: 8616b83e86396958c9a19cf76153617f, type: 2}
+    isWoman: 0
+    outfits:
+    - {fileID: 2100000, guid: 0e600f47698f01793bbe54aa5f347f3a, type: 2}
+    - {fileID: 2100000, guid: 6fa1abcaf80302774fd05e0b9569e7e5, type: 2}
+    health: 145
+    attack: 35
+    speed: 105
+    recovery: 4
+  - name: CIVILIAN A
+    mesh: {fileID: 4300000, guid: 4f3ce53107fe496f3bd7b1b9c373db8d, type: 2}
+    isWoman: 0
+    outfits:
+    - {fileID: 2100000, guid: 68683c8a7f91abfd0b08eb874ad364b1, type: 2}
+    - {fileID: 2100000, guid: 3cf1b8b14726781907ad3a470cdbb19e, type: 2}
+    - {fileID: 2100000, guid: d57263458d1e831202d6d7d3e60e8d55, type: 2}
+    health: 150
+    attack: 34
+    speed: 100
+    recovery: 5
+  - name: CIVILIAN B
+    mesh: {fileID: 4300000, guid: 2536ab46711ffad96b31f7cafc7f7b24, type: 2}
+    isWoman: 1
+    outfits:
+    - {fileID: 2100000, guid: 2e500295ed9b41d43ccd4a03f4dbddde, type: 2}
+    - {fileID: 2100000, guid: 7ebd585b610baf56b25b05202e2c9750, type: 2}
+    - {fileID: 2100000, guid: c70da37090f9a9058034ebbac3ccfcaf, type: 2}
+    health: 145
+    attack: 34
+    speed: 102
+    recovery: 7

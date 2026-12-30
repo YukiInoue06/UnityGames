@@ -4,6 +4,7 @@ namespace ZombieGame
 {
     /// <summary>
     /// 試合の前の画面。町に立つプレイヤーのゾンビに寄って映し、その横にロゴとメニューを出す。
+    /// ロビーでキャラクターを選ぶと、映っているゾンビがすぐに変わる。
     /// 起動して最初の1度だけはタイトルから始まり、画面に触れるとロビーになる。試合が終わると、ロビーに戻ってくる。
     /// START GAMEを選ぶとカメラが引き、そのまま試合が始まる。
     /// </summary>
@@ -23,6 +24,7 @@ namespace ZombieGame
         private const float PlayerTurn = 15f;
         // メニューの幅。画面の短い辺の何%か
         private const float MenuWidth = 62f;
+        private const float LogoWidth = 44f;
 
         // ロゴの血の赤に合わせる。色は明るさに比例した値で扱われるので、見た目よりずっと小さい値にする
         private static readonly Color StartColor = new Color(0.36f, 0.008f, 0.005f);
@@ -35,8 +37,10 @@ namespace ZombieGame
         [SerializeField] private Texture2D logo;
 
         private Npc[] npcs;
+        private ZombieBody hero;
         private PlayerSight sight;
         private Texture2D shade;
+        private LobbyPicker character;
         private LobbyButton start;
         private LobbyButton options;
         private LobbyGauge volume;
@@ -71,20 +75,22 @@ namespace ZombieGame
             // 始まるまで、だれも動かない。町の全員が、立ったまま待つ
             npcs = FindObjectsByType<Npc>();
             sight = player.GetComponent<PlayerSight>();
+            hero = player.GetComponent<ZombieBody>();
             SetPlaying(false);
             ComeClose(1f);
             shade = GuiShape.Create(128, Shade, 1f);
 
-            const float startAspect = MenuWidth / 14f;
+            const float startAspect = MenuWidth / 13f;
             const float plainAspect = MenuWidth / 11f;
-            Texture2D startSlab = GuiShape.Create(620, 140, (x, y) => LobbyButton.SlabShape(x, y, startAspect), 0.03f);
+            Texture2D startSlab = GuiShape.Create(620, 130, (x, y) => LobbyButton.SlabShape(x, y, startAspect), 0.03f);
             Texture2D plainSlab = GuiShape.Create(620, 110, (x, y) => LobbyButton.SlabShape(x, y, plainAspect), 0.03f);
+            character = new LobbyPicker(hero.Roster, plainSlab, () => hero.Index, SetCharacter);
             start = new LobbyButton("START GAME", StartColor, startSlab, () => beginTime = Time.time);
             options = new LobbyButton("OPTIONS", LobbyItem.Stone, plainSlab, () => Show(Page.Options));
             volume = new LobbyGauge("SOUND", GameOptions.MaxVolume, () => GameOptions.Volume, SetVolume);
             back = new LobbyButton("BACK", LobbyItem.Stone, plainSlab, () => Show(Page.Lobby));
-            lobbyMenu = new LobbyMenu(start, options);
-            optionsMenu = new LobbyMenu(volume, back);
+            lobbyMenu = new LobbyMenu(character, start, options);
+            optionsMenu = new LobbyMenu(null, volume, back);
         }
 
         private void Start()
@@ -144,6 +150,13 @@ namespace ZombieGame
             (page == Page.Lobby ? lobbyMenu : optionsMenu).Open();
         }
 
+        private void SetCharacter(int index)
+        {
+            GameOptions.Character = index;
+            hero.Become(index, 0);
+            SoundPlayer.Play(SoundKind.ZombieHurt, 1f, hero.Character.VoicePitch);
+        }
+
         // 変えた後の大きさが、すぐに分かるようにする
         private static void SetVolume(int value)
         {
@@ -168,8 +181,9 @@ namespace ZombieGame
         // 画面の大きさが変わってもよいように、毎回並べ直す
         private void Arrange()
         {
-            start.Place = PlaceAt(46f, 14f);
-            options.Place = PlaceAt(65f, 11f);
+            character.Place = PlaceAt(28f, 11f);
+            start.Place = PlaceAt(63f, 13f);
+            options.Place = PlaceAt(81f, 11f);
             volume.Place = PlaceAt(61f, 9f);
             back.Place = PlaceAt(78f, 11f);
         }
@@ -192,7 +206,8 @@ namespace ZombieGame
 
             float moved = Mathf.SmoothStep(0f, 1f, (Time.time - lobbyTime) / PageTime);
             Rect large = TitlePlace();
-            Rect small = PlaceAt(8f, MenuWidth * logo.height / logo.width);
+            Rect small = PlaceAt(4f, LogoWidth * logo.height / logo.width);
+            small.width = Unit * LogoWidth;
             GUI.color = new Color(1f, 1f, 1f, visible);
             GUI.DrawTexture(Mix(large, small, moved), logo);
             if (moved < 1f) DrawGuide(large, visible * (1f - moved));
