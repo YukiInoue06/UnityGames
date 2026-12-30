@@ -25,7 +25,7 @@ namespace ZombieGame
         private static readonly Color HumanColor = new Color(1f, 0.8f, 0.1f);
         private static readonly Color ZombieColor = new Color(1f, 0.25f, 0.15f);
 
-        private readonly Transform listener;
+        private Transform listener;
         private readonly Camera viewCamera;
         private readonly Texture2D wave = GuiShape.Create(128, WaveShape);
         private readonly Texture2D glow = GuiShape.Create(64, GlowShape, 1f);
@@ -38,6 +38,12 @@ namespace ZombieGame
         {
             this.listener = listener;
             this.viewCamera = viewCamera;
+        }
+
+        /// <summary>音を聞く者を変える。</summary>
+        public void Watch(Transform someone)
+        {
+            listener = someone;
         }
 
         /// <summary>OnGUIの中で呼ぶ。unitは、画面の短い辺の1%の長さ。</summary>

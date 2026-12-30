@@ -42,6 +42,14 @@ namespace ZombieGame
             };
         }
 
+        /// <summary>名前の下に、強さの棒を出す。</summary>
+        public bool ShowsStats { get; set; } = true;
+
+        public string NameOf(int index)
+        {
+            return roster[index].Name;
+        }
+
         public override void Press(Vector2 point)
         {
             pressedStep = point.x < Place.center.x ? -1 : 1;
@@ -72,6 +80,7 @@ namespace ZombieGame
                 GuiShape.Draw(dot, center, unit * 1.4f, Fade(Bone, i == index ? alpha : alpha * 0.25f));
             }
 
+            if (!ShowsStats) return;
             for (int i = 0; i < stats.Length; i++)
             {
                 Rect line = new Rect(Place.x, Place.yMax + unit * (1.4f + 4.2f * i), Place.width, unit * 4.2f);

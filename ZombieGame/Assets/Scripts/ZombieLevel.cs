@@ -26,6 +26,9 @@ namespace ZombieGame
         /// <summary>今のレベルになってからたまった経験値。</summary>
         public int Experience { get; private set; }
 
+        /// <summary>これまでにもらった経験値の合計。</summary>
+        public int Total { get; private set; }
+
         /// <summary>次のレベルに必要な経験値。</summary>
         public int Goal => firstGoal + goalStep * (Level - 1);
 
@@ -53,6 +56,7 @@ namespace ZombieGame
         public bool Gain(int amount)
         {
             Experience += amount;
+            Total += amount;
             LastGain = amount;
             LastGainTime = Time.time;
 

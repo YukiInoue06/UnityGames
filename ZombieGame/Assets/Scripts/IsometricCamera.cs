@@ -36,6 +36,8 @@ namespace ZombieGame
         [Tooltip("プレイヤーを、画面のまん中からどれだけ右に映すか。1で右の端")]
         [SerializeField, Range(-1f, 1f)] private float closeSide = 0.45f;
 
+        private Transform subject; // 今映している者
+
         /// <summary>プレイヤーに寄っている度合い。0ならいつもの見え方、1ならロビーの見え方。</summary>
         public float Closeness { get; set; }
 
@@ -51,7 +53,15 @@ namespace ZombieGame
             cam = GetComponent<Camera>();
             cam.orthographic = true;
             zoom = targetZoom = cam.orthographicSize;
-            focus = PlayerFocus();
+            Watch(player.transform);
+        }
+
+        /// <summary>映す者を変える。そこまで動いていかずに、すぐに切り替える。</summary>
+        public void Watch(Transform someone)
+        {
+            subject = someone;
+            focus = Focus();
+            focusVelocity = Vector3.zero;
             Place();
         }
 
@@ -62,13 +72,13 @@ namespace ZombieGame
             zoom = Mathf.SmoothDamp(zoom, targetZoom, ref zoomVelocity, zoomTime);
             cam.orthographicSize = Mathf.Lerp(zoom, closeZoom, Closeness);
 
-            focus = Vector3.SmoothDamp(focus, PlayerFocus(), ref focusVelocity, followTime);
+            focus = Vector3.SmoothDamp(focus, Focus(), ref focusVelocity, followTime);
             Place();
         }
 
-        private Vector3 PlayerFocus()
+        private Vector3 Focus()
         {
-            return player.transform.position + Vector3.up * focusHeight;
+            return subject.position + Vector3.up * focusHeight;
         }
 
         private void Place()

@@ -31,7 +31,7 @@ namespace ZombieGame
         [SerializeField] private Transform town;
 
         private readonly List<Other> others = new List<Other>();
-        private Health self;
+        private Health self; // 今、この者の目で見ている
         private SightMap map;
         private Texture2D reach; // 地図をシェーダーに渡す、横長の画像
 
@@ -61,9 +61,14 @@ namespace ZombieGame
             for (int i = 0; i < Health.All.Count; i++)
             {
                 Health health = Health.All[i];
-                if (health == self) continue;
                 others.Add(new Other { Health = health, Parts = health.GetComponentsInChildren<Renderer>() });
             }
+        }
+
+        /// <summary>プレイヤーが倒れた後に、ほかの者の目で見る。</summary>
+        public void Watch(Health someone)
+        {
+            self = someone;
         }
 
         private void OnDisable()
@@ -79,7 +84,7 @@ namespace ZombieGame
         // 全員が動き終わった後の位置で調べる
         private void LateUpdate()
         {
-            Vector3 eye = transform.position;
+            Vector3 eye = self.transform.position;
             map.Look(eye);
             foreach (Other other in others)
             {
@@ -94,7 +99,7 @@ namespace ZombieGame
 
         private void Look(Other other)
         {
-            if (CanSee(other.Health)) other.LastSeenTime = Time.time;
+            if (other.Health == self || CanSee(other.Health)) other.LastSeenTime = Time.time;
             bool hidden = Time.time - other.LastSeenTime > KeepTime;
             if (hidden == other.Health.IsHidden) return;
 

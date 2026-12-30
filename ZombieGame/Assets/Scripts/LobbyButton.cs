@@ -19,17 +19,29 @@ namespace ZombieGame
             this.chosen = chosen;
         }
 
+        /// <summary>今押せるかどうか。いつも押せるボタンならnull。</summary>
+        public Func<bool> CanChoose { get; set; }
+
+        /// <summary>押せない間に、名前の代わりに出す文字。名前のままでよければnull。</summary>
+        public Func<string> Reason { get; set; }
+
+        private bool IsReady => CanChoose == null || CanChoose();
+
         public override void Choose()
         {
-            chosen();
+            if (IsReady) chosen();
         }
 
         public override void Draw(float unit, bool selected, bool held, float alpha)
         {
-            Rect rect = held ? Grow(Place, -unit * 0.5f) : Place;
+            bool ready = IsReady;
+            Rect rect = held && ready ? Grow(Place, -unit * 0.5f) : Place;
             DrawTexture(Grow(rect, unit * 0.6f), slab, Fade(selected ? Bone : new Color(0f, 0f, 0f, 0.6f), alpha));
-            DrawTexture(rect, slab, Fade(held ? Color.Lerp(color, Color.black, 0.35f) : color, alpha));
-            GuiText.Draw(label, rect, TextAnchor.MiddleCenter, Place.height * 0.48f, Fade(Bone, alpha));
+            float shade = !ready ? 0.7f : held ? 0.35f : 0f;
+            DrawTexture(rect, slab, Fade(Color.Lerp(color, Color.black, shade), alpha));
+            if (ready || Reason == null)
+                GuiText.Draw(label, rect, TextAnchor.MiddleCenter, Place.height * 0.48f, Fade(Bone, ready ? alpha : alpha * 0.35f));
+            else GuiText.Draw(Reason(), rect, TextAnchor.MiddleCenter, Place.height * 0.39f, Fade(Bone, alpha * 0.8f));
         }
 
         /// <summary>ボタンの板の形。縁が、ロゴの文字のように少し欠けている。xは-aspect〜aspect。</summary>

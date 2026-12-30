@@ -65,12 +65,29 @@ namespace ZombieGame
             }
 
             if (Target != null && (DistanceToReach() < 0.15f || Time.time > approachUntil)) IsDraining = true;
+            Continue();
+        }
+
+        /// <summary>ほかの端末で動いている者に、そこでしているのと同じように吸い取らせる。毎フレーム呼ぶ。</summary>
+        public void Follow(HumanRemains remains, bool draining)
+        {
+            Target = remains != null && remains.isActiveAndEnabled ? remains : null;
+            IsDraining = draining && Target != null;
+            Continue();
+        }
+
+        private void Continue()
+        {
             body.AbsorbProgress = IsDraining ? Target.Drained : -1f;
             if (!IsDraining) return;
 
             Target.Drain(Time.deltaTime / duration);
             EmitGlow();
-            if (Target.Drained >= 1f) Finish();
+            // オンラインの試合では、吸い取り終えたかどうかは、部屋の主が決める
+            if (Target.Drained < 1f || !OnlineMatch.IsReferee) return;
+            HumanRemains eaten = Target;
+            Gain(eaten.Experience);
+            eaten.Vanish();
         }
 
         /// <summary>吸い取る体への向きと距離。両手が届く所まで近づくために使う。</summary>
@@ -134,13 +151,12 @@ namespace ZombieGame
             for (; glowsToEmit >= 1f; glowsToEmit--) glow.Pull(Target.RandomPoint(), chest);
         }
 
-        private void Finish()
+        /// <summary>吸い取り終えて、経験値をもらう。</summary>
+        public void Gain(int experience)
         {
             Count++;
             restUntil = Time.time + RestTime;
-            if (!health.IsHidden) glow.Burst(Target.Center);
-            int experience = Target.Experience;
-            Target.Vanish();
+            if (Target != null && !health.IsHidden) glow.Burst(Target.Center);
             Target = null;
             IsDraining = false;
             if (level.Gain(experience) && !health.IsHidden) glow.LevelUp(transform);

@@ -82,6 +82,19 @@ namespace ZombieGame
             attack = GetComponent<MeleeAttack>();
         }
 
+        /// <summary>ほかの者の攻撃と、同じ速さと届く距離にする。</summary>
+        public void LearnFrom(LeapAttack other)
+        {
+            range = other.range;
+            freeDistance = other.freeDistance;
+            crouch = other.crouch;
+            flight = other.flight;
+            recovery = other.recovery;
+            power = other.power;
+            cooldown = other.cooldown;
+            homing = other.homing;
+        }
+
         /// <summary>飛びつき始める。targetがnullなら、directionの方へ飛ぶ。</summary>
         public void Begin(Health target, Vector3 direction)
         {

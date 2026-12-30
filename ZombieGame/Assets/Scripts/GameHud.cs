@@ -6,6 +6,7 @@ namespace ZombieGame
     /// <summary>
     /// 体力と経験値のバー、残りの敵ゾンビの数、小さい地図、見えない相手の音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
     /// 最後の1体のゾンビになると勝ち、プレイヤーが倒れると負けになり、順位の表示と、ロビーに戻ることも受け持つ。
+    /// オンラインの試合では、倒れた後も、決着がつくまで残りのゾンビを見て回れる。
     /// </summary>
     public class GameHud : MonoBehaviour
     {
@@ -49,11 +50,16 @@ namespace ZombieGame
         private int rivalsLeft;
         private float lastFallTime = float.NegativeInfinity;
         private float startTime;
-        private bool won;
-        private float endTime = float.PositiveInfinity;
+        private int place; // 順位。まだ決まっていなければ0
+        private float endTime = float.PositiveInfinity; // 結果を出した時刻。出していなければ無限大
+        private OnlineMatch match;   // 1人で遊んでいるときはnull
+        private Spectator spectator; // 見て回っていなければnull
 
         private bool IsOver => Time.time >= endTime;
         private bool CanLeave => Time.time - endTime >= LeaveDelay;
+
+        // 自分は倒れたが、まだ決着がついていない
+        private bool IsContinuing => match != null && !match.IsOver;
 
         // 画面の短い辺を基準にすると、縦持ちでも横持ちでも同じ大きさになる
         private static float Unit => Mathf.Min(Screen.width, Screen.height) * 0.01f;
@@ -75,19 +81,19 @@ namespace ZombieGame
         private void Start()
         {
             startTime = Time.time;
+            match = OnlineMatch.Current;
             rivalsLeft = CountRivals();
             zombies = rivalsLeft + 1;
         }
 
         private void Update()
         {
-            // 決着がついた後に残りが減っても、順位は変えない
-            if (!IsOver) CheckResult();
-            TouchControls.Hidden = IsOver;
+            CheckResult();
+            TouchControls.Hidden = place > 0;
             TouchControls.LeapCharge = leap.Charge;
             TouchControls.SpitCharge = spit.Charge;
-            // シーンを読み込み直すと、ロビーから始まる
-            if (CanLeave && GameInput.Confirm) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            if (spectator != null) Watch();
+            else if (CanLeave && GameInput.Confirm) Leave();
         }
 
         private void CheckResult()
@@ -95,12 +101,66 @@ namespace ZombieGame
             int count = CountRivals();
             if (count < rivalsLeft) lastFallTime = Time.time;
             rivalsLeft = count;
-            if (!player.IsDead && rivalsLeft > 0) return;
+            // 決着がついた後に残りが減っても、順位は変えない
+            if (place > 0 || (!player.IsDead && rivalsLeft > 0)) return;
 
-            won = rivalsLeft == 0;
+            place = player.IsDead ? rivalsLeft + 1 : 1;
             endTime = Time.time;
-            SoundPlayer.Play(won ? SoundKind.Win : SoundKind.GameOver);
+            SoundPlayer.Play(place == 1 ? SoundKind.Win : SoundKind.GameOver);
         }
+
+        private void Leave()
+        {
+            if (IsContinuing)
+            {
+                endTime = float.PositiveInfinity;
+                spectator = new Spectator(match, viewCamera.GetComponent<IsometricCamera>(),
+                    player.GetComponent<PlayerSight>(), radar, miniMap);
+                spectator.Next();
+                return;
+            }
+
+            // シーンを読み込み直すと、ロビーから始まる
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        // 残っているゾンビを見て回る。決着がついたら、もう1度結果を出す
+        private void Watch()
+        {
+            if (match.IsOver)
+            {
+                spectator = null;
+                endTime = Time.time;
+                return;
+            }
+
+            spectator.Update();
+            if (CanQuit && (GameInput.Cancel || (GameInput.PointerPressed && QuitPlace.Contains(PointerPlace))))
+            {
+                Room.Leave();
+                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            }
+            else if (GameInput.Confirm) spectator.Next();
+        }
+
+        // 部屋の主がいなくなると試合が続けられないので、抜けられるのはほかの人だけにする
+        private bool CanQuit => !match.IsHost;
+
+        // 右上の地図の下に置く、部屋を出るボタン
+        private static Rect QuitPlace
+        {
+            get
+            {
+                Rect safe = Screen.safeArea;
+                float width = Unit * MiniMap.Size;
+                return new Rect(safe.xMax - Unit * MiniMap.Margin - width,
+                    Screen.height - safe.yMax + Unit * (MiniMap.Margin * 2f + MiniMap.Size), width, Unit * 8f);
+            }
+        }
+
+        // 画面の座標は下が0、GUIの座標は上が0なので、上下を入れ替える
+        private static Vector2 PointerPlace =>
+            new Vector2(GameInput.PointerPosition.x, Screen.height - GameInput.PointerPosition.y);
 
         private int CountRivals()
         {
@@ -121,6 +181,12 @@ namespace ZombieGame
             if (IsOver)
             {
                 DrawResult();
+                return;
+            }
+
+            if (spectator != null)
+            {
+                DrawWatching();
                 return;
             }
 
@@ -150,6 +216,28 @@ namespace ZombieGame
             Rect beside = new Rect(left + Unit * 47.5f, top, Unit * 20f, Unit * 6.8f);
             GuiText.Draw($"LV {level.Level}", beside, TextAnchor.MiddleLeft, Unit * 5f, LifeColor);
             DrawRivalCount(new Vector2(left, top + Unit * 12f));
+        }
+
+        private void DrawWatching()
+        {
+            Rect safe = Screen.safeArea;
+            radar.Draw(Unit);
+            DrawRivalCount(new Vector2(safe.xMin + Unit * 4f, Screen.height - safe.yMax + Unit * 8f));
+            miniMap.Draw(Unit);
+
+            Vector2 bottom = new Vector2(Screen.width * 0.5f, Screen.height - Unit * 14f);
+            DrawLine($"WATCHING {spectator.Name}", bottom, 5f, Color.white);
+            DrawLine(TouchControls.Visible ? "Tap to watch another zombie" : "Click or press Enter to watch another zombie",
+                bottom + Vector2.up * (Unit * 5.5f), 3.2f, new Color(1f, 1f, 1f, 0.75f));
+            if (!CanQuit)
+            {
+                DrawLine("Keep this page open. Your device runs the match for everyone.",
+                    bottom + Vector2.up * (Unit * 10f), 3.2f, LevelColor);
+                return;
+            }
+
+            Draw(QuitPlace, new Color(0f, 0f, 0f, 0.6f));
+            GuiText.Draw("LEAVE", QuitPlace, TextAnchor.MiddleCenter, Unit * 4f, Color.white);
         }
 
         // ゾンビのアイコンと、残りの数。placeは左の端のまん中
@@ -289,13 +377,28 @@ namespace ZombieGame
 
         private void DrawResult()
         {
+            bool won = place == 1;
             float fade = Mathf.Clamp01((Time.time - endTime) / LeaveDelay);
             DrawScreen(won ? new Color(0.02f, 0.06f, 0.01f, 0.7f * fade) : new Color(0.12f, 0f, 0f, 0.75f * fade));
 
             Color titleColor = won ? new Color(0.55f, 0.85f, 0.25f, fade) : new Color(0.9f, 0.2f, 0.15f, fade);
             DrawCentered(won ? "YOU WIN" : "GAME OVER", -10f, 13f, titleColor);
-            DrawCentered($"#{rivalsLeft + 1} OF {zombies} ZOMBIES", 3f, 7f, new Color(1f, 1f, 1f, fade));
-            if (CanLeave) DrawCentered("Tap or press Enter to return to the lobby", 14f, 4.5f, Color.white);
+            DrawCentered($"#{place} OF {zombies} ZOMBIES", 3f, 7f, new Color(1f, 1f, 1f, fade));
+            if (match != null && !won && !IsContinuing) DrawWinner(fade);
+            if (!CanLeave) return;
+            string next = match == null ? "return to the lobby" : IsContinuing ? "watch the others" : "return to the room";
+            DrawCentered($"Tap or press Enter to {next}", match == null ? 14f : 18f, 4.5f, Color.white);
+        }
+
+        // 遊ぶ人が全員倒れて終わったときは、勝ったゾンビはまだ決まっていない
+        private void DrawWinner(float fade)
+        {
+            if (rivalsLeft != 1) return;
+            foreach (OnlineBody body in match.Bodies)
+            {
+                if (body.Health.IsDead || body.Health.Team != Team.Zombie) continue;
+                DrawCentered($"WINNER: {match.NameOf(body)}", 10.5f, 4.5f, new Color(LevelColor.r, LevelColor.g, LevelColor.b, fade));
+            }
         }
 
         private void DrawCentered(string text, float offset, float size, Color color)

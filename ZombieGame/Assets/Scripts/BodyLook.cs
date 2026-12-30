@@ -26,15 +26,26 @@ namespace ZombieGame
 
         public bool IsWoman { get; private set; }
 
+        /// <summary>今の体つきと服が、それぞれ何番目か。</summary>
+        public int Index { get; private set; }
+        public int Outfit { get; private set; }
+
         private void Awake()
         {
-            Body chosen = bodies[Random.Range(0, bodies.Length)];
-            IsWoman = chosen.isWoman;
-            model.sharedMesh = chosen.mesh;
-            model.sharedMaterial = chosen.outfits[Random.Range(0, chosen.outfits.Length)];
+            int index = Random.Range(0, bodies.Length);
+            Become(index, Random.Range(0, bodies[index].outfits.Length));
 
             // 足が地面から離れないように、原点が足元にある体の根元ごと拡大縮小する
             body.localScale = Vector3.one * Random.Range(minScale, maxScale);
+        }
+
+        public void Become(int index, int outfit)
+        {
+            Index = index;
+            Outfit = outfit;
+            IsWoman = bodies[index].isWoman;
+            model.sharedMesh = bodies[index].mesh;
+            model.sharedMaterial = bodies[index].outfits[outfit];
         }
     }
 }

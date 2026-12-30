@@ -35,7 +35,6 @@ namespace ZombieGame
         [SerializeField] private GlowEffect effect;
 
         private Health self;
-        private Health target;
         private bool fired;
         private bool interrupted;
 
@@ -54,6 +53,9 @@ namespace ZombieGame
 
         public bool IsReady => Elapsed >= interval;
 
+        /// <summary>ねらっている相手。</summary>
+        public Health Target { get; private set; }
+
         /// <summary>銃を向けている向き。</summary>
         public Vector3 Direction { get; private set; }
 
@@ -69,10 +71,10 @@ namespace ZombieGame
 
         public void Begin(Health other)
         {
-            target = other;
+            Target = other;
             StartTime = Time.time;
             fired = interrupted = false;
-            Direction = self.OffsetTo(target).normalized;
+            Direction = self.OffsetTo(Target).normalized;
         }
 
         /// <summary>IsActiveの間は毎フレーム呼ぶ。</summary>
@@ -87,7 +89,7 @@ namespace ZombieGame
 
             float wait = aimTime - Elapsed;
             bool locked = wait <= lockTime;
-            if (!locked && !target.IsDead) Direction = self.OffsetTo(target).normalized;
+            if (!locked && !Target.IsDead) Direction = self.OffsetTo(Target).normalized;
             if (wait <= 0f) Fire();
             else if (Elapsed > aimTime * RaisedAt && !self.IsHidden)
                 effect.Aim(muzzle.position, EndOfShot(FreeDistance()), locked);

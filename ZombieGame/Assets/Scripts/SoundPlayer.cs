@@ -109,6 +109,12 @@ namespace ZombieGame
             absorbLoudness = 0f; // 次のコマまでに吸っている者の中で、いちばん大きく聞こえるものを使う
         }
 
+        /// <summary>音を聞く者を変える。</summary>
+        public static void Watch(Transform someone)
+        {
+            if (current != null) current.listener = someone;
+        }
+
         /// <summary>positionで鳴った音を鳴らす。range (m) より遠ければ聞こえない。</summary>
         public static void Play(SoundKind kind, Vector3 position, float range, float volume = 1f, float pitch = 1f)
         {

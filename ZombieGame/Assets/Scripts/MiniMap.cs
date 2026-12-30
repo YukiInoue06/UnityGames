@@ -19,7 +19,7 @@ namespace ZombieGame
         private const float Border = 0.5f;
         private const float ArrowSize = 3.4f;
 
-        private readonly Transform player;
+        private Transform player;
         private readonly Texture2D map;
         private readonly float mapSize;
         private readonly Texture2D arrow = GuiShape.Create(64, ArrowShape);
@@ -30,6 +30,12 @@ namespace ZombieGame
             this.player = player;
             this.map = map;
             this.mapSize = mapSize;
+        }
+
+        /// <summary>まん中に置く者を変える。</summary>
+        public void Watch(Transform someone)
+        {
+            player = someone;
         }
 
         /// <summary>OnGUIの中で呼ぶ。unitは、画面の短い辺の1%の長さ。</summary>

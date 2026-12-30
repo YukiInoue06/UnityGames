@@ -27,7 +27,7 @@ namespace ZombieGame
 
         private void Update()
         {
-            if (Time.time - health.LastHitTime < delay) return;
+            if (!OnlineMatch.IsReferee || Time.time - health.LastHitTime < delay) return;
             healed += speed * Time.deltaTime;
             int whole = Mathf.FloorToInt(healed);
             healed -= whole;

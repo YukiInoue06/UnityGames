@@ -12,7 +12,8 @@ namespace ZombieGame
     {
         protected const float EyeHeight = 1.5f;
         private const float ChestHeight = 1.1f;
-        private const float StaggerTime = 0.35f;
+        /// <summary>攻撃を受けて、よろけている時間 (秒)。</summary>
+        public const float StaggerTime = 0.35f;
         // 人数が多いと、毎フレーム全員を見比べるのは重い。まわりを見回すのは、この間隔 (秒) ごとにする
         private const float LookInterval = 0.15f;
 

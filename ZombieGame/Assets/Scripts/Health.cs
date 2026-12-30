@@ -18,7 +18,11 @@ namespace ZombieGame
         [SerializeField] private Team team;
         [SerializeField] private int maxHealth = 100;
 
+        // 当たったと先に見せた攻撃を、部屋の主が認めるのを待つ時間 (秒)
+        private const float ForeseenTime = 1.5f;
+
         private int health;
+        private int foreseen; // 当たったと先に見せたが、部屋の主からまだ知らされていない回数
 
         /// <summary>今シーンにいる全員。倒れた体も含む。</summary>
         public static IReadOnlyList<Health> All => all;
@@ -28,7 +32,12 @@ namespace ZombieGame
         /// <summary>残りの体力の割合 (0〜1)。</summary>
         public float Ratio => (float)health / maxHealth;
 
+        public int Amount => health;
+
         public bool IsDead => health <= 0;
+
+        /// <summary>これまでに攻撃を受けた回数。</summary>
+        public int Hits { get; private set; }
 
         /// <summary>最後に攻撃を受けた時刻。まだ受けていなければマイナスの無限大。</summary>
         public float LastHitTime { get; private set; } = float.NegativeInfinity;
@@ -54,10 +63,42 @@ namespace ZombieGame
             all.Remove(this);
         }
 
+        /// <summary>攻撃が当たった。オンラインの試合では、当たったかどうかを決めるのがこの端末でなければ、何も起きない。</summary>
         public void TakeDamage(int damage, Health attacker)
         {
             if (IsDead) return;
+            if (OnlineMatch.Current == null || OnlineMatch.Current.Judge(this, damage, attacker)) Hurt(damage, attacker);
+        }
+
+        public void Hurt(int damage, Health attacker)
+        {
+            if (IsDead) return;
             health = Mathf.Max(health - damage, 0);
+            Hits++;
+            NoticeHit(attacker);
+        }
+
+        /// <summary>部屋の主が決めるのを待たずに、当たったことを先に見せる。倒れるのは、決まってからにする。</summary>
+        public void Foresee(int damage, Health attacker)
+        {
+            health = Mathf.Max(health - damage, 1);
+            foreseen++;
+            NoticeHit(attacker);
+        }
+
+        /// <summary>部屋の主が決めた体力にする。hitsはこれまでに攻撃を受けた回数で、255の次は0に戻る。</summary>
+        public void Follow(int amount, int hits, Health attacker)
+        {
+            int fresh = (hits - Hits) & 255;
+            Hits = hits;
+            int known = Mathf.Min(fresh, foreseen);
+            foreseen = Time.time - LastHitTime > ForeseenTime ? 0 : foreseen - known;
+            if (fresh > known) NoticeHit(attacker);
+            health = foreseen > 0 && amount > 0 ? Mathf.Min(health, amount) : amount;
+        }
+
+        private void NoticeHit(Health attacker)
+        {
             LastHitTime = Time.time;
             LastAttacker = attacker;
         }

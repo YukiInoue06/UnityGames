@@ -6,11 +6,11 @@ namespace ZombieGame
     /// 試合の前の画面。町に立つプレイヤーのゾンビに寄って映し、その横にロゴとメニューを出す。
     /// ロビーでキャラクターを選ぶと、映っているゾンビがすぐに変わる。
     /// 起動して最初の1度だけはタイトルから始まり、画面に触れるとロビーになる。試合が終わると、ロビーに戻ってくる。
-    /// START GAMEを選ぶとカメラが引き、そのまま試合が始まる。
+    /// SINGLE PLAYERを選ぶとカメラが引き、そのまま試合が始まる。MULTIPLAYERを選ぶと、オンラインで集まるページになる。
     /// </summary>
     public class LobbyScreen : MonoBehaviour
     {
-        private enum Page { Title, Lobby, Options }
+        private enum Page { Title, Lobby, Options, Online }
 
         private const float FadeInTime = 0.8f;
         // ページが切り替わる時間。この間は押せないので、続けてタップしても、次のページのボタンを押してしまわない
@@ -22,9 +22,8 @@ namespace ZombieGame
         private const float SoundDelay = 0.25f;
         // カメラの正面から、ロゴの側へ少しだけ振り向かせる角度 (度)
         private const float PlayerTurn = 15f;
-        // メニューの幅。画面の短い辺の何%か
-        private const float MenuWidth = 62f;
-        private const float LogoWidth = 44f;
+        // ロビーでのロゴの幅。画面の短い辺の何%か
+        private const float LogoWidth = 38f;
 
         // ロゴの血の赤に合わせる。色は明るさに比例した値で扱われるので、見た目よりずっと小さい値にする
         private static readonly Color StartColor = new Color(0.36f, 0.008f, 0.005f);
@@ -42,11 +41,13 @@ namespace ZombieGame
         private Texture2D shade;
         private LobbyPicker character;
         private LobbyButton start;
+        private LobbyButton multiplayer;
         private LobbyButton options;
         private LobbyGauge volume;
         private LobbyButton back;
         private LobbyMenu lobbyMenu;
         private LobbyMenu optionsMenu;
+        private OnlineLobby online;
 
         private Page page;
         private float openTime;
@@ -56,16 +57,14 @@ namespace ZombieGame
         private bool pressed;
         private bool sounded;
 
-        // 画面の短い辺を基準にすると、どの画面でも同じ大きさに見える
-        private static float Unit => Mathf.Min(Screen.width, Screen.height) * 0.01f;
-
-        // ノッチを避けた、左の端
-        private static float Left => Mathf.Max(Screen.safeArea.xMin, Unit * 5f);
+        private static float Unit => LobbyLayout.Unit;
+        private static float Left => LobbyLayout.Left;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Forget()
         {
             isTitleSeen = false;
+            Room.Forget();
         }
 
         private void Awake()
@@ -80,17 +79,19 @@ namespace ZombieGame
             ComeClose(1f);
             shade = GuiShape.Create(128, Shade, 1f);
 
-            const float startAspect = MenuWidth / 13f;
-            const float plainAspect = MenuWidth / 11f;
-            Texture2D startSlab = GuiShape.Create(620, 130, (x, y) => LobbyButton.SlabShape(x, y, startAspect), 0.03f);
-            Texture2D plainSlab = GuiShape.Create(620, 110, (x, y) => LobbyButton.SlabShape(x, y, plainAspect), 0.03f);
-            character = new LobbyPicker(hero.Roster, plainSlab, () => hero.Index, SetCharacter);
-            start = new LobbyButton("START GAME", StartColor, startSlab, () => beginTime = Time.time);
-            options = new LobbyButton("OPTIONS", LobbyItem.Stone, plainSlab, () => Show(Page.Options));
+            const float aspect = LobbyLayout.Width / 11f;
+            Texture2D slab = GuiShape.Create(620, 110, (x, y) => LobbyButton.SlabShape(x, y, aspect), 0.03f);
+            character = new LobbyPicker(hero.Roster, slab, () => hero.Index, SetCharacter);
+            start = new LobbyButton("SINGLE PLAYER", StartColor, slab, () => beginTime = Time.time);
+            multiplayer = new LobbyButton("MULTIPLAYER", StartColor, slab, () => online.Open());
+            options = new LobbyButton("OPTIONS", LobbyItem.Stone, slab, () => Show(Page.Options));
             volume = new LobbyGauge("SOUND", GameOptions.MaxVolume, () => GameOptions.Volume, SetVolume);
-            back = new LobbyButton("BACK", LobbyItem.Stone, plainSlab, () => Show(Page.Lobby));
-            lobbyMenu = new LobbyMenu(character, start, options);
+            back = new LobbyButton("BACK", LobbyItem.Stone, slab, () => Show(Page.Lobby));
+            lobbyMenu = new LobbyMenu(character, start, multiplayer, options);
             optionsMenu = new LobbyMenu(null, volume, back);
+            online = new OnlineLobby(character, slab, StartColor,
+                () => Turn(Page.Online), () => Show(Page.Lobby),
+                room => MatchPlan.Make(room.Members, player.GetComponent<Health>()), BeginOnline);
         }
 
         private void Start()
@@ -99,7 +100,9 @@ namespace ZombieGame
             player.transform.rotation = Quaternion.Euler(0f, view.transform.eulerAngles.y + 180f + PlayerTurn, 0f);
             if (!isTitleSeen) return;
             lobbyTime = float.NegativeInfinity;
-            Show(Page.Lobby);
+            // オンラインの試合から戻ってきたか、部屋がなくなったときは、オンラインのページから始める
+            if (Room.Current != null || Room.Notice != "") online.Open();
+            else Show(Page.Lobby);
         }
 
         private void Update()
@@ -139,21 +142,36 @@ namespace ZombieGame
         {
             Arrange();
             if (page == Page.Lobby) lobbyMenu.Update();
+            else if (page == Page.Online) online.Update();
             else if (GameInput.Cancel) Show(Page.Lobby);
             else optionsMenu.Update();
         }
 
         private void Show(Page next)
         {
+            Turn(next);
+            (page == Page.Lobby ? lobbyMenu : optionsMenu).Open();
+        }
+
+        private void Turn(Page next)
+        {
             page = next;
             pageTime = Time.time;
-            (page == Page.Lobby ? lobbyMenu : optionsMenu).Open();
+        }
+
+        // 部屋の全員で決めた場所に移り、そこから始める
+        private void BeginOnline(MatchPlan plan)
+        {
+            OnlineMatch.Begin(Room.Current, plan, player.GetComponent<Health>());
+            view.Watch(player.transform);
+            openTime = beginTime = Time.time; // 場所が急に変わるのを、暗くして隠す
         }
 
         private void SetCharacter(int index)
         {
             GameOptions.Character = index;
             hero.Become(index, 0);
+            Room.Current?.Choose(index);
             SoundPlayer.Play(SoundKind.ZombieHurt, 1f, hero.Character.VoicePitch);
         }
 
@@ -173,7 +191,13 @@ namespace ZombieGame
 
         private void SetPlaying(bool playing)
         {
-            foreach (Npc npc in npcs) npc.enabled = playing;
+            foreach (Npc npc in npcs)
+            {
+                // オンラインの試合で、ほかの端末が動かしている者は、自分では動き出さない
+                OnlineBody body = npc.GetComponent<OnlineBody>();
+                npc.enabled = playing && (body == null || !body.IsRemote);
+            }
+
             player.enabled = playing;
             hud.enabled = playing;
         }
@@ -181,18 +205,19 @@ namespace ZombieGame
         // 画面の大きさが変わってもよいように、毎回並べ直す
         private void Arrange()
         {
-            character.Place = PlaceAt(28f, 11f);
-            start.Place = PlaceAt(63f, 13f);
-            options.Place = PlaceAt(81f, 11f);
-            volume.Place = PlaceAt(61f, 9f);
-            back.Place = PlaceAt(78f, 11f);
-        }
+            if (page == Page.Online)
+            {
+                online.Arrange();
+                return;
+            }
 
-        // 画面の左に、上からtop%の高さに置く。縦に長い画面では、上下のまん中に寄せる
-        private static Rect PlaceAt(float top, float height)
-        {
-            float margin = (Screen.height - Unit * 100f) * 0.5f;
-            return new Rect(Left, margin + Unit * top, Unit * MenuWidth, Unit * height);
+            character.ShowsStats = true;
+            character.Place = LobbyLayout.PlaceAt(24f, 10.5f);
+            start.Place = LobbyLayout.PlaceAt(56f, 11f);
+            multiplayer.Place = LobbyLayout.PlaceAt(69.5f, 11f);
+            options.Place = LobbyLayout.PlaceAt(82.5f, 10f);
+            volume.Place = LobbyLayout.PlaceAt(61f, 9f);
+            back.Place = LobbyLayout.PlaceAt(78f, 11f);
         }
 
         private void OnGUI()
@@ -206,7 +231,7 @@ namespace ZombieGame
 
             float moved = Mathf.SmoothStep(0f, 1f, (Time.time - lobbyTime) / PageTime);
             Rect large = TitlePlace();
-            Rect small = PlaceAt(4f, LogoWidth * logo.height / logo.width);
+            Rect small = LobbyLayout.PlaceAt(3f, LogoWidth * logo.height / logo.width);
             small.width = Unit * LogoWidth;
             GUI.color = new Color(1f, 1f, 1f, visible);
             GUI.DrawTexture(Mix(large, small, moved), logo);
@@ -253,7 +278,15 @@ namespace ZombieGame
                 return;
             }
 
-            GuiText.Draw("OPTIONS", PlaceAt(42.5f, 8f), TextAnchor.MiddleLeft, Unit * 6f, new Color(0.9f, 0.2f, 0.15f, alpha));
+            if (page == Page.Online)
+            {
+                online.Draw(Unit, alpha);
+                return;
+            }
+
+            Color heading = LobbyLayout.Heading;
+            heading.a = alpha;
+            GuiText.Draw("OPTIONS", LobbyLayout.PlaceAt(42.5f, 8f), TextAnchor.MiddleLeft, Unit * 6f, heading);
             optionsMenu.Draw(Unit, alpha);
         }
 

@@ -98,6 +98,18 @@ namespace ZombieGame
             attack = GetComponent<MeleeAttack>();
         }
 
+        /// <summary>ほかの者の攻撃と、同じ速さと届く距離にする。</summary>
+        public void LearnFrom(SpitAttack other)
+        {
+            range = other.range;
+            windup = other.windup;
+            recovery = other.recovery;
+            speed = other.speed;
+            lead = other.lead;
+            power = other.power;
+            cooldown = other.cooldown;
+        }
+
         /// <summary>吐き始める。targetがnullなら、directionの方へ吐く。</summary>
         public void Begin(Health target, Vector3 direction)
         {

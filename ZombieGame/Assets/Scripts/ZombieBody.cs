@@ -21,6 +21,9 @@ namespace ZombieGame
         /// <summary>今のキャラクターが、一覧の何番目か。</summary>
         public int Index { get; private set; }
 
+        /// <summary>今の服が、そのキャラクターの色違いの何番目か。0は、遊ぶ人の色。</summary>
+        public int Outfit { get; private set; }
+
         public ZombieCharacter Character => roster[Index];
 
         private void Awake()
@@ -44,6 +47,7 @@ namespace ZombieGame
         public void Become(int index, int outfit)
         {
             Index = index;
+            Outfit = outfit;
             model.sharedMesh = Character.Mesh;
             model.sharedMaterial = Character.Outfits[outfit];
             GetComponent<Health>().SetMax(Character.Health);

@@ -62,6 +62,27 @@ namespace ZombieGame
         /// <summary>メニューで1つ前に戻る。Escを押した瞬間だけtrue。</summary>
         public static bool Cancel => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 
+        /// <summary>入れた文字を1つ消す。Backspaceを押した瞬間だけtrue。</summary>
+        public static bool Erase => Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame;
+
+        /// <summary>lettersの中の何番目の文字が、キーボードで今押されたか。どれも押されていなければ-1。</summary>
+        public static int TypedLetter(string letters)
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null) return -1;
+            for (int i = 0; i < letters.Length; i++)
+            {
+                char letter = letters[i];
+                bool typed = char.IsDigit(letter)
+                    ? keyboard[Key.Digit1 + (letter - '1')].wasPressedThisFrame
+                        || keyboard[Key.Numpad0 + (letter - '0')].wasPressedThisFrame
+                    : keyboard[Key.A + (letter - 'A')].wasPressedThisFrame;
+                if (typed) return i;
+            }
+
+            return -1;
+        }
+
         /// <summary>メニューで上下を選ぶ。下のキーを押した瞬間だけ1、上なら-1。</summary>
         public static int StepDown
         {

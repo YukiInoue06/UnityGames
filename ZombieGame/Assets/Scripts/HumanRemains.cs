@@ -86,6 +86,12 @@ namespace ZombieGame
             model.SetPropertyBlock(tint);
         }
 
+        /// <summary>ほかの端末で吸い取られた分に合わせる。もう進んでいれば、戻さない。</summary>
+        public void Follow(float drained)
+        {
+            if (drained > Drained) Drain(drained - Drained);
+        }
+
         public void Vanish()
         {
             gameObject.SetActive(false);

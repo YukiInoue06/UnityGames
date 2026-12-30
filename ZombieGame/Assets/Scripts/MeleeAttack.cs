@@ -62,6 +62,14 @@ namespace ZombieGame
             self = GetComponent<Health>();
         }
 
+        /// <summary>ほかの者の攻撃と、同じ速さと届く距離にする。</summary>
+        public void LearnFrom(MeleeAttack other)
+        {
+            range = other.range;
+            windup = other.windup;
+            duration = other.duration;
+        }
+
         public void SetDamage(int amount)
         {
             damage = amount;
