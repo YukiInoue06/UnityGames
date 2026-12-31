@@ -1,6 +1,6 @@
-# 見た目と効果音の作り方
+# 見た目と音の作り方
 
-`Assets` の `Animations`、`Sounds`、`Models`、`Textures`、`Materials`、`Main.unity`、`Human.prefab`、`StrongHuman.prefab`、`Gunner.prefab`、`Zombie.prefab`、`ZombieCharacters.asset` は、ここにあるスクリプトで作っている。Unityはこのフォルダを読まないので、ゲームを動かすだけなら必要ない。
+`Assets` の `Animations`、`Sounds`、`Music`、`Models`、`Textures`、`Materials`、`Main.unity`、`Human.prefab`、`StrongHuman.prefab`、`Gunner.prefab`、`Zombie.prefab`、`ZombieCharacters.asset` は、ここにあるスクリプトで作っている。Unityはこのフォルダを読まないので、ゲームを動かすだけなら必要ない。
 
 ## 作り直す
 
@@ -10,10 +10,11 @@ python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
 ./build.sh town unity # 配置だけ変えたとき
 ./build.sh motion unity # 動きだけ変えたとき
 ./build.sh sound unity # 効果音だけ変えたとき
+./build.sh music unity # ロビーの曲だけ変えたとき
 ./build.sh title unity # タイトルのロゴだけ変えたとき
 ```
 
-Blenderは `bpy` としてPythonに入るので、別にインストールしなくてよい。効果音を作るには `ffmpeg` も必要。途中のファイルは `work/` にできる (Gitには入れない)。
+Blenderは `bpy` としてPythonに入るので、別にインストールしなくてよい。効果音と曲を作るには `ffmpeg` も必要。途中のファイルは `work/` にできる (Gitには入れない)。
 
 **`unity.py` は `Main.unity` と、`Human.prefab`、`StrongHuman.prefab`、`Gunner.prefab`、`Zombie.prefab`、`ZombieCharacters.asset`、`Animations` の中身を丸ごと書き直す。** Unityエディタで変えた内容は消えるので、エディタで手を入れたあとは実行しないこと。
 
@@ -39,6 +40,7 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 | `town.py` | 町を1つに組み立て、空の光と照り返しを焼き付ける |
 | `minimap.py` | 右上に出す地図の絵を、`layout.py` の配置から描く。画面と向きがそろうように、45度回してある |
 | `sounds.py` | 効果音。録音された素材を切り出して重ね、ない音は計算で作る。**どの音をどれだけの大きさで鳴らすか**もここで決める |
+| `music.py` | ロビーの曲の楽譜と、録音された楽器の並べ方、響き。`music.sha256` は、使う録音の一覧 |
 | `title.py` | タイトル画面と、ページの読み込み中に出すロゴ「Zombest」。書体は [Anton](https://github.com/googlefonts/AntonFont) (SIL Open Font License 1.1) |
 | `unity.py` | Unityのファイルに書き出す。人間とゾンビの強さ、レベルの上がり方もここで決める。5人の名前と強さは `CHARACTERS`、ガスの予定は `GAS` |
 
@@ -99,6 +101,17 @@ BVH形式に変換されたもの (github.com/una-dinosauria/cmu-mocap) を使�
 | [zer0_sol](https://opengameart.org/content/shotgun-reload-sound-effects)、[SpringySpringo](https://opengameart.org/content/gun-reload-sounds) | Shotgun Reload Sound effects、Gun reload sounds | 銃を構える音、次の弾を込める音 |
 | [JaggedStone](https://opengameart.org/content/magic-spell-sfx) | Magic Spell SFX | レベルアップ |
 | [GentlemanWalrus](https://freesound.org/s/180005/)、[thatkellytrna](https://freesound.org/s/425782/) | Freesoundの息をのむ声 | 人間のうめき声と悲鳴 (高さを変えて、男と女の声にした) |
+
+## ロビーの曲を変えるとき
+
+`music.py` の楽譜を書き換えて、`./build.sh music unity` を実行する。72拍/分、ニ短調の16小節で、前半は古いピアノと低い弦だけ、後半で弦が加わる。
+
+- ファイルには、16小節 (53.3秒) と、そのあとに残る響きが入る。ゲームでは、響きに重ねて次の回を始めるので、つなぎ目がない (`Assets/Scripts/LobbyMusic.cs`)。ブラウザ用の圧縮では曲の前後に短い無音が入るので、ふつうの繰り返し再生では途切れてしまう。
+- 大きさは `LOUD` で決める。測り方は効果音の `LOUD` と同じ。
+- 使う録音を増やすときは、ファイル名とSHA-256を `music.sha256` に足す。`build.sh` は、この一覧の録音を取ってくる。
+- 続けて聞いて確かめるには、`python music.py work/vsco 曲.ogg 試聴.mp3` のように、3つ目の名前を付ける。2回繰り返した曲が書き出される。
+
+楽器の音は、CC0の録音集 [VSCO 2: Community Edition](https://github.com/sgossner/VSCO-2-CE) (Versilian Studios。Sam Gossner、Simon Dalzellほか) から使った。曲はこのゲームのために作ったもの。
 
 ## 家の壁
 

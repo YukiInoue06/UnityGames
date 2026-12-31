@@ -5,7 +5,7 @@ import numpy as np
 import json, zlib
 import layout as L, geo, anims
 from rig import NAMES, PARENT as PAR, J, BAT, GUN
-import evolve, weapon, minimap, sounds, wave
+import evolve, weapon, minimap, music, sounds, wave
 from PIL import Image
 A = Path(sys.argv[1]); REPO = str(Path(__file__).resolve().parents[2])
 guid = lambda k: hashlib.md5(('unitygames/ZombieGame/'+k).encode()).hexdigest()
@@ -220,6 +220,7 @@ anims.write(w, meta, guid)
 # ---- 効果音 ----
 meta('Sounds', 'DefaultImporter', folder=True); KINDS = [k.strip() for k in re.search(r'enum SoundKind\s*\{(.*?)\}', (A/'Scripts/SoundPlayer.cs').read_text(encoding='utf-8'), re.S)[1].split(',')]; assert set(KINDS) == set(sounds.LOUD); kind = KINDS.index
 for p in (A/'Sounds').glob('*.wav'): w(f'Sounds/{p.name}.meta', f'fileFormatVersion: 2\nguid: {guid(p.name)}\nAudioImporter:\n  externalObjects: {{}}\n  serializedVersion: 8\n  defaultSettings:\n    serializedVersion: 2\n    loadType: 0\n    sampleRateSetting: 0\n    sampleRateOverride: 44100\n    compressionFormat: 1\n    quality: 1\n    conversionMode: 0\n    preloadAudioData: 1\n  platformSettingOverrides: {{}}\n  forceToMono: 0\n  normalize: 1\n  loadInBackground: 0\n  ambisonic: 0\n  3D: 1\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n')
+meta('Music', 'DefaultImporter', folder=True); w('Music/Lobby.ogg.meta', (A/'Sounds/Begin.wav.meta').read_text().replace(guid('Begin.wav'), guid('Lobby.ogg')).replace('preloadAudioData: 1', 'preloadAudioData: 0').replace('normalize: 1', 'normalize: 0').replace('loadInBackground: 0', 'loadInBackground: 1').replace('3D: 1', '3D: 0'))       # 曲は、試合の間はメモリに置かない
 def recording(p):
     with wave.open(str(p)) as r: return np.frombuffer(r.readframes(r.getnframes()), '<i2')/32767
 def sound(k):
@@ -330,7 +331,7 @@ for h in L.SHELTERS:
 out += [gobj(gi, 'Shelters', [ti]), trans(ti, gi, (0,0,0), (0,0,0), ks, 0)]
 gi, ti, k = new(), new(), new(); crowds.append(ti); out += [gobj(gi, 'Walk Places', [ti, k]), trans(ti, gi, (0,0,0), (0,0,0), [], 0), mono(k, gi, guid('WalkPlaces.cs'), fields(places=v3s((x, 0, z) for x, z in L.WALKS)))]
 pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, CHARACTERS[0][1], CHARACTERS[0][1]+'1', 'Zombie'), fighter(pl, 100010, 'Zombie', HP, dict(range=1.5, windup=.2, duration=.6, damage=DAMAGE), style=0, leap=dict(range=4.5, freeDistance=3, crouch=.2, flight=.4, recovery=.35, power=LEAP_POWER, cooldown=4, homing=1), spit=dict(range=8.5, windup=.22, recovery=.3, speed=12, lead=1, power=SPIT_POWER, cooldown=5), chosen=True), player_extra(pl, 100010), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
-opening, pace, gas = new(), new(), new(); out += [mono(opening, 200010, guid('LobbyScreen.cs'), fields(player=r1(100013), view=r1(100014), hud=r1(200012), pace=r1(pace), gas=r1(gas), logo=tref('Title'))), mono(pace, 200010, guid('MatchPace.cs'), fields(length=sum(s[0]+s[1] for s in GAS), slack=4, lastFew=3)), mono(gas, 200010, guid('GasZone.cs'), fields(startRadius=115, townSize=L.HALF, stages=''.join('\n  - wait: %g\n    shrink: %g\n    radius: %g\n    damage: %g' % s for s in GAS), material=mat('Gas')))]
+opening, pace, gas, tune = new(), new(), new(), new(); out += [mono(opening, 200010, guid('LobbyScreen.cs'), fields(player=r1(100013), view=r1(100014), hud=r1(200012), pace=r1(pace), gas=r1(gas), music=r1(tune), logo=tref('Title'))), mono(tune, 200010, guid('LobbyMusic.cs'), fields(clip=f"{{fileID: 8300000, guid: {guid('Lobby.ogg')}, type: 3}}", loopTime='%g' % music.LOOP)), mono(pace, 200010, guid('MatchPace.cs'), fields(length=sum(s[0]+s[1] for s in GAS), slack=4, lastFew=3)), mono(gas, 200010, guid('GasZone.cs'), fields(startRadius=115, townSize=L.HALF, stages=''.join('\n  - wait: %g\n    shrink: %g\n    radius: %g\n    damage: %g' % s for s in GAS), material=mat('Gas')))]
 ears = new(); out.append(mono(ears, 100001, guid('SoundPlayer.cs'), fields(listener=r1(100011), sounds='\n'+''.join(map(sound, KINDS)).rstrip('\n'), hardGrounds=areas('Road','Sidewalk','Parking',*(n for n, (_, mt) in L.MESH.items() if mt == 'StoreFloor')), woodFloors=areas(*(n for n, (_, mt) in L.MESH.items() if mt == 'WoodFloor')))))
 def fix(c, i, s, b):
     def one(a, r): nonlocal b; k = re.subn(a, r, b, flags=re.M); assert k[1] == 1, (i, a, k[1]); b = k[0]
@@ -343,7 +344,7 @@ def fix(c, i, s, b):
     if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}\n  map: {tref("MiniMap")}\n  mapSize: {minimap.SIZE}\n  gasMap: {mat("GasMap")}')
     if i == '100001': one(r'(  - component: \{fileID: 100004\}\n)', rf'\g<1>  - component: {r1(ears)}\n')
     if i == '100014': b = re.sub(r'  close\w+: .*\n', '', b); one(r'(  zoomTime: .*\n)', r'\g<1>  closeZoom: 1.4\n  closePitch: 17\n  closeSide: 0.45\n')
-    if i == '200010': one(r'(  - component: \{fileID: 200012\}\n)', rf'\g<1>  - component: {r1(opening)}\n  - component: {r1(pace)}\n  - component: {r1(gas)}\n')
+    if i == '200010': one(r'(  - component: \{fileID: 200012\}\n)', rf'\g<1>  - component: {r1(opening)}\n  - component: {r1(pace)}\n  - component: {r1(gas)}\n  - component: {r1(tune)}\n')
     if i == '100003': one(r'm_BackGroundColor: .*', 'm_BackGroundColor: {r: 0.09, g: 0.11, b: 0.07, a: 1}')
     if i == '100007': one(r'm_LocalRotation: .*', 'm_LocalRotation: '+quat(40,-28,0)); one(r'm_LocalEulerAnglesHint: .*', 'm_LocalEulerAnglesHint: {x: 40, y: -28, z: 0}')
     if i == '100008': one(r'^  m_Color: .*', '  m_Color: {r: 1, g: 0.94, b: 0.855, a: 1}'); one(r'^  m_Intensity: .*', '  m_Intensity: 1.15'); one(r'm_UseColorTemperature: .*', 'm_UseColorTemperature: 0')

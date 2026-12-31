@@ -75,6 +75,14 @@
         }
       };
       for (const type of ["touchend", "click", "keydown"]) window.addEventListener(type, start, true);
+
+      // ほかのタブやアプリを見ている間は、曲だけが鳴り続けないように止める
+      const stop = () => {
+        for (const context of contexts) {
+          if (context.state === "running") context.suspend().catch(() => {});
+        }
+      };
+      document.addEventListener("visibilitychange", () => document.hidden ? stop() : start());
     }
 
     // スマホでは、いつも横画面で遊ぶ。iPhoneのSafariには画面の向きを固定する機能がないので、

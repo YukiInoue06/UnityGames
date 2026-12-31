@@ -35,6 +35,7 @@ namespace ZombieGame
         [SerializeField] private GameHud hud;
         [SerializeField] private MatchPace pace;
         [SerializeField] private GasZone gas;
+        [SerializeField] private LobbyMusic music;
         [SerializeField] private Texture2D logo;
 
         private Npc[] npcs;
@@ -84,7 +85,7 @@ namespace ZombieGame
             const float aspect = LobbyLayout.Width / 11f;
             Texture2D slab = GuiShape.Create(620, 110, (x, y) => LobbyButton.SlabShape(x, y, aspect), 0.03f);
             character = new LobbyPicker(hero.Roster, slab, () => hero.Index, SetCharacter);
-            start = new LobbyButton("SINGLE PLAYER", StartColor, slab, () => beginTime = Time.time);
+            start = new LobbyButton("SINGLE PLAYER", StartColor, slab, Begin);
             multiplayer = new LobbyButton("MULTIPLAYER", StartColor, slab, () => online.Open());
             options = new LobbyButton("OPTIONS", LobbyItem.Stone, slab, () => Show(Page.Options));
             volume = new LobbyGauge("SOUND", GameOptions.MaxVolume, () => GameOptions.Volume, SetVolume);
@@ -101,6 +102,7 @@ namespace ZombieGame
             openTime = Time.time;
             player.transform.rotation = Quaternion.Euler(0f, view.transform.eulerAngles.y + 180f + PlayerTurn, 0f);
             if (!isTitleSeen) return;
+            music.Play(0f);
             lobbyTime = float.NegativeInfinity;
             // オンラインの試合から戻ってきたか、部屋がなくなったときは、オンラインのページから始める
             if (Room.Current != null || Room.Notice != "") online.Open();
@@ -137,6 +139,7 @@ namespace ZombieGame
             if (!pressed || (TouchControls.Touched && !TouchControls.Lifted)) return;
             isTitleSeen = true;
             lobbyTime = Time.time;
+            music.Play(SoundDelay);
             Show(Page.Lobby);
         }
 
@@ -166,7 +169,14 @@ namespace ZombieGame
         {
             OnlineMatch.Begin(Room.Current, plan, player.GetComponent<Health>());
             view.Watch(player.transform);
-            openTime = beginTime = Time.time; // 場所が急に変わるのを、暗くして隠す
+            openTime = Time.time; // 場所が急に変わるのを、暗くして隠す
+            Begin();
+        }
+
+        private void Begin()
+        {
+            beginTime = Time.time;
+            music.Stop();
         }
 
         private void SetCharacter(int index)

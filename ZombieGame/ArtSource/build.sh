@@ -1,11 +1,11 @@
 #!/bin/bash
 # 町と人物の見た目と効果音を最初から作り直し、../Assets に書き出す。4コアのPCで30分ほどかかる。
 #   準備: python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
-#   使い方: ./build.sh [people|motion|props|town|sound|title|unity ...]   (何も書かなければ全部)
+#   使い方: ./build.sh [people|motion|props|town|sound|music|title|unity ...]   (何も書かなければ全部)
 set -e
 cd "$(dirname "$0")"; mkdir -p work; cd work
 py() { "${PYTHON:-../venv/bin/python}" -W ignore "../$1.py" "${@:2}"; }
-steps=("$@"); [ $# = 0 ] && steps=(people motion props town sound title unity)
+steps=("$@"); [ $# = 0 ] && steps=(people motion props town sound music title unity)
 for step in "${steps[@]}"; do case $step in
   people)  # 人物: 距離関数で彫る → Blenderで軽くして、色と凹凸を焼き付ける
     people=(man woman zombie_fire zombie_police zombie_office zombie_a zombiew_b)
@@ -25,6 +25,10 @@ for step in "${steps[@]}"; do case $step in
   sound)   # 効果音: CC0の録音集を取ってきて、切り出して重ねる
     [ -d sfx ] || { curl -sSfo sfx.tgz https://registry.npmjs.org/game-sound-effects/-/game-sound-effects-0.2.6.tgz; echo "92ac6b3f6a5920d030edf433f6a0f6b46afc01260b56679ff591ac66a5e46020  sfx.tgz" | sha256sum -c --quiet; mkdir sfx; tar xzf sfx.tgz -C sfx; }
     py sounds sfx/package/public/sounds ../../Assets/Sounds ;;
+  music)   # ロビーの曲: CC0の楽器の録音を取ってきて、楽譜のとおりに並べる
+    cut -c67- ../music.sha256 | while read -r f; do [ -f "vsco/$f" ] || printf 'url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/%s"\noutput = "vsco/%s"\n' "$(sed 's/ /%20/g; s/#/%23/g' <<< "$f")" "$f"; done > vsco.txt
+    [ ! -s vsco.txt ] || curl -sSfZ --parallel-max 6 --create-dirs -K vsco.txt; (cd vsco; sha256sum -c --quiet ../../music.sha256)
+    py music vsco ../../Assets/Music/Lobby.ogg ;;
   title)   # タイトルのロゴ: 自由に使える書体の文字に、欠け、爪あと、血を付ける
     [ -f Anton.ttf ] || curl -sSfo Anton.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf; echo "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab  Anton.ttf" | sha256sum -c --quiet
     py title Anton.ttf Title.png ;;
