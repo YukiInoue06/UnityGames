@@ -63,7 +63,7 @@ namespace ZombieGame
             if (hours >= 3.5) return "asia-south1";
             if (hours >= -1.5) return "europe-west4";
             if (hours >= -3.5) return "southamerica-east1";
-            return hours >= -6.5 ? "us-east4" : "us-west2";
+            return hours >= -6.5 ? "us-east1" : "us-west1";
         }
 
         public string Explain(Exception error)

@@ -189,7 +189,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 1
-  maxHealth: 170
+  maxHealth: 204
 --- !u!114 &277393364572043156
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -205,7 +205,7 @@ MonoBehaviour:
   range: 1.2
   windup: 0.4
   duration: 0.9
-  damage: 3
+  damage: 5
 --- !u!114 &116941179147889435
 MonoBehaviour:
   m_ObjectHideFlags: 0

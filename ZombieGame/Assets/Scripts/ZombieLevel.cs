@@ -4,11 +4,14 @@ namespace ZombieGame
 {
     /// <summary>
     /// ゾンビの経験値とレベル。レベルが上がると、最大体力、攻撃力、速さが上がる。
-    /// プレイヤーもほかのゾンビも、同じように強くなる。
+    /// 最大レベルになると、それ以上は強くならない。プレイヤーもほかのゾンビも、同じように強くなる。
     /// </summary>
     [RequireComponent(typeof(Health), typeof(MeleeAttack))]
     public class ZombieLevel : MonoBehaviour
     {
+        [Tooltip("これより上のレベルにはならない")]
+        [SerializeField] private int maxLevel = 6;
+
         [Header("必要な経験値")]
         [Tooltip("レベル2になるのに必要な量")]
         [SerializeField] private int firstGoal = 10;
@@ -23,6 +26,8 @@ namespace ZombieGame
 
         public int Level { get; private set; } = 1;
 
+        public bool IsMax => Level >= maxLevel;
+
         /// <summary>今のレベルになってからたまった経験値。</summary>
         public int Experience { get; private set; }
 
@@ -31,6 +36,9 @@ namespace ZombieGame
 
         /// <summary>次のレベルに必要な経験値。</summary>
         public int Goal => firstGoal + goalStep * (Level - 1);
+
+        /// <summary>次のレベルまでに、どれだけたまったか (0〜1)。最大レベルなら1。</summary>
+        public float Progress => IsMax ? 1f : (float)Experience / Goal;
 
         /// <summary>最後にもらった経験値と、その時刻。</summary>
         public int LastGain { get; private set; }
@@ -61,7 +69,7 @@ namespace ZombieGame
             LastGainTime = Time.time;
 
             bool leveledUp = false;
-            while (Experience >= Goal)
+            while (!IsMax && Experience >= Goal)
             {
                 Experience -= Goal;
                 LevelUp();

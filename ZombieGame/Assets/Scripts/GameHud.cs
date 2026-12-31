@@ -227,11 +227,14 @@ namespace ZombieGame
             float top = Screen.height - safe.yMax + Unit * 4f;
             DrawBar(new Rect(left, top, Unit * 45f, Unit * 4f), Unit * 0.6f, player.Ratio, new Color(0.8f, 0.15f, 0.12f));
             DrawBar(new Rect(left, top + Unit * 5.2f, Unit * 45f, Unit * 1.6f), Unit * 0.6f,
-                (float)level.Experience / level.Goal, LifeColor);
+                level.Progress, LifeColor);
 
             // WebGLでは標準のフォントに日本語が入っていないため、英語で表示する
-            Rect beside = new Rect(left + Unit * 47.5f, top, Unit * 20f, Unit * 6.8f);
+            Rect beside = new Rect(left + Unit * 47.5f, top, Unit * 20f, level.IsMax ? Unit * 4f : Unit * 6.8f);
             GuiText.Draw($"LV {level.Level}", beside, TextAnchor.MiddleLeft, Unit * 5f, LifeColor);
+            // 最大レベルなら、いっぱいになった経験値のバーの横に、そう書く
+            Rect below = new Rect(beside.x, top + Unit * 4.6f, beside.width, Unit * 2.8f);
+            if (level.IsMax) GuiText.Draw("MAX", below, TextAnchor.MiddleLeft, Unit * 2.6f, LifeColor);
             DrawRivalCount(new Vector2(left, top + Unit * 12f));
         }
 
@@ -383,6 +386,8 @@ namespace ZombieGame
         // 吸い取れる体の上に、緑の丸を出す。吸い取っている間は、進み具合のバーに変わる
         private void DrawRemains()
         {
+            if (absorber.IsFull) return; // もう吸い取れない
+
             HumanRemains nearest = null;
             float nearestDistance = HintDistance;
             for (int i = 0; i < HumanRemains.All.Count; i++)

@@ -24,8 +24,6 @@ namespace ZombieGame
         [SerializeField] private int attack = 34;
         [Tooltip("歩きと走りの速さ (%)")]
         [SerializeField] private int speed = 100;
-        [Tooltip("しばらく攻撃を受けていないときに、1秒に戻る体力")]
-        [SerializeField] private int recovery = 5;
 
         public string Name => name;
         public bool IsWoman => isWoman;
@@ -33,7 +31,6 @@ namespace ZombieGame
         public int Health => health;
         public int Attack => attack;
         public int Speed => speed;
-        public int Recovery => recovery;
 
         /// <summary>進化の段階ごとの体。0は、進化する前。</summary>
         public Mesh MeshAt(int stage) => stage == 0 ? mesh : evolved[stage - 1];

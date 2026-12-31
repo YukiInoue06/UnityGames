@@ -37,8 +37,7 @@ namespace ZombieGame
             {
                 new Stat(roster, "HEALTH", "", c => c.Health),
                 new Stat(roster, "ATTACK", "", c => c.Attack),
-                new Stat(roster, "SPEED", "%", c => c.Speed),
-                new Stat(roster, "RECOVERY", "/s", c => c.Recovery)
+                new Stat(roster, "SPEED", "%", c => c.Speed)
             };
         }
 

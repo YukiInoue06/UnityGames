@@ -41,7 +41,7 @@ namespace ZombieGame
         /// <summary>今しているオンラインの試合。1人で遊んでいるときはnull。</summary>
         public static OnlineMatch Current { get; private set; }
 
-        /// <summary>体力、回復、吸い取り終わりを決める端末ならtrue。1人で遊んでいるときも、いつもtrue。</summary>
+        /// <summary>体力と、吸い取り終わりを決める端末ならtrue。1人で遊んでいるときも、いつもtrue。</summary>
         public static bool IsReferee => Current == null || Current.IsHost;
 
         public bool IsHost => room.IsHost;

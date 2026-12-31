@@ -154,10 +154,10 @@ namespace ZombieGame
             else MoveTo(Gas.Place, ChaseSpeed);
         }
 
-        // 倒れた人間がいれば、吸い取りに行く。いないか、敵が近ければfalse
+        // 倒れた人間がいれば、吸い取りに行く。いないか、敵が近いか、もう最大レベルならfalse
         private bool Eat(Health seen)
         {
-            bool safe = IsSafe(seen);
+            bool safe = !absorber.IsFull && IsSafe(seen);
             absorber.Tick(safe);
             if (absorber.Target != null)
             {

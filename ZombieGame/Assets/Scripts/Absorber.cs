@@ -4,7 +4,7 @@ namespace ZombieGame
 {
     /// <summary>
     /// 倒れた人間のそばで立ち止まると、歩み寄って吸い取り、経験値にする。だれが倒した人間でもよい。
-    /// 動く、殴る、殴られると中断する。いつ吸うかは、持ち主が決める。
+    /// 動く、殴る、殴られると中断する。いつ吸うかは、持ち主が決める。最大レベルになったら、もう吸い取らない。
     /// </summary>
     [RequireComponent(typeof(Health), typeof(ZombieLevel), typeof(GlowEffect))]
     public class Absorber : MonoBehaviour
@@ -45,6 +45,9 @@ namespace ZombieGame
         /// <summary>これまでに吸い取った人数。</summary>
         public int Count { get; private set; }
 
+        /// <summary>最大レベルなので、もう吸い取るものがない。</summary>
+        public bool IsFull => level.IsMax;
+
         private void Awake()
         {
             health = GetComponent<Health>();
@@ -57,7 +60,7 @@ namespace ZombieGame
         {
             bool ready = Time.time >= restUntil && Time.time - health.LastHitTime >= HurtTime;
             HumanRemains previous = Target;
-            Target = canAbsorb && ready ? FindRemains() : null;
+            Target = canAbsorb && ready && !IsFull ? FindRemains() : null;
             if (Target != previous)
             {
                 IsDraining = false;

@@ -7,7 +7,7 @@ namespace ZombieGame
     /// 決まったレベルになると、体が進化して、見た目が変わる。強さはレベルだけで決まり、進化しても変わらない。
     /// </summary>
     [RequireComponent(typeof(Health), typeof(MeleeAttack))]
-    [RequireComponent(typeof(Recovery), typeof(ZombieLevel), typeof(GlowEffect))]
+    [RequireComponent(typeof(ZombieLevel), typeof(GlowEffect))]
     public class ZombieBody : MonoBehaviour
     {
         // 進化したときに、体が大きくなり終わるまでの時間 (秒)
@@ -68,7 +68,6 @@ namespace ZombieGame
             Dress();
             GetComponent<Health>().SetMax(Character.Health);
             GetComponent<MeleeAttack>().SetDamage(Character.Attack);
-            GetComponent<Recovery>().SetSpeed(Character.Recovery);
             level.SetSpeed(Character.Speed * 0.01f);
         }
 

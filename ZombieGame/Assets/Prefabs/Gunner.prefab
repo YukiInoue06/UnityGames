@@ -192,7 +192,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 1
-  maxHealth: 170
+  maxHealth: 204
 --- !u!114 &635654443292474442
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -208,7 +208,7 @@ MonoBehaviour:
   range: 1.5
   windup: 0.45
   duration: 0.95
-  damage: 10
+  damage: 13
 --- !u!114 &398247420695159150
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -292,7 +292,7 @@ MonoBehaviour:
   lockTime: 0.3
   reloadTime: 0.8
   interval: 3
-  damage: 25
+  damage: 30
   muzzle: {fileID: 21960050639723189}
   effect: {fileID: 515742428611832234}
 --- !u!114 &515742428611832234

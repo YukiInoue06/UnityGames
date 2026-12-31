@@ -22,7 +22,6 @@ GameObject:
   - component: {fileID: 662491526295053959}
   - component: {fileID: 532537885052934716}
   - component: {fileID: 63510240226048874}
-  - component: {fileID: 481752772643538362}
   - component: {fileID: 870356367695568435}
   - component: {fileID: 715256787527589162}
   - component: {fileID: 247334846188229447}
@@ -291,20 +290,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   material: {fileID: 2100000, guid: 77b573786574f7fc5bf64559dbb38125, type: 2}
---- !u!114 &481752772643538362
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 849162754939174053}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 014009c0c330b717afa12a3d21ba2ee7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  delay: 4
-  speed: 5
 --- !u!114 &870356367695568435
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -317,6 +302,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7be1ed5c0a197c79d98f1379fcaec172, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  maxLevel: 6
   firstGoal: 10
   goalStep: 10
   healthGain: 20

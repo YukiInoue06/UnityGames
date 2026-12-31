@@ -130,7 +130,7 @@ GameObject:
   - component: {fileID: 100002}
   - component: {fileID: 100003}
   - component: {fileID: 100004}
-  - component: {fileID: 304240}
+  - component: {fileID: 304239}
   - component: {fileID: 100005}
   - component: {fileID: 100014}
   m_Layer: 0
@@ -427,7 +427,6 @@ GameObject:
   - component: {fileID: 304233}
   - component: {fileID: 304234}
   - component: {fileID: 304235}
-  - component: {fileID: 304236}
   m_Layer: 2
   m_Name: Player
   m_TagString: Player
@@ -561,9 +560,9 @@ GameObject:
   m_Component:
   - component: {fileID: 200011}
   - component: {fileID: 200012}
+  - component: {fileID: 304236}
   - component: {fileID: 304237}
   - component: {fileID: 304238}
-  - component: {fileID: 304239}
   m_Layer: 0
   m_Name: HUD
   m_TagString: Untagged
@@ -82609,29 +82608,16 @@ MonoBehaviour:
   m_GameObject: {fileID: 100010}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 014009c0c330b717afa12a3d21ba2ee7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  delay: 4
-  speed: 5
---- !u!114 &304233
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100010}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7be1ed5c0a197c79d98f1379fcaec172, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  maxLevel: 6
   firstGoal: 10
   goalStep: 10
   healthGain: 20
   damageGain: 16
   speedGain: 0.05
---- !u!114 &304234
+--- !u!114 &304233
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82647,7 +82633,7 @@ MonoBehaviour:
   chest: {fileID: 304182}
   range: 2.3
   duration: 1.6
---- !u!114 &304235
+--- !u!114 &304234
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82665,7 +82651,7 @@ MonoBehaviour:
   model: {fileID: 304223}
   minScale: 1
   maxScale: 1
---- !u!114 &304236
+--- !u!114 &304235
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82727,7 +82713,7 @@ MonoBehaviour:
   blendDistance: 0
   weight: 1
   sharedProfile: {fileID: 11400000, guid: fd99ad35e64706d84ff15a7222330b12, type: 2}
---- !u!114 &304237
+--- !u!114 &304236
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82742,10 +82728,10 @@ MonoBehaviour:
   player: {fileID: 100013}
   view: {fileID: 100014}
   hud: {fileID: 200012}
-  pace: {fileID: 304238}
-  gas: {fileID: 304239}
+  pace: {fileID: 304237}
+  gas: {fileID: 304238}
   logo: {fileID: 2800000, guid: 7da609f51d429125392faf4c4fd09f62, type: 3}
---- !u!114 &304238
+--- !u!114 &304237
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82760,7 +82746,7 @@ MonoBehaviour:
   length: 345
   slack: 4
   lastFew: 3
---- !u!114 &304239
+--- !u!114 &304238
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82796,7 +82782,7 @@ MonoBehaviour:
     radius: 0
     damage: 20
   material: {fileID: 2100000, guid: c8cd6ffa129e55ba944aa49dbfc21074, type: 2}
---- !u!114 &304240
+--- !u!114 &304239
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

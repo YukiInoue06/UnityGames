@@ -25,7 +25,6 @@ MonoBehaviour:
     health: 165
     attack: 31
     speed: 95
-    recovery: 5
   - name: POLICE OFFICER
     mesh: {fileID: 4300000, guid: 33e716d1cba0795bdfde207930655a27, type: 2}
     evolved:
@@ -38,7 +37,6 @@ MonoBehaviour:
     health: 145
     attack: 36
     speed: 100
-    recovery: 5
   - name: OFFICE WORKER
     mesh: {fileID: 4300000, guid: 8616b83e86396958c9a19cf76153617f, type: 2}
     evolved:
@@ -51,7 +49,6 @@ MonoBehaviour:
     health: 145
     attack: 35
     speed: 105
-    recovery: 4
   - name: CIVILIAN A
     mesh: {fileID: 4300000, guid: 4f3ce53107fe496f3bd7b1b9c373db8d, type: 2}
     evolved:
@@ -65,7 +62,6 @@ MonoBehaviour:
     health: 150
     attack: 34
     speed: 100
-    recovery: 5
   - name: CIVILIAN B
     mesh: {fileID: 4300000, guid: 2536ab46711ffad96b31f7cafc7f7b24, type: 2}
     evolved:
@@ -76,10 +72,9 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 2e500295ed9b41d43ccd4a03f4dbddde, type: 2}
     - {fileID: 2100000, guid: 7ebd585b610baf56b25b05202e2c9750, type: 2}
     - {fileID: 2100000, guid: c70da37090f9a9058034ebbac3ccfcaf, type: 2}
-    health: 145
+    health: 147
     attack: 34
-    speed: 102
-    recovery: 7
+    speed: 103
   evolveLevels:
   - 3
   - 6

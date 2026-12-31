@@ -109,11 +109,6 @@ namespace ZombieGame
             LastAttacker = attacker;
         }
 
-        public void Heal(int amount)
-        {
-            if (!IsDead) health = Mathf.Min(health + amount, maxHealth);
-        }
-
         /// <summary>体力の上限を決めて、満タンにする。</summary>
         public void SetMax(int amount)
         {
