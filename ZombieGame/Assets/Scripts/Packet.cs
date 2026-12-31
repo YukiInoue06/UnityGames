@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ZombieGame
 {
-    public enum PacketKind { Here, Members, Begin, World, Mine, Hit }
+    public enum PacketKind { Here, Members, Begin, World, Mine, Hit, Take }
 
     /// <summary>通信で送る、短いデータ。書いた順と同じ順に読む。どれも、見た目に困らない細かさに丸めて小さくする。</summary>
     public class Packet

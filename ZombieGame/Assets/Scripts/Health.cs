@@ -34,6 +34,9 @@ namespace ZombieGame
 
         public int Amount => health;
 
+        /// <summary>満タンまでに足りない体力。</summary>
+        public int Missing => maxHealth - health;
+
         public bool IsDead => health <= 0;
 
         /// <summary>これまでに攻撃を受けた回数。</summary>
@@ -41,6 +44,10 @@ namespace ZombieGame
 
         /// <summary>最後に攻撃を受けた時刻。まだ受けていなければマイナスの無限大。</summary>
         public float LastHitTime { get; private set; } = float.NegativeInfinity;
+
+        /// <summary>最後に戻った体力の量と、その時刻。まだ戻っていなければマイナスの無限大。</summary>
+        public int LastHeal { get; private set; }
+        public float LastHealTime { get; private set; } = float.NegativeInfinity;
 
         /// <summary>最後に攻撃してきた相手。</summary>
         public Health LastAttacker { get; private set; }
@@ -101,6 +108,14 @@ namespace ZombieGame
         public void Choke(int damage)
         {
             health = Mathf.Max(health - damage, 0);
+        }
+
+        /// <summary>体力が戻る。満タンより増えることはない。オンラインの試合では、部屋の主の端末でだけ増えて、ほかの端末には後から届く。</summary>
+        public void Heal(int amount)
+        {
+            LastHeal = Mathf.Min(amount, Missing);
+            LastHealTime = Time.time;
+            if (OnlineMatch.IsReferee) health += LastHeal;
         }
 
         private void NoticeHit(Health attacker)

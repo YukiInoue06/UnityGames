@@ -148,6 +148,8 @@ MonoBehaviour:
   spitDistance: 3
   spitDelay: 3
   foodDistance: 8
+  tonicDistance: 12
+  brainDistance: 5
   safeDistance: 4.5
   alarmDistance: 3
   body: {fileID: 275753619941542063}
@@ -302,9 +304,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7be1ed5c0a197c79d98f1379fcaec172, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxLevel: 6
-  firstGoal: 10
-  goalStep: 10
+  goals: 
+  - 15
+  - 20
+  - 30
+  - 40
+  - 50
   healthGain: 20
   damageGain: 16
   speedGain: 0.05

@@ -35,6 +35,7 @@ namespace ZombieGame
         [SerializeField] private GameHud hud;
         [SerializeField] private MatchPace pace;
         [SerializeField] private GasZone gas;
+        [SerializeField] private ItemField items;
         [SerializeField] private LobbyMusic music;
         [SerializeField] private Texture2D logo;
 
@@ -177,6 +178,7 @@ namespace ZombieGame
         {
             beginTime = Time.time;
             music.Stop();
+            items.enabled = true; // カメラが引いたときには、もう置いてあるようにする
         }
 
         private void SetCharacter(int index)
@@ -214,6 +216,7 @@ namespace ZombieGame
             hud.enabled = playing;
             pace.enabled = playing;
             gas.enabled = playing;
+            items.enabled = playing;
         }
 
         // 画面の大きさが変わってもよいように、毎回並べ直す

@@ -105,6 +105,7 @@ namespace ZombieGame
             state.Hits = health.Hits & 255;
             state.Attacker = match.IndexOf(health.LastAttacker);
             state.Eaten = remains != null ? Mathf.FloorToInt(remains.Drained * 255f) : level.Total;
+            state.Meals = absorber != null ? absorber.Count & 255 : 0;
             state.IsGone = !gameObject.activeSelf;
             return state;
         }
@@ -214,7 +215,12 @@ namespace ZombieGame
         {
             if (!state.HasLife) return;
             // 経験値を先に足す。レベルが上がると、体力の上限が変わる
-            if (absorber != null && state.Eaten > level.Total) absorber.Gain(state.Eaten - level.Total);
+            if (absorber != null)
+            {
+                if (state.Meals != (absorber.Count & 255)) absorber.Finish(state.Meals);
+                if (state.Eaten > level.Total) level.Gain(state.Eaten - level.Total);
+            }
+
             health.Follow(state.Health, state.Hits, match.HealthOf(state.Attacker));
             if (remains == null) return;
             remains.Follow(state.Eaten / 255f);

@@ -26,6 +26,9 @@ namespace ZombieGame
         /// <summary>ガスがどこへ向かってせまくなるかを決める番号。</summary>
         public int GasSeed { get; private set; }
 
+        /// <summary>落ちている物を、どこに置くかを決める番号。</summary>
+        public int ItemSeed { get; private set; }
+
         public int[] ZombieLooks { get; private set; }
         public int[] HumanLooks { get; private set; }
 
@@ -39,6 +42,7 @@ namespace ZombieGame
                 Characters = new int[members.Count],
                 Starts = ChooseStarts(members.Count - 1, player, zombies),
                 GasSeed = Random.Range(0, ushort.MaxValue),
+                ItemSeed = Random.Range(0, ushort.MaxValue),
                 ZombieLooks = new int[zombies.Count],
                 HumanLooks = new int[humans.Count]
             };
@@ -122,6 +126,7 @@ namespace ZombieGame
             WriteAll(packet, Characters);
             WriteAll(packet, Starts);
             packet.WriteNumber(GasSeed);
+            packet.WriteNumber(ItemSeed);
             WriteAll(packet, ZombieLooks);
             WriteAll(packet, HumanLooks);
         }
@@ -136,6 +141,7 @@ namespace ZombieGame
                 Characters = ReadAll(packet),
                 Starts = ReadAll(packet),
                 GasSeed = packet.ReadNumber(),
+                ItemSeed = packet.ReadNumber(),
                 ZombieLooks = ReadAll(packet),
                 HumanLooks = ReadAll(packet)
             };

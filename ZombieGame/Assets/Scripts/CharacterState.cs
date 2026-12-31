@@ -17,7 +17,7 @@ namespace ZombieGame
         private const int LifeBit = 128;
         private const float AgeStep = 0.01f;
         /// <summary>1人分を書いたときの、いちばん長い場合の長さ (バイト)。</summary>
-        public const int LargestSize = 21;
+        public const int LargestSize = 22;
 
         // これより小さい違いは、動いたうちに入れない (m、度)
         private const float SamePlace = 0.01f;
@@ -60,6 +60,9 @@ namespace ZombieGame
         /// <summary>ゾンビなら、これまでにもらった経験値の合計。人間なら、吸い取られた割合 (0〜255)。</summary>
         public int Eaten;
 
+        /// <summary>これまでに吸い取った人数 (255の次は0)。</summary>
+        public int Meals;
+
         /// <summary>前の様子の後で、新しい攻撃を始めた。</summary>
         public bool HasBegun(CharacterState before)
         {
@@ -83,7 +86,7 @@ namespace ZombieGame
         {
             return !HasLife
                 || (Health == other.Health && Hits == other.Hits && Attacker == other.Attacker
-                    && Eaten == other.Eaten && IsGone == other.IsGone);
+                    && Eaten == other.Eaten && Meals == other.Meals && IsGone == other.IsGone);
         }
 
         public void Write(Packet packet)
@@ -108,6 +111,7 @@ namespace ZombieGame
             packet.WriteByte(Hits);
             packet.WriteIndex(Attacker);
             packet.WriteNumber(Eaten);
+            packet.WriteByte(Meals);
         }
 
         public static CharacterState Read(Packet packet, float time)
@@ -140,6 +144,7 @@ namespace ZombieGame
             state.Hits = packet.ReadByte();
             state.Attacker = packet.ReadIndex();
             state.Eaten = packet.ReadNumber();
+            state.Meals = packet.ReadByte();
             return state;
         }
     }

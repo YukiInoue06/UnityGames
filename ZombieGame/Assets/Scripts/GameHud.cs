@@ -20,6 +20,8 @@ namespace ZombieGame
         private const float TextHeight = 2.4f;
         // だれかが倒れて人数が減ったことに気づけるように、数字を大きく光らせておく時間
         private const float CountFlashTime = 0.8f;
+        // この距離 (m) まで近づくと、落ちている物で何が手に入るかを出す
+        private const float ItemLabelDistance = 4f;
         // この距離 (m) まで近づくと、吸い取り方を教える
         private const float HintDistance = 2.5f;
         private const float GainTextTime = 1.2f;
@@ -34,6 +36,7 @@ namespace ZombieGame
         private static readonly Color LevelColor = new Color(1f, 0.8f, 0.1f);
         private static readonly Color RivalColor = new Color(1f, 0.25f, 0.15f);
         private static readonly Color LifeColor = new Color(0.45f, 0.95f, 0.3f);
+        private static readonly Color HealthColor = new Color(1f, 0.5f, 0.42f);
         private static readonly Color GasColor = new Color(1f, 0.82f, 0.2f);
 
         [SerializeField] private Health player;
@@ -207,12 +210,14 @@ namespace ZombieGame
 
             DrawInGas();
             DrawRemains();
+            DrawItemLabel();
             radar.Draw(Unit);
             DrawEnemyBars();
             DrawStatus();
             miniMap.Draw(Unit);
             DrawGasTimer();
             DrawGain();
+            DrawHeal();
             DrawLevelUp();
             DrawGoal();
             if (!TouchControls.Visible) DrawKeyGuide();
@@ -418,6 +423,43 @@ namespace ZombieGame
             if (nearest == null || absorber.Count > 0 || absorber.Target != null) return;
             Vector2 above = ToGui(player.transform.position + Vector3.up * TextHeight);
             DrawLine("STAND STILL TO ABSORB", above, 4f, LifeColor);
+        }
+
+        // いちばん近くに落ちている物の上に、何が手に入るかを出す。今は拾えない物なら、そのわけを出す
+        private void DrawItemLabel()
+        {
+            if (ItemField.Current == null) return;
+
+            Item nearest = null;
+            float nearestDistance = ItemLabelDistance;
+            for (int i = 0; i < ItemField.Current.All.Count; i++)
+            {
+                Item item = ItemField.Current.All[i];
+                if (item.IsTaken) continue;
+                float distance = (item.Position - player.transform.position).magnitude;
+                if (distance >= nearestDistance) continue;
+                nearest = item;
+                nearestDistance = distance;
+            }
+
+            if (nearest == null) return;
+            bool isTonic = nearest.Kind == ItemKind.Tonic;
+            bool useful = nearest.IsUseful(player);
+            string label = useful ? nearest.Label : isTonic ? "HP IS FULL" : "LEVEL IS MAX";
+            Color color = !useful ? Color.white : isTonic ? HealthColor : LifeColor;
+            color.a = 0.9f;
+            DrawLine(label, ToGui(nearest.Position + Vector3.up * 1.1f), 2.8f, color);
+        }
+
+        // 戻った体力を、プレイヤーの頭の上に浮かび上がらせる。経験値と同時なら、その下に並べる
+        private void DrawHeal()
+        {
+            float t = (Time.time - player.LastHealTime) / GainTextTime;
+            if (t >= 1f) return;
+            Vector2 above = ToGui(player.transform.position + Vector3.up * TextHeight) + Vector2.down * (Unit * 6f * t);
+            if (Mathf.Abs(player.LastHealTime - level.LastGainTime) < GainTextTime) above.y += Unit * 5.5f;
+            DrawLine($"+{player.LastHeal} HP", above, 5f,
+                new Color(HealthColor.r, HealthColor.g, HealthColor.b, Mathf.Min(1f, (1f - t) * 3f)));
         }
 
         // もらった経験値を、プレイヤーの頭の上に浮かび上がらせる。レベルが上がったときは、その知らせの下に並べる

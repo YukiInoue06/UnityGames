@@ -28,6 +28,7 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 | `rig.py` | 人の骨組み (23本) と、骨に合わせて皮膚が動く割合 |
 | `mocap.py` | 人の動きの記録を読み、このゲームの体格に移し替える道具 |
 | `weapon.py` | 人間が持つ武器 (バット、散弾銃、斧) の形 |
+| `items.py` | 町に落ちている物 (体力が戻る緑のビン、経験値になる脳みそ) の形と、足元の光 |
 | `fall.py` | 倒れる動き。力の抜けた体を、物理計算 (MuJoCo) で倒す |
 | `clips.py` | **どの記録のどこを、どの動きに使うか。** くり返せる形にする、足のすべりを止める、武器を握らせる、もここでする。`Gun` で始まるものは、銃を両手で持った人間の動き |
 | `anims.py` | 動きを、Unityのアニメーションクリップと Animator Controller に書き出す |
@@ -52,11 +53,17 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 
 ## レベル、人間の強さ、進化を変えるとき
 
-- 最大レベルは `unity.py` の `LEVEL` の `maxLevel` (6)。そこからは強くならず、人間を吸い取ることもない。
-- 体力は、ひとりでには戻らない。戻るのは、レベルが上がったときに増える分だけ。
+- 次のレベルに必要な経験値は `unity.py` の `LEVEL` の `goals` に、レベル1から順に並べてある。全部上がると最大レベル (今は6) になり、そこからは強くならず、人間を吸い取ることもない。
+- 体力は、ひとりでには戻らない。戻るのは、レベルが上がったときに増える分と、緑のビンだけ。
 - 人間の強さは `unity.py` の `PRE` の `Human`、`StrongHuman`、`Gunner`。どのゾンビ (レベル1) よりも体力が多い。
 - 進化するレベルは `unity.py` の `EVOLVE`、体の大きさと形は `evolve.py` にある。変わるのは見た目だけで、強さはレベルで決まる。
 - 形を変えたら `./build.sh unity` を実行する。5人の体から作るので、人物を作り直しても、進化した体は自動で合う。
+
+## 落ちている物を変えるとき
+
+- 戻る体力、もらえる経験値、1試合に置く数は `unity.py` の `ITEMS` にある。プレイヤーも、ほかのゾンビも、触れるだけで手に入る。人間は拾わない。
+- 置いてよい場所は、`layout.py` の最後で自動で選ぶ (`ITEMS`)。歩いて行ける所だけで、どの家の中にも2か所ある。試合のたびに、この中からくじで選ぶ。オンラインの試合では、部屋の主が送る番号 (`MatchPlan.ItemSeed`) で、全員が同じ所に置く。
+- 上下に動きながら回るのは `Assets/Shaders/Item.shader` が描く。当たり判定は付いていない。
 
 ## 試合の長さとガスを変えるとき
 
@@ -98,6 +105,8 @@ BVH形式に変換されたもの (github.com/una-dinosauria/cmu-mocap) を使�
 | [ianzazz](https://opengameart.org/content/zombie-noises-and-moans) | Zombie noises and moans | ゾンビのうなり声 |
 | [rubberduck](https://opengameart.org/users/rubberduck) | 80 CC0 creature SFX #2、80 CC0 RPG SFX、100 CC0 SFX | ゾンビの声、爪が当たる音、緑の弾、着地、倒れる音 |
 | [OwlishMedia](https://opengameart.org/content/sound-effects-pack) | Sound Effects Pack | 悲鳴、拳が当たる音 |
+| [OwlishMedia](https://opengameart.org/content/202-more-sound-effects) | 202 More Sound Effects | 緑のビンを飲む音 |
+| [cogitollc](https://opengameart.org/content/crunch-sounds-cucumber) | Crunch sounds (cucumber) | 脳みそを食べる音 |
 | [zer0_sol](https://opengameart.org/content/shotgun-reload-sound-effects)、[SpringySpringo](https://opengameart.org/content/gun-reload-sounds) | Shotgun Reload Sound effects、Gun reload sounds | 銃を構える音、次の弾を込める音 |
 | [JaggedStone](https://opengameart.org/content/magic-spell-sfx) | Magic Spell SFX | レベルアップ |
 | [GentlemanWalrus](https://freesound.org/s/180005/)、[thatkellytrna](https://freesound.org/s/425782/) | Freesoundの息をのむ声 | 人間のうめき声と悲鳴 (高さを変えて、男と女の声にした) |

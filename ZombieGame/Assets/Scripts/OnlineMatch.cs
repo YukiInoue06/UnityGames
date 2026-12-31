@@ -56,6 +56,7 @@ namespace ZombieGame
         public bool HasClock => !float.IsNegativeInfinity(Elapsed);
 
         public int GasSeed => plan.GasSeed;
+        public int ItemSeed => plan.ItemSeed;
 
         /// <summary>この画面で見ている者の番号。倒れて、ほかのゾンビを見て回るときに変わる。</summary>
         public int Watched { get; set; }
@@ -213,6 +214,22 @@ namespace ZombieGame
             return false;
         }
 
+        // ---- 落ちている物 ----
+
+        /// <summary>
+        /// この端末で、takerがitem番目の物を手に入れた。部屋の主なら、それで決まりなので、全員に知らせる。
+        /// ほかの人は、自分のゾンビが触れたときだけ、部屋の主に知らせる。
+        /// </summary>
+        public void TellTaken(int item, Health taker)
+        {
+            int index = IndexOf(taker);
+            Packet packet = new Packet(PacketKind.Take);
+            packet.WriteIndex(item);
+            packet.WriteIndex(index);
+            if (IsHost) room.SendToAll(packet, true);
+            else if (index == OwnSlot) room.SendToHost(packet, true);
+        }
+
         // ---- やりとり ----
 
         private void Update()
@@ -297,6 +314,9 @@ namespace ZombieGame
                     Health victim = HealthOf(packet.ReadIndex());
                     Health attacker = HealthOf(packet.ReadIndex());
                     if (victim != null) victim.Hurt(packet.ReadNumber(), attacker);
+                    break;
+                case PacketKind.Take:
+                    ItemField.Current.Take(packet.ReadIndex(), HealthOf(packet.ReadIndex()));
                     break;
             }
         }

@@ -284,3 +284,15 @@ while len(ZOMBIES) < 30:                 # 残りは、ほかの者からいち�
     best = max((p for p in G.uniform(1.5-HALF, HALF-1.5, (160,2)) if not blocked(*p) and not any(a < p[0] < c and b < p[1] < d for a, b, c, d in (h['box'] for h in SHELTERS))), key=lambda p: min([math.hypot(*p)-6]+[math.hypot(p[0]-q[1], p[1]-q[2])+(2 if q in HUMANS else 0) for q in HUMANS+ZOMBIES]))
     ZOMBIES.append(('Zombie', round(float(best[0]), 1), round(float(best[1]), 1), int(G.integers(360))))
 assert not any(blocked(x, z, .5) for _, x, z, _ in HUMANS+ZOMBIES)
+
+# ---- 物を置いてよい場所。試合のたびに、この中から選ぶ (ItemField) ----
+def reachable(step=.5, gap=.6):          # 始まる場所から歩いて行ける所: (x, z) → 行けるか
+    from scipy.ndimage import label
+    v = np.arange(-HALF, HALF+step/2, step); area = label(~np.array([[blocked(x, z, gap) for z in v] for x in v]))[0]; at = lambda x: int(round((x+HALF)/step)); home_ = area[at(0), at(0)]; return lambda x, z: area[at(x), at(z)] == home_
+open_ = reachable(); ITEMS = []; G = np.random.default_rng(64); STARTS = [(0,0)]+[p[1:3] for p in HUMANS+ZOMBIES]
+for h in SHELTERS:                       # 家の中に2つずつ。立てこもる人の足元はよける
+    x0, z0, x1, z1 = h['box']; spots = [(x, z) for x in np.arange(x0+1, x1-.9, .25) for z in np.arange(z0+1, z1-.9, .25) if not blocked(x, z, .55) and open_(x, z)]; near = list(h['posts'])
+    for _ in range(2): p = max(spots, key=lambda p: min(math.dist(p, q) for q in near)); near.append(p); ITEMS.append((round(float(p[0]), 2), round(float(p[1]), 2)))
+unseen = lambda x, z: any(a < x-t < c and b < z-t < d for h in SHELTERS for a, b, c, d in [h['box']] for t in np.arange(0, 2.8, .4)) or any('Bush' not in t[0] and math.hypot(x-t[2]-.8, z-t[3]-.8) < 2 for t in TREES)       # 家や木の向こうで、画面から見えない
+for x, z in G.uniform(2-HALF, HALF-2, (9000,2)).round(1):
+    if min(math.dist((x, z), p) for p in ITEMS) > 7.5 and not blocked(x, z) and open_(x, z) and not unseen(x, z) and min(math.dist((x, z), p) for p in STARTS) > 3: ITEMS.append((float(x), float(z)))

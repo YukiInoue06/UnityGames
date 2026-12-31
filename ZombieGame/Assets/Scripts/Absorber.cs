@@ -89,7 +89,8 @@ namespace ZombieGame
             // オンラインの試合では、吸い取り終えたかどうかは、部屋の主が決める
             if (Target.Drained < 1f || !OnlineMatch.IsReferee) return;
             HumanRemains eaten = Target;
-            Gain(eaten.Experience);
+            Finish(Count + 1);
+            level.Gain(eaten.Experience);
             eaten.Vanish();
         }
 
@@ -154,15 +155,14 @@ namespace ZombieGame
             for (; glowsToEmit >= 1f; glowsToEmit--) glow.Pull(Target.RandomPoint(), chest);
         }
 
-        /// <summary>吸い取り終えて、経験値をもらう。</summary>
-        public void Gain(int experience)
+        /// <summary>吸い取り終えて、これまでに吸い取った人数がcountになる。経験値は、別に渡す。</summary>
+        public void Finish(int count)
         {
-            Count++;
+            Count = count;
             restUntil = Time.time + RestTime;
             if (Target != null && !health.IsHidden) glow.Burst(Target.Center);
             Target = null;
             IsDraining = false;
-            if (level.Gain(experience) && !health.IsHidden) glow.LevelUp(transform);
         }
     }
 }

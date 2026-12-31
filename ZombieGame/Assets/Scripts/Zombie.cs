@@ -6,15 +6,12 @@ namespace ZombieGame
     /// <summary>
     /// 自分で動くゾンビ。最後の1体になろうとして、人間もほかのゾンビもプレイヤーも、目に入った相手から襲う。
     /// 見失うと、最後に見た場所まで行く。だれも見えないときは、ときどきほかのゾンビの居場所をかぎつけて向かう。
-    /// 敵が近くにいない間に、倒れた人間を吸い取って強くなる。体の強さは、プレイヤーと同じ部品と数値で決まる。
+    /// 敵が近くにいない間に、倒れた人間を吸い取って強くなり、落ちている物を拾う。体の強さは、プレイヤーと同じ部品と数値で決まる。
     /// ガスが迫ると、ほかのことをやめて安全な方へ走る。
     /// </summary>
     [RequireComponent(typeof(Absorber), typeof(ZombieLevel))]
     public class Zombie : Npc
     {
-        // 倒れた体に向かい始めてから、この時間 (秒) で吸い始められなければ、たどり着けないとみなす
-        private const float FoodPatience = 7f;
-        private const float FoodLookInterval = 0.3f;
         // 試合が予定より早く進んでいるときに、ほかのゾンビと戦い始める距離を、どれだけ縮めるか (割合)
         private const float CalmRate = 0.65f;
         // ガスの中でも、縁からこれより奥でなければ、手の届く相手を殴る (m)
@@ -45,20 +42,23 @@ namespace ZombieGame
         [Tooltip("吐けるようになってから、実際に吐くまで、いちばん長くて何秒待つか。何体もが一斉に吐かないようにする")]
         [SerializeField] private float spitDelay = 3f;
 
-        [Header("人間を吸い取る")]
+        [Header("人間を吸い取る、物を拾う")]
         [Tooltip("倒れた人間に気づく距離 (m)")]
         [SerializeField] private float foodDistance = 8f;
-        [Tooltip("敵がこれより近くにいる間は、吸い取りに行かない (m)")]
+        [Tooltip("傷ついているときに、体力が戻るビンに気づく距離 (m)")]
+        [SerializeField] private float tonicDistance = 12f;
+        [Tooltip("経験値になる脳みそに気づく距離 (m)")]
+        [SerializeField] private float brainDistance = 5f;
+        [Tooltip("敵がこれより近くにいる間は、吸い取りにも、拾いにも行かない (m)")]
         [SerializeField] private float safeDistance = 4.5f;
         [Tooltip("吸い取っている間に、敵がこれより近づいたら、やめて戦う (m)")]
         [SerializeField] private float alarmDistance = 3f;
 
         private Absorber absorber;
         private ZombieLevel level;
-        private HumanRemains food;    // 吸い取りに向かっている体。いなければnull
-        private HumanRemains refused; // たどり着けず、あきらめた体
-        private float foodTime;       // 向かい始めた時刻
-        private float nextFoodLookTime;
+        private Errand<HumanRemains> food; // 吸い取りに行く
+        private Errand<Item> tonic;        // ビンを拾いに行く
+        private Errand<Item> brain;        // 脳みそを拾いに行く
         private Health target;
         private Vector3 lastSeenPosition;
         private float lastSeenTime;
@@ -82,6 +82,10 @@ namespace ZombieGame
             patience = Random.Range(0.3f, 1.3f);
             absorber = GetComponent<Absorber>();
             level = GetComponent<ZombieLevel>();
+            food = new Errand<HumanRemains>(remains => remains.IsReady, remains => remains.Center);
+            // ビンは、むだなく使えるようになるまで取っておく
+            tonic = new Errand<Item>(thing => thing.Kind == ItemKind.Tonic && Self.Missing >= thing.Amount, thing => thing.Position);
+            brain = new Errand<Item>(thing => thing.Kind == ItemKind.Brain && thing.IsUseful(Self), thing => thing.Position);
         }
 
         private float ChaseSpeed => chaseSpeed * level.SpeedRate;
@@ -89,7 +93,8 @@ namespace ZombieGame
         protected override void OnInterrupted()
         {
             absorber.Tick(false);
-            food = null;
+            food.Drop();
+            DropItems();
         }
 
         protected override Health Think()
@@ -101,7 +106,13 @@ namespace ZombieGame
                 return seen;
             }
 
-            if (Eat(seen)) return null;
+            if (Eat(seen))
+            {
+                DropItems();
+                return null;
+            }
+
+            if (Fetch(seen)) return null;
 
             if (seen != null)
             {
@@ -168,13 +179,42 @@ namespace ZombieGame
                 return true;
             }
 
-            if (safe) LookForFood();
-            else food = null;
-            if (food == null) return false;
+            if (!safe) food.Drop();
+            if (!safe || !food.Continue(HumanRemains.All, Eye, foodDistance)) return false;
 
-            MoveTo(food.Center, ChaseSpeed);
+            MoveTo(food.Place, ChaseSpeed);
             return true;
         }
+
+        // ほしい物が落ちていれば、拾いに行く。触れれば手に入る
+        private bool Fetch(Health seen)
+        {
+            ItemField field = ItemField.Current;
+            if (field == null || !IsSafe(seen))
+            {
+                DropItems();
+                return false;
+            }
+
+            if (tonic.Continue(field.All, Eye, tonicDistance))
+            {
+                brain.Drop();
+                MoveTo(tonic.Place, ChaseSpeed);
+                return true;
+            }
+
+            if (!brain.Continue(field.All, Eye, brainDistance)) return false;
+            MoveTo(brain.Place, ChaseSpeed);
+            return true;
+        }
+
+        private void DropItems()
+        {
+            tonic.Drop();
+            brain.Drop();
+        }
+
+        private Vector3 Eye => transform.position + Vector3.up * EyeHeight;
 
         private bool IsSafe(Health seen)
         {
@@ -182,37 +222,6 @@ namespace ZombieGame
             if (attacker != null && !attacker.IsDead && Time.time - Self.LastHitTime < angerTime) return false;
 
             return seen == null || Self.DistanceTo(seen) > (absorber.IsDraining ? alarmDistance : safeDistance);
-        }
-
-        private void LookForFood()
-        {
-            if (food != null && Time.time - foodTime > FoodPatience) refused = food;
-            if (food != null && food != refused && food.isActiveAndEnabled) return;
-
-            food = null;
-            if (Time.time < nextFoodLookTime) return;
-            nextFoodLookTime = Time.time + FoodLookInterval;
-            food = FindNearestFood();
-            foodTime = Time.time;
-        }
-
-        private HumanRemains FindNearestFood()
-        {
-            HumanRemains nearest = null;
-            float nearestDistance = foodDistance;
-            Vector3 eye = transform.position + Vector3.up * EyeHeight;
-            for (int i = 0; i < HumanRemains.All.Count; i++)
-            {
-                HumanRemains remains = HumanRemains.All[i];
-                if (!remains.IsReady || remains == refused || GasZone.IsGas(remains.Center, 1f)) continue;
-
-                float distance = (remains.Center - transform.position).magnitude;
-                if (distance >= nearestDistance || Physics.Linecast(eye, remains.Center + Vector3.up * 0.3f)) continue;
-                nearest = remains;
-                nearestDistance = distance;
-            }
-
-            return nearest;
         }
 
         private Health FindTarget()

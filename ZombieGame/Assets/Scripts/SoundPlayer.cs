@@ -18,7 +18,8 @@ namespace ZombieGame
         Absorb, AbsorbDone, LevelUp, Win, GameOver,
         Begin,
         ZombieGargle, SpitShot, SpitHit,
-        GasAlarm
+        GasAlarm,
+        Drink, Devour
     }
 
     /// <summary>

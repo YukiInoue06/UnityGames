@@ -117,6 +117,23 @@ namespace ZombieGame
             }
         }
 
+        /// <summary>拾った物が光ってはじけ、光の粒が体のまわりを立ちのぼる。healsなら体力が戻る緑、そうでなければ経験値の金色。</summary>
+        public void Collect(Transform owner, Vector3 item, bool heals)
+        {
+            Color color = heals ? LifeColor : LevelColor;
+            Color soft = heals ? SoftLifeColor : SoftLevelColor;
+            Vector3 feet = owner.position;
+            Add(Motion.Swell, item + Vector3.up * 0.4f, Vector3.zero, null, 0f, 0.35f, 0.9f, soft);
+            Add(Motion.Ring, feet + Vector3.up * 0.06f, Vector3.zero, null, 0f, 0.5f, 1.2f, soft);
+            for (int i = 0; i < 24; i++)
+            {
+                float angle = Random.Range(0f, 2f * Mathf.PI);
+                Vector3 side = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                Add(Motion.Fly, feet + side * Random.Range(0.25f, 0.6f), side * 0.15f + Vector3.up * Random.Range(1.6f, 3.2f),
+                    null, Random.Range(0f, 0.35f), Random.Range(0.4f, 0.7f), Random.Range(0.03f, 0.065f), color);
+            }
+        }
+
         /// <summary>体が進化したときの、全身から噴き出す緑の光。体の形が変わる瞬間を隠す。</summary>
         public void Evolve(Transform owner)
         {
