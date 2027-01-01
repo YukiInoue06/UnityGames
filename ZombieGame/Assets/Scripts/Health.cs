@@ -82,13 +82,16 @@ namespace ZombieGame
         }
 
         /// <summary>
-        /// 攻撃が当たった。物を拾って防御力が上がっている間は、ダメージが減る。
+        /// 攻撃が当たった。物を拾って防御力が上がっている間や、斧で暴れている間は、ダメージが減る。
         /// オンラインの試合では、当たったかどうかを決めるのがこの端末でなければ、何も起きない。
         /// </summary>
         public void TakeDamage(int damage, Health attacker)
         {
             if (IsDead) return;
-            if (TryGetComponent(out PowerUp power)) damage = Mathf.Max(Mathf.RoundToInt(damage * power.DamageRate), 1);
+            float rate = 1f;
+            if (TryGetComponent(out PowerUp power)) rate *= power.DamageRate;
+            if (TryGetComponent(out ZombieBody body) && body.Skill != null) rate *= body.Skill.DamageRate;
+            damage = Mathf.Max(Mathf.RoundToInt(damage * rate), 1);
             if (OnlineMatch.Current == null || OnlineMatch.Current.Judge(this, damage, attacker)) Hurt(damage, attacker);
         }
 

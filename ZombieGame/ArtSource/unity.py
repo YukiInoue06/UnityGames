@@ -299,10 +299,10 @@ def skillset(player):
     """スキルの数値。威力、広さ、たまる回数は、遊ぶ人も敵ゾンビも同じ。敵ゾンビは、よける時間ができるように、放つまでを長くしてある。"""
     p = lambda a, b: a if player else b; one = lambda range, closest, windup, recovery, power, cooldown, stock=1, noise=0, **own: dict(range=range, closest=closest, windup=windup, recovery=recovery, power=power, cooldown=cooldown, stock=stock, noiseRange=noise, **own)
     return dict(Spit=one(p(8.5, 7.5), 3, p(.22, .5), p(.3, .55), 1, p(5, 6), speed=p(12, 9.5), lead=p(1, .5)),
-                Axe=one(3.5, 0, p(.35, .7), 0, .8, p(16, 18), noise=18, duration=5, interval=p(.4, .7), reach=1.9, runRate=p(1.15, 1.1)),
+                Axe=one(3.5, 0, p(.25, .7), 0, .8, p(14, 22), noise=18, duration=5, interval=p(.4, .7), reach=1.9, runRate=p(1.15, 1.1), damageRate=.6),
                 Pistol=one(p(9, 8), 2.5, p(.14, .55), p(.24, .4), .65, p(5.5, 7), stock=3, noise=35, reach=12),
                 Cards=one(p(7, 6), 1.3, p(.18, .5), p(.28, .5), .4, p(6, 5), cards=5, spread=26, speed=p(14, 11)),
-                Scream=one(p(3.5, 3.2), 0, p(.3, .5), p(.5, .4), .4, 10, noise=28, radius=4.5, stunTime=1))
+                Scream=one(p(3.5, 3.2), 0, p(.3, .5), p(.25, .4), .6, p(8, 10), noise=28, radius=4.5, stunTime=1.2))
 PRE = {'Zombie': prefab('Zombie', [(CHARACTERS[0][1], [CHARACTERS[0][1]+'2'])], HP, dict(viewDistance=9, viewAngle=120, senseDistance=1.5, wanderSpeed=.8, wanderRadius=5, lungeSpeed=3.6, chaseSpeed=4, memoryTime=6, angerTime=5, smellInterval=15, smellSpeed=1.6, quarrelDistance=2.5, huntDistance=6, leapDistance=2.2, skillDelay=2, foodDistance=8, tonicDistance=12, bonusDistance=5, safeDistance=4.5, alarmDistance=3), dict(range=1.2, windup=.5, duration=1, damage=DAMAGE), leap=dict(range=4, freeDistance=3, crouch=.45, flight=.45, recovery=.7, power=LEAP_POWER, cooldown=5.5, homing=0), skills=skillset(False)),
        'Human': prefab('Human', looks('HumanMan','HumanWoman'), 204, HUMAN, dict(range=1.2, windup=.4, duration=.9, damage=5), exp=10),
        'StrongHuman': prefab('StrongHuman', [('HumanMan', ['HumanMan4'])], 290, {**HUMAN, 'fleeBelow': .3, 'attackInterval': 1.4}, dict(range=1.5, windup=.45, duration=.95, damage=15), team='Human', arm='Bat', exp=20, size=(1.08, 1.12)),

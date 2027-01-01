@@ -4,7 +4,7 @@ namespace ZombieGame
 {
     /// <summary>
     /// 斧を振り回して暴れるスキル。しばらくの間、いつもより速く走りながら、ひとりでに斧を左右に振り続ける。
-    /// 1振りで、前にいる全員に当たる。暴れている間は、ほかの攻撃はできない。
+    /// 1振りで、前にいる全員に当たる。暴れている間は、受けるダメージが減るが、ほかの攻撃はできない。
     /// </summary>
     [DefaultExecutionOrder(50)] // 体の動きが決まってから、刃の跡を描く
     public class AxeRampage : Skill
@@ -25,6 +25,9 @@ namespace ZombieGame
         [Tooltip("暴れている間の、走る速さに掛ける値")]
         [SerializeField] private float runRate = 1.15f;
 
+        [Tooltip("暴れている間、受けるダメージに掛ける値")]
+        [SerializeField, Range(0f, 1f)] private float damageRate = 0.5f;
+
         private int swings; // この暴走の間に振った回数
         private Vector3 lastBlade;
         private Vector3 lastWay;
@@ -34,6 +37,8 @@ namespace ZombieGame
         public override SkillKind Kind => SkillKind.Axe;
 
         public override float RunRate => runRate;
+
+        public override float DamageRate => IsActive ? damageRate : 1f;
 
         /// <summary>暴れている間は、残りの時間の割合。</summary>
         public override float Charge => IsActive ? 0.99f * (1f - Elapsed / Length) : base.Charge;
@@ -54,6 +59,7 @@ namespace ZombieGame
             interval = axe.interval;
             reach = axe.reach;
             runRate = axe.runRate;
+            damageRate = axe.damageRate;
         }
 
         public override void Begin(Health target, Vector3 direction)

@@ -82984,16 +82984,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   range: 3.5
   closest: 0
-  windup: 0.35
+  windup: 0.25
   recovery: 0
   power: 0.8
-  cooldown: 16
+  cooldown: 14
   stock: 1
   noiseRange: 18
   duration: 5
   interval: 0.4
   reach: 1.9
   runRate: 1.15
+  damageRate: 0.6
   effect: {fileID: 304249}
   held: {fileID: 304226}
   carried: {fileID: 304230}
@@ -83063,13 +83064,13 @@ MonoBehaviour:
   range: 3.5
   closest: 0
   windup: 0.3
-  recovery: 0.5
-  power: 0.4
-  cooldown: 10
+  recovery: 0.25
+  power: 0.6
+  cooldown: 8
   stock: 1
   noiseRange: 28
   radius: 4.5
-  stunTime: 1
+  stunTime: 1.2
   effect: {fileID: 304249}
   held: {fileID: 0}
   carried: {fileID: 0}

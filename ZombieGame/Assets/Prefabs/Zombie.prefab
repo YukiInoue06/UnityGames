@@ -306,13 +306,14 @@ MonoBehaviour:
   windup: 0.7
   recovery: 0
   power: 0.8
-  cooldown: 18
+  cooldown: 22
   stock: 1
   noiseRange: 18
   duration: 5
   interval: 0.7
   reach: 1.9
   runRate: 1.1
+  damageRate: 0.6
   effect: {fileID: 63510240226048874}
   held: {fileID: 954055970930973596}
   carried: {fileID: 888227504609047186}
@@ -383,12 +384,12 @@ MonoBehaviour:
   closest: 0
   windup: 0.5
   recovery: 0.4
-  power: 0.4
+  power: 0.6
   cooldown: 10
   stock: 1
   noiseRange: 28
   radius: 4.5
-  stunTime: 1
+  stunTime: 1.2
   effect: {fileID: 63510240226048874}
   held: {fileID: 0}
   carried: {fileID: 0}

@@ -77,6 +77,9 @@ namespace ZombieGame
         /// <summary>使っている間も走り回れるなら、走る速さに掛ける値。歩くことしかできないなら0。</summary>
         public virtual float RunRate => 0f;
 
+        /// <summary>今、受けるダメージに掛ける値。ダメージを減らすスキルでなければ1。</summary>
+        public virtual float DamageRate => 1f;
+
         /// <summary>ねらっている相手。いなければnull。</summary>
         public Health Target { get; private set; }
 
