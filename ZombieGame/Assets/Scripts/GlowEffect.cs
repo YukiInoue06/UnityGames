@@ -286,7 +286,7 @@ namespace ZombieGame
             glows.Add(new Glow
             {
                 Motion = Motion.Sweep, Start = from, Drift = to - from, Before = before, BeforeLight = SlashColor.a * beforeLight,
-                StartTime = Time.time, Life = 0.2f, Size = 0.17f, Color = color
+                StartTime = Time.time, Life = 0.2f, Size = 0.15f, Color = color
             });
         }
 

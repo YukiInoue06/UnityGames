@@ -13,8 +13,7 @@ namespace ZombieGame
         private const float HitAngle = 115f;
         // 手に持った斧から見た、刃のまん中
         private static readonly Vector3 BladeOffset = new Vector3(0f, -0.08f, 0.52f);
-        // 刃がこれより速く動いていると、跡がはっきり見える (m/秒)
-        private const float FullTrailSpeed = 7f;
+        private const float ShortestTrail = 0.02f; // 跡の帯1つの、いちばん短い長さ (m)
 
         [Header("斧")]
         [Tooltip("暴れ続ける時間 (秒)")]
@@ -28,7 +27,6 @@ namespace ZombieGame
 
         private int swings; // この暴走の間に振った回数
         private Vector3 lastBlade;
-        private Vector3 lastLocalBlade; // 自分から見た刃の位置。走る速さを除いて、振る速さを知るのに使う
         private Vector3 lastWay;
         private float lastLight;
         private bool hasTrail;
@@ -77,7 +75,7 @@ namespace ZombieGame
                 if (CanReach(Health.All[i], reach, HitAngle)) Hit(Health.All[i]);
         }
 
-        // 刃の通った跡を描く。速く振るほど、はっきり見せる
+        // 刃の通った跡を描く。速く振っている、正面の近くで明るくする
         private void LateUpdate()
         {
             if (!IsActive || Self.IsDead || Self.IsHidden || Elapsed < Windup)
@@ -87,15 +85,12 @@ namespace ZombieGame
             }
 
             Vector3 blade = Held.transform.TransformPoint(BladeOffset);
-            Vector3 way = hasTrail ? blade - lastBlade : Vector3.zero;
-            Vector3 local = transform.InverseTransformPoint(blade);
-            float light = hasTrail
-                ? Mathf.Clamp01((local - lastLocalBlade).magnitude / (FullTrailSpeed * Mathf.Max(Time.deltaTime, 0.001f)))
-                : 0f;
+            Vector3 way = blade - lastBlade;
+            if (hasTrail && way.magnitude < ShortestTrail) return; // ほとんど動いていなければ、次のコマとまとめて描く
+            float light = Mathf.Abs(Mathf.Sin(2f * Mathf.PI * Progress));
             if (hasTrail) Effect.Slash(lastBlade, blade, lastWay, lastLight, light);
             lastBlade = blade;
-            lastWay = way;
-            lastLocalBlade = local;
+            lastWay = hasTrail ? way : Vector3.zero;
             lastLight = light;
             hasTrail = true;
         }
