@@ -7,8 +7,9 @@ namespace ZombieGame
     [Serializable]
     public class ZombieCharacter
     {
-        [Tooltip("ロビーに出す名前。WebGLでは標準のフォントに日本語が入っていないため、英語にする")]
+        [Tooltip("画面に出す名前")]
         [SerializeField] private string name;
+        [SerializeField] private string japaneseName;
 
         [Header("見た目")]
         [Tooltip("体の形。骨の並びはすべての体で同じにしておく")]
@@ -28,7 +29,7 @@ namespace ZombieGame
         [Tooltip("歩きと走りの速さ (%)")]
         [SerializeField] private int speed = 100;
 
-        public string Name => name;
+        public string Name => GameOptions.Language == Language.Japanese ? japaneseName : name;
         public bool IsWoman => isWoman;
         public Material[] Outfits => outfits;
         public SkillKind Skill => skill;

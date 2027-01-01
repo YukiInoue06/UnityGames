@@ -1,11 +1,11 @@
 #!/bin/bash
 # 町と人物の見た目と効果音を最初から作り直し、../Assets に書き出す。4コアのPCで30分ほどかかる。
 #   準備: python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
-#   使い方: ./build.sh [people|motion|props|town|sound|music|title|unity ...]   (何も書かなければ全部)
+#   使い方: ./build.sh [people|motion|props|town|sound|music|title|font|unity ...]   (何も書かなければ全部)
 set -e
 cd "$(dirname "$0")"; mkdir -p work; cd work
 py() { "${PYTHON:-../venv/bin/python}" -W ignore "../$1.py" "${@:2}"; }
-steps=("$@"); [ $# = 0 ] && steps=(people motion props town sound music title unity)
+steps=("$@"); [ $# = 0 ] && steps=(people motion props town sound music title font unity)
 for step in "${steps[@]}"; do case $step in
   people)  # 人物: 距離関数で彫る → Blenderで軽くして、色と凹凸を焼き付ける
     people=(man woman zombie_fire zombie_police zombie_office zombie_a zombiew_b)
@@ -32,5 +32,10 @@ for step in "${steps[@]}"; do case $step in
   title)   # タイトルのロゴ: 自由に使える書体の文字に、欠け、爪あと、血を付ける
     [ -f Anton.ttf ] || curl -sSfo Anton.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf; echo "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab  Anton.ttf" | sha256sum -c --quiet
     py title Anton.ttf Title.png ;;
+  font)    # 日本語の書体: 自由に使える書体から、画面に出す字だけを抜き出す
+    for f in MPLUS1p-ExtraBold.ttf OFL.txt; do [ -f mplus/$f ] || curl -sSfo mplus/$f --create-dirs https://raw.githubusercontent.com/google/fonts/main/ofl/mplus1p/$f; done
+    echo "d17f745712668b0dcd95e42b3634a90a76195228d4abf88a0be8e98ddbc441b2  mplus/MPLUS1p-ExtraBold.ttf
+da15da6b1496d4de18f97e2ad1b722ef8a1c121149c2c93b2cf7eac6ac27b35c  mplus/OFL.txt" | sha256sum -c --quiet
+    py font mplus/MPLUS1p-ExtraBold.ttf ../../Assets/Scripts/Words.cs ../../Assets/Fonts/Japanese.ttf; cp mplus/OFL.txt ../../Assets/Fonts/ ;;
   unity) py unity ../../Assets ;;
 esac; done

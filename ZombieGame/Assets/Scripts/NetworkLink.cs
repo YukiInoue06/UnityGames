@@ -17,8 +17,8 @@ namespace ZombieGame
         /// <summary>codeの部屋に入る用意をする。</summary>
         Task EnterAsync(UnityTransport transport, string code);
 
-        /// <summary>うまくいかなかったわけを、遊ぶ人に見せる短い英語にする。</summary>
-        string Explain(Exception error);
+        /// <summary>うまくいかなかったわけを、遊ぶ人に見せる短い文にする。</summary>
+        Phrase Explain(Exception error);
     }
 
     /// <summary>
@@ -124,9 +124,9 @@ namespace ZombieGame
             NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
             bool isOwn = request.ClientNetworkId == NetworkManager.ServerClientId;
-            string refusal = isOwn ? null : room.Refusal(request.Payload);
+            Phrase refusal = isOwn ? null : room.Refusal(request.Payload);
             response.Approved = refusal == null;
-            response.Reason = refusal;
+            response.Reason = refusal?.English; // 受け取った端末が、自分の言語に直す
             if (!isOwn && response.Approved) greetings[request.ClientNetworkId] = request.Payload;
         }
 
@@ -152,13 +152,13 @@ namespace ZombieGame
 
             string reason = manager.DisconnectReason;
             // 断られたときだけは、部屋の主が書いたわけを出す
-            if (!room.IsOpen) room.Fail(Room.IsRefusal(reason) ? reason : "COULD NOT JOIN THE ROOM");
-            else room.Fail("THE HOST HAS LEFT");
+            if (!room.IsOpen) room.Fail(Room.RefusalOf(reason) ?? Words.CouldNotJoin);
+            else room.Fail(Words.HostHasLeft);
         }
 
         private void NoticeFailure()
         {
-            if (!closed) room.Fail("THE CONNECTION WAS LOST");
+            if (!closed) room.Fail(Words.ConnectionLost);
         }
 
         // ---- やりとり ----

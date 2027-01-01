@@ -50,6 +50,8 @@ namespace ZombieGame
         [SerializeField] private float mapSize = 240f;
         [Tooltip("地図に、ガスの範囲を重ねて描く素材")]
         [SerializeField] private Material gasMap;
+        [Tooltip("体力と経験値のバーを描く素材")]
+        [SerializeField] private Material bars;
 
         private Camera viewCamera;
         private Texture2D disc;
@@ -66,6 +68,7 @@ namespace ZombieGame
         private LeapAttack leap;
         private SoundRadar radar;
         private MiniMap miniMap;
+        private StatusBars statusBars;
         private int zombies; // 最初にいたゾンビの数。プレイヤーも含む
         private int rivalsLeft;
         private float lastFallTime = float.NegativeInfinity;
@@ -102,6 +105,7 @@ namespace ZombieGame
             leap = player.GetComponent<LeapAttack>();
             radar = new SoundRadar(player.transform, viewCamera);
             miniMap = new MiniMap(player.transform, map, mapSize, gasMap);
+            statusBars = new StatusBars(player, level, bars);
         }
 
         private void Start()
@@ -115,6 +119,7 @@ namespace ZombieGame
         private void Update()
         {
             CheckResult();
+            statusBars.Update();
             TouchControls.Hidden = place > 0;
             TouchControls.LeapCharge = leap.Charge;
             Skill skill = character.Skill;
@@ -238,18 +243,17 @@ namespace ZombieGame
             Rect safe = Screen.safeArea;
             float left = safe.xMin + Unit * 4f;
             float top = Screen.height - safe.yMax + Unit * 4f;
-            DrawBar(new Rect(left, top, Unit * 45f, Unit * 4f), Unit * 0.6f, player.Ratio, new Color(0.8f, 0.15f, 0.12f));
-            DrawBar(new Rect(left, top + Unit * 5.2f, Unit * 45f, Unit * 1.6f), Unit * 0.6f,
-                level.Progress, LifeColor);
+            statusBars.Draw(new Vector2(left, top), Unit);
 
-            // WebGLでは標準のフォントに日本語が入っていないため、英語で表示する
-            Rect beside = new Rect(left + Unit * 47.5f, top, Unit * 20f, level.IsMax ? Unit * 4f : Unit * 6.8f);
-            GuiText.Draw($"LV {level.Level}", beside, TextAnchor.MiddleLeft, Unit * 5f, LifeColor);
-            // 最大レベルなら、いっぱいになった経験値のバーの横に、そう書く
-            Rect below = new Rect(beside.x, top + Unit * 4.6f, beside.width, Unit * 2.8f);
-            if (level.IsMax) GuiText.Draw("MAX", below, TextAnchor.MiddleLeft, Unit * 2.6f, LifeColor);
-            DrawRivalCount(new Vector2(left, top + Unit * 12f));
-            DrawPowers(new Vector2(left + Unit * 22f, top + Unit * 12f));
+            const float bottom = StatusBars.SyringeTop + StatusBars.SyringeHeight;
+            Rect beside = new Rect(left + Unit * (StatusBars.Width + 2.5f), top, Unit * 20f,
+                Unit * (level.IsMax ? StatusBars.BloodHeight : bottom));
+            GuiText.Draw(Words.ShortLevel.With(level.Level), beside, TextAnchor.MiddleLeft, Unit * 5f, LifeColor);
+            // 最大レベルなら、いっぱいになった注射器の横に、そう書く
+            Rect below = new Rect(beside.x, top + Unit * StatusBars.SyringeTop, beside.width, Unit * StatusBars.SyringeHeight);
+            if (level.IsMax) GuiText.Draw(Words.Max, below, TextAnchor.MiddleLeft, Unit * 2.6f, LifeColor);
+            DrawRivalCount(new Vector2(left, top + Unit * (bottom + 4.7f)));
+            DrawPowers(new Vector2(left + Unit * 22f, top + Unit * (bottom + 4.7f)));
         }
 
         // 拾った物で強くなっている間の、印と残りの秒数。placeは左の端のまん中
@@ -280,18 +284,18 @@ namespace ZombieGame
             DrawGasTimer();
 
             Vector2 bottom = new Vector2(Screen.width * 0.5f, Screen.height - Unit * 14f);
-            DrawLine($"WATCHING {spectator.Name}", bottom, 5f, Color.white);
-            DrawLine(TouchControls.Visible ? "Tap to watch another zombie" : "Click or press Enter to watch another zombie",
+            DrawLine(Words.Watching.With(spectator.Name), bottom, 5f, Color.white);
+            DrawLine(TouchControls.Visible ? Words.TapToWatch : Words.ClickToWatch,
                 bottom + Vector2.up * (Unit * 5.5f), 3.2f, new Color(1f, 1f, 1f, 0.75f));
             if (!CanQuit)
             {
-                DrawLine("Keep this page open. Your device runs the match for everyone.",
+                DrawLine(Words.KeepPageOpen,
                     bottom + Vector2.up * (Unit * 10f), 3.2f, LevelColor);
                 return;
             }
 
             Draw(QuitPlace, new Color(0f, 0f, 0f, 0.6f));
-            GuiText.Draw("LEAVE", QuitPlace, TextAnchor.MiddleCenter, Unit * 4f, Color.white);
+            GuiText.Draw(Words.Leave, QuitPlace, TextAnchor.MiddleCenter, Unit * 4f, Color.white);
         }
 
         // ゾンビのアイコンと、残りの数。placeは左の端のまん中
@@ -321,7 +325,7 @@ namespace ZombieGame
             Vector2 icon = center - new Vector2(Unit * (isLast ? 0f : 6f), 0f);
             GuiShape.Draw(gasIcon, icon + Vector2.one * (Unit * 0.3f), Unit * 7f, new Color(0f, 0f, 0f, 0.7f));
             GuiShape.Draw(gasIcon, icon, Unit * 7f, GasColor);
-            DrawLine(isLast ? "NOWHERE IS SAFE" : state.IsShrinking ? "GAS IS CLOSING IN" : "GAS MOVES IN",
+            DrawLine(isLast ? Words.NowhereIsSafe : state.IsShrinking ? Words.GasIsClosing : Words.GasMovesIn,
                 center + Vector2.up * (Unit * 4.8f), 2.4f, new Color(color.r, color.g, color.b, 0.9f));
             if (isLast) return;
 
@@ -340,9 +344,9 @@ namespace ZombieGame
             if (state.IsShrinking && state.Stage == 0)
             {
                 float alpha = Mathf.Clamp01(GasTextTime - (gas.StageLength - state.Remaining));
-                DrawLine("POISON GAS IS CLOSING IN", LevelUpCenter, 5f, new Color(GasColor.r, GasColor.g, GasColor.b, alpha));
+                DrawLine(Words.GasWarning, LevelUpCenter, 5f, new Color(GasColor.r, GasColor.g, GasColor.b, alpha));
                 bool isDoomed = GasZone.IsDoomed(player.transform.position);
-                DrawLine(isDoomed ? "FOLLOW THE LINE ON THE MAP TO SAFETY" : "YOU ARE SAFE HERE FOR NOW", LevelUpCenter + Vector2.up * (Unit * 6f), 3f,
+                DrawLine(isDoomed ? Words.GasRun : Words.GasStay, LevelUpCenter + Vector2.up * (Unit * 6f), 3f,
                     new Color(1f, 1f, 1f, alpha));
             }
 
@@ -406,10 +410,10 @@ namespace ZombieGame
             float time = Time.time - startTime;
             if (time >= GoalTime || level.LastLevelUpTime > startTime) return;
             float alpha = Mathf.Min(1f, GoalTime - time);
-            DrawLine("ZOMBIE BATTLE ROYALE", LevelUpCenter, 6f, new Color(RivalColor.r, RivalColor.g, RivalColor.b, alpha));
-            DrawLine("BE THE LAST ZOMBIE STANDING", LevelUpCenter + Vector2.up * (Unit * 6.5f), 3.6f,
+            DrawLine(Words.Goal, LevelUpCenter, 6f, new Color(RivalColor.r, RivalColor.g, RivalColor.b, alpha));
+            DrawLine(Words.GoalDetail, LevelUpCenter + Vector2.up * (Unit * 6.5f), 3.6f,
                 new Color(1f, 1f, 1f, alpha));
-            DrawLine("FOLLOW THE SOUND WAVES TO FIND OTHERS", LevelUpCenter + Vector2.up * (Unit * 11.5f), 2.8f,
+            DrawLine(Words.GoalHint, LevelUpCenter + Vector2.up * (Unit * 11.5f), 2.8f,
                 new Color(1f, 1f, 1f, 0.8f * alpha));
         }
 
@@ -421,7 +425,7 @@ namespace ZombieGame
             Skill skill = character.Skill;
             string skillWait = skill.Stock > 1 && skill.IsReady ? $" x{skill.Count}"
                 : skill.IsReady ? "" : $" ({Mathf.CeilToInt(skill.Wait)})";
-            DrawLine($"WASD  MOVE     SHIFT  RUN     SPACE / CLICK  ATTACK     E / RIGHT CLICK  LEAP{leapWait}     Q  {SkillLook.LabelOf(skill.Kind)}{skillWait}     WHEEL  ZOOM",
+            DrawLine(Words.KeyGuide.With(leapWait, SkillLook.LabelOf(skill.Kind), skillWait),
                 new Vector2(Screen.width * 0.5f, Screen.height - Unit * 3f), size, new Color(1f, 1f, 1f, 0.75f));
         }
 
@@ -457,7 +461,7 @@ namespace ZombieGame
             // 一度吸い取ったら、やり方はもう分かっている
             if (nearest == null || absorber.Count > 0 || absorber.Target != null) return;
             Vector2 above = ToGui(player.transform.position + Vector3.up * TextHeight);
-            DrawLine("STAND STILL TO ABSORB", above, 4f, LifeColor);
+            DrawLine(Words.AbsorbHint, above, 4f, LifeColor);
         }
 
         // いちばん近くに落ちている物の上に、何が手に入るかを出す。今は拾えない物なら、そのわけを出す
@@ -479,7 +483,7 @@ namespace ZombieGame
 
             if (nearest == null) return;
             bool useful = nearest.IsUseful(player);
-            string label = useful ? nearest.Label : nearest.Kind == ItemKind.Tonic ? "HP IS FULL" : "LEVEL IS MAX";
+            string label = useful ? nearest.Label : nearest.Kind == ItemKind.Tonic ? Words.HealthIsFull : Words.LevelIsMax;
             Color color = useful ? ColorOf(nearest.Kind) : Color.white;
             color.a = 0.9f;
             DrawLine(label, ToGui(nearest.Position + Vector3.up * 1.1f), 2.8f, color);
@@ -502,9 +506,9 @@ namespace ZombieGame
             float gained = level.LastGainTime;
             float healed = player.LastHealTime;
             float powered = power.LastTime;
-            DrawGain($"+{level.LastGain} EXP", gained, 0, LifeColor);
+            DrawGain(Words.GainExperience.With(level.LastGain), gained, 0, LifeColor);
             int line = IsJustAfter(gained, healed) ? 1 : 0;
-            if (player.LastHeal > 0) DrawGain($"+{player.LastHeal} HP", healed, line, HealthColor);
+            if (player.LastHeal > 0) DrawGain(Words.GainHealth.With(player.LastHeal), healed, line, HealthColor);
             line = (IsJustAfter(gained, powered) ? 1 : 0) + (IsJustAfter(healed, powered) ? 1 : 0);
             DrawGain(Item.NameOf(power.LastKind), powered, line, ColorOf(power.LastKind));
         }
@@ -534,8 +538,8 @@ namespace ZombieGame
             float alpha = Mathf.Min(1f, (LevelUpTime - time) * 2f);
             // 出た瞬間だけ大きくして、すぐに落ち着かせる
             float pop = 1f + 0.5f * Mathf.Clamp01(1f - time / 0.2f);
-            string evolved = character.LastEvolveTime >= level.LastLevelUpTime ? "   EVOLVED!" : "";
-            DrawLine($"LEVEL {level.Level}{evolved}", LevelUpCenter, 10f * pop, new Color(LevelColor.r, LevelColor.g, LevelColor.b, alpha));
+            Phrase news = character.LastEvolveTime >= level.LastLevelUpTime ? Words.Evolved : Words.LevelUp;
+            DrawLine(news.With(level.Level), LevelUpCenter, 10f * pop, new Color(LevelColor.r, LevelColor.g, LevelColor.b, alpha));
             DrawLine(level.GainText, LevelUpCenter + Vector2.up * (Unit * 9f), 3.6f, new Color(1f, 1f, 1f, alpha));
         }
 
@@ -568,12 +572,11 @@ namespace ZombieGame
             DrawScreen(won ? new Color(0.02f, 0.06f, 0.01f, 0.7f * fade) : new Color(0.12f, 0f, 0f, 0.75f * fade));
 
             Color titleColor = won ? new Color(0.55f, 0.85f, 0.25f, fade) : new Color(0.9f, 0.2f, 0.15f, fade);
-            DrawCentered(won ? "YOU WIN" : "GAME OVER", -10f, 13f, titleColor);
-            DrawCentered($"#{place} OF {zombies} ZOMBIES", 3f, 7f, new Color(1f, 1f, 1f, fade));
+            DrawCentered(won ? Words.YouWin : Words.GameOver, -10f, 13f, titleColor);
+            DrawCentered(Words.Place.With(place, zombies), 3f, 7f, new Color(1f, 1f, 1f, fade));
             if (match != null && !won && !IsContinuing) DrawWinner(fade);
             if (!CanLeave) return;
-            string next = match == null ? "return to the lobby" : IsContinuing ? "watch the others" : "return to the room";
-            DrawCentered($"Tap or press Enter to {next}", match == null ? 14f : 18f, 4.5f, Color.white);
+            DrawCentered(match == null ? Words.ToLobby : IsContinuing ? Words.ToWatch : Words.ToRoom, match == null ? 14f : 18f, 4.5f, Color.white);
         }
 
         // 遊ぶ人が全員倒れて終わったときは、勝ったゾンビはまだ決まっていない
@@ -583,7 +586,7 @@ namespace ZombieGame
             foreach (OnlineBody body in match.Bodies)
             {
                 if (body.Health.IsDead || body.Health.Team != Team.Zombie) continue;
-                DrawCentered($"WINNER: {match.NameOf(body)}", 10.5f, 4.5f, new Color(LevelColor.r, LevelColor.g, LevelColor.b, fade));
+                DrawCentered(Words.Winner.With(match.NameOf(body)), 10.5f, 4.5f, new Color(LevelColor.r, LevelColor.g, LevelColor.b, fade));
             }
         }
 

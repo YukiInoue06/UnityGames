@@ -35,9 +35,9 @@ namespace ZombieGame
             dot = GuiShape.Create(32, GuiShape.Disc, 0.2f);
             stats = new[]
             {
-                new Stat(roster, "HEALTH", "", c => c.Health),
-                new Stat(roster, "ATTACK", "", c => c.Attack),
-                new Stat(roster, "SPEED", "%", c => c.Speed)
+                new Stat(roster, Words.Health, "", c => c.Health),
+                new Stat(roster, Words.AttackPower, "", c => c.Attack),
+                new Stat(roster, Words.Speed, "%", c => c.Speed)
             };
         }
 
@@ -82,7 +82,7 @@ namespace ZombieGame
             if (!ShowsStats) return;
             for (int i = 0; i < stats.Length; i++) stats[i].Draw(LineAt(i, unit), unit, roster[index], alpha);
             Rect skill = LineAt(stats.Length, unit);
-            GuiText.Draw("SKILL", skill, TextAnchor.MiddleLeft, unit * 3.2f, Fade(Bone, alpha));
+            GuiText.Draw(Words.Skill, skill, TextAnchor.MiddleLeft, unit * 3.2f, Fade(Bone, alpha));
             skill.xMin += unit * 22f; // 棒の左の端にそろえる
             GuiText.Draw(SkillLook.NameOf(roster[index].Skill), skill, TextAnchor.MiddleLeft, unit * 3.2f, Fade(Bone, alpha));
         }
@@ -108,13 +108,13 @@ namespace ZombieGame
         // 強さの1種類。棒の長さは、いちばん低い人と高い人の間のどこかで決まる
         private class Stat
         {
-            private readonly string label;
+            private readonly Phrase label;
             private readonly string suffix;
             private readonly Func<ZombieCharacter, int> value;
             private readonly int lowest = int.MaxValue;
             private readonly int highest = int.MinValue;
 
-            public Stat(CharacterRoster roster, string label, string suffix, Func<ZombieCharacter, int> value)
+            public Stat(CharacterRoster roster, Phrase label, string suffix, Func<ZombieCharacter, int> value)
             {
                 this.label = label;
                 this.suffix = suffix;

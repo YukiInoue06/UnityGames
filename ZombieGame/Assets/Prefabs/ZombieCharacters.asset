@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   characters:
   - name: FIREFIGHTER
+    japaneseName: "\u6d88\u9632\u58eb"
     mesh: {fileID: 4300000, guid: 08ce5e3b36233821c9048b2ef4ad7f68, type: 2}
     evolved:
     - {fileID: 4300000, guid: a6a3e6549234f0be370f3369e6435282, type: 2}
@@ -27,6 +28,7 @@ MonoBehaviour:
     attack: 31
     speed: 95
   - name: POLICE OFFICER
+    japaneseName: "\u8b66\u5bdf\u5b98"
     mesh: {fileID: 4300000, guid: 33e716d1cba0795bdfde207930655a27, type: 2}
     evolved:
     - {fileID: 4300000, guid: 7a0fa900127517325673974b2d2907ea, type: 2}
@@ -40,6 +42,7 @@ MonoBehaviour:
     attack: 36
     speed: 100
   - name: OFFICE WORKER
+    japaneseName: "\u30b5\u30e9\u30ea\u30fc\u30de\u30f3"
     mesh: {fileID: 4300000, guid: 8616b83e86396958c9a19cf76153617f, type: 2}
     evolved:
     - {fileID: 4300000, guid: 187f44ca2dd38e38a6c744d88775ff3c, type: 2}
@@ -53,6 +56,7 @@ MonoBehaviour:
     attack: 35
     speed: 105
   - name: CIVILIAN A
+    japaneseName: "\u4e00\u822c\u4ebaA"
     mesh: {fileID: 4300000, guid: 4f3ce53107fe496f3bd7b1b9c373db8d, type: 2}
     evolved:
     - {fileID: 4300000, guid: 11ae326562136d7de720914afcc117ad, type: 2}
@@ -67,6 +71,7 @@ MonoBehaviour:
     attack: 34
     speed: 100
   - name: CIVILIAN B
+    japaneseName: "\u4e00\u822c\u4ebaB"
     mesh: {fileID: 4300000, guid: 2536ab46711ffad96b31f7cafc7f7b24, type: 2}
     evolved:
     - {fileID: 4300000, guid: 4406b9693cafe14e33911b73c551f8e5, type: 2}

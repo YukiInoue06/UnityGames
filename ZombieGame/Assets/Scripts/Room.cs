@@ -14,9 +14,8 @@ namespace ZombieGame
         // 通信の中身か、シーンに置く物や場所を変えたら増やす。古いページを開いたままの人と、かみ合わないまま始めてしまわないようにする
         private const int Version = 5;
 
-        private const string OldPage = "PLEASE RELOAD THE PAGE";
-        private const string Full = "THE ROOM IS FULL";
-        private const string Started = "THE MATCH HAS ALREADY STARTED";
+        // 部屋の主が、入ってこようとしている人を断るわけ
+        private static readonly Phrase[] Refusals = { Words.OldPage, Words.RoomIsFull, Words.AlreadyStarted };
 
         public class Member
         {
@@ -37,14 +36,14 @@ namespace ZombieGame
             this.character = character;
             IsHost = isHost;
             Current = this;
-            Notice = "";
+            Notice = null;
         }
 
         /// <summary>今入っている部屋。1人で遊んでいるときはnull。</summary>
         public static Room Current { get; private set; }
 
-        /// <summary>部屋に入れなかったり、部屋がなくなったりしたわけ。何もなければ空。</summary>
-        public static string Notice { get; set; } = "";
+        /// <summary>部屋に入れなかったり、部屋がなくなったりしたわけ。何もなければnull。</summary>
+        public static Phrase Notice { get; set; }
 
         /// <summary>部屋を作った人ならtrue。この人の端末が、全員の体力や、ほかのゾンビと人間を受け持つ。</summary>
         public bool IsHost { get; }
@@ -74,7 +73,7 @@ namespace ZombieGame
         public static void Forget()
         {
             Current = null;
-            Notice = "";
+            Notice = null;
         }
 
         /// <summary>自分から部屋を出る。</summary>
@@ -86,7 +85,7 @@ namespace ZombieGame
         }
 
         /// <summary>つながりが切れたか、入れなかった。</summary>
-        public void Fail(string reason)
+        public void Fail(Phrase reason)
         {
             if (Current != this) return;
             Current = null;
@@ -101,17 +100,17 @@ namespace ZombieGame
         public byte[] Greeting => new[] { (byte)Version, (byte)character };
 
         /// <summary>部屋の主が、入ってこようとしている人を断るわけ。入れてよければnull。</summary>
-        public string Refusal(byte[] greeting)
+        public Phrase Refusal(byte[] greeting)
         {
-            if (greeting == null || greeting.Length != 2 || greeting[0] != Version) return OldPage;
-            if (members.Count >= MaxMembers) return Full;
-            return Match != null ? Started : null;
+            if (greeting == null || greeting.Length != 2 || greeting[0] != Version) return Words.OldPage;
+            if (members.Count >= MaxMembers) return Words.RoomIsFull;
+            return Match != null ? Words.AlreadyStarted : null;
         }
 
-        /// <summary>Refusalが返したわけかどうか。</summary>
-        public static bool IsRefusal(string reason)
+        /// <summary>部屋の主から届いた英語の文字が、断られたわけなら、それを返す。違えばnull。</summary>
+        public static Phrase RefusalOf(string reason)
         {
-            return reason == OldPage || reason == Full || reason == Started;
+            return Array.Find(Refusals, refusal => refusal.English == reason);
         }
 
         /// <summary>部屋の主が、部屋を作り終えた。</summary>

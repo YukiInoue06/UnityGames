@@ -184,8 +184,8 @@ namespace ZombieGame
         {
             string character = body.GetComponent<ZombieBody>().Character.Name;
             int slot = bodies.IndexOf(body);
-            if (slot == OwnSlot) return $"YOU ({character})";
-            return slot < plan.Players.Length && body.IsPlayer ? $"P{slot + 1} ({character})" : $"COMPUTER ({character})";
+            if (slot == OwnSlot) return Words.OwnZombie.With(character);
+            return slot < plan.Players.Length && body.IsPlayer ? $"P{slot + 1} ({character})" : Words.ComputerZombie.With(character);
         }
 
         // ---- 当たったかどうか ----

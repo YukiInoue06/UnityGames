@@ -6,12 +6,12 @@ namespace ZombieGame
     /// <summary>ロビーの、押すと何かが起きるボタン。</summary>
     public class LobbyButton : LobbyItem
     {
-        private readonly string label;
+        private readonly Phrase label;
         private readonly Color color;
         private readonly Texture2D slab;
         private readonly Action chosen;
 
-        public LobbyButton(string label, Color color, Texture2D slab, Action chosen)
+        public LobbyButton(Phrase label, Color color, Texture2D slab, Action chosen)
         {
             this.label = label;
             this.color = color;
@@ -23,7 +23,7 @@ namespace ZombieGame
         public Func<bool> CanChoose { get; set; }
 
         /// <summary>押せない間に、名前の代わりに出す文字。名前のままでよければnull。</summary>
-        public Func<string> Reason { get; set; }
+        public Func<Phrase> Reason { get; set; }
 
         private bool IsReady => CanChoose == null || CanChoose();
 

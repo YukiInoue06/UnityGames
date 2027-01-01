@@ -66,10 +66,10 @@ namespace ZombieGame
             return hours >= -6.5 ? "us-east1" : "us-west1";
         }
 
-        public string Explain(Exception error)
+        public Phrase Explain(Exception error)
         {
-            if (string.IsNullOrEmpty(Application.cloudProjectId)) return "ONLINE PLAY IS NOT SET UP YET";
-            if (!(error is RelayServiceException relay)) return "COULD NOT REACH THE SERVER";
+            if (string.IsNullOrEmpty(Application.cloudProjectId)) return Words.NotSetUp;
+            if (!(error is RelayServiceException relay)) return Words.NoServer;
             switch (relay.Reason)
             {
                 case RelayExceptionReason.JoinCodeNotFound:
@@ -77,11 +77,11 @@ namespace ZombieGame
                 case RelayExceptionReason.EntityNotFound:
                 case RelayExceptionReason.InvalidArgument:
                 case RelayExceptionReason.InvalidRequest:
-                    return "NO ROOM WITH THAT CODE";
+                    return Words.NoSuchRoom;
                 case RelayExceptionReason.RateLimited:
-                    return "TOO MANY TRIES. WAIT A MOMENT";
+                    return Words.TooManyTries;
                 default:
-                    return "COULD NOT REACH THE SERVER";
+                    return Words.NoServer;
             }
         }
     }

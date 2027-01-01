@@ -285,7 +285,7 @@ namespace ZombieGame
 
             DrawStick(moveStick, StickCenter);
             DrawAttackButton(AttackCenter);
-            DrawChargeButton(LeapCenter, pounce, "LEAP", Leap, LeapCharge);
+            DrawChargeButton(LeapCenter, pounce, Words.Leap, Leap, LeapCharge);
             DrawChargeButton(SkillCenter, skillIcons[(int)skillKind], SkillLook.LabelOf(skillKind), Skill, skillCharge);
             DrawCount(SkillCenter);
             DrawZoomButton(ZoomInCenter, true);
@@ -299,14 +299,14 @@ namespace ZombieGame
             Vector2 knob = stick.Held ? center + stick.Tilt * StickRadius : center;
             DrawDisc(center, StickRadius, 0.15f);
             DrawDisc(knob, StickRadius * 0.45f, stick.Held ? 0.6f : 0.3f);
-            if (!stick.Held) DrawLabel("MOVE", center, StickRadius, 0.8f);
+            if (!stick.Held) DrawLabel(Words.Move, center, StickRadius, 0.8f);
         }
 
         private void DrawAttackButton(Vector2 center)
         {
             DrawDisc(center, AttackRadius, Attack ? 0.5f : 0.25f);
             Draw(claw, center, Vector2.one * (AttackRadius * 1.5f), Attack ? 1f : 0.8f);
-            DrawLabel("ATTACK", center, AttackRadius, 0.8f);
+            DrawLabel(Words.Attack, center, AttackRadius, 0.8f);
         }
 
         // 使った後は暗くなり、中の丸が元の大きさに戻ると、また使える

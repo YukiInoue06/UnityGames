@@ -45,10 +45,9 @@ namespace ZombieGame
 
         public float LastLevelUpTime { get; private set; } = float.NegativeInfinity;
 
-        // WebGLでは標準のフォントに日本語が入っていないため、英語で表示する
         /// <summary>レベルアップで何が上がったかの説明。</summary>
         public string GainText =>
-            $"MAX HP +{healthGain}   ATTACK +{damageGain}   SPEED +{Mathf.RoundToInt(speedGain * 100f)}%";
+            Words.LevelGain.With(healthGain, damageGain, Mathf.RoundToInt(speedGain * 100f));
 
         private void Awake()
         {

@@ -46,16 +46,16 @@ namespace ZombieGame
             this.makePlan = makePlan;
             this.begun = begun;
 
-            create = new LobbyButton("CREATE ROOM", startColor, slab, CreateRoom);
-            join = new LobbyButton("JOIN ROOM", startColor, slab, OpenJoin);
-            back = new LobbyButton("BACK", LobbyItem.Stone, slab, GoBack);
-            enter = new LobbyButton("JOIN", startColor, slab, EnterRoom) { CanChoose = () => code.IsComplete };
-            start = new LobbyButton("START GAME", startColor, slab, () => Room.Current.Begin(makePlan(Room.Current)))
+            create = new LobbyButton(Words.CreateRoom, startColor, slab, CreateRoom);
+            join = new LobbyButton(Words.JoinRoom, startColor, slab, OpenJoin);
+            back = new LobbyButton(Words.Back, LobbyItem.Stone, slab, GoBack);
+            enter = new LobbyButton(Words.Join, startColor, slab, EnterRoom) { CanChoose = () => code.IsComplete };
+            start = new LobbyButton(Words.StartGame, startColor, slab, () => Room.Current.Begin(makePlan(Room.Current)))
             {
                 CanChoose = () => Room.Current != null && Room.Current.CanBegin,
                 Reason = () => WaitText(Room.Current)
             };
-            leave = new LobbyButton("LEAVE ROOM", LobbyItem.Stone, slab, LeaveRoom);
+            leave = new LobbyButton(Words.LeaveRoom, LobbyItem.Stone, slab, LeaveRoom);
 
             chooseMenu = new LobbyMenu(null, create, join, back);
             joinMenu = new LobbyMenu(code, enter, back);
@@ -110,14 +110,14 @@ namespace ZombieGame
                 return;
             }
 
-            Room.Notice = "";
+            Room.Notice = null;
             if (page == Page.Join) Show(Page.Choose);
             else close();
         }
 
         private void OpenJoin()
         {
-            Room.Notice = "";
+            Room.Notice = null;
             Show(Page.Join);
         }
 
@@ -172,16 +172,16 @@ namespace ZombieGame
 
         private void DrawChoose(float unit, float alpha)
         {
-            DrawText("MULTIPLAYER", 27f, 8f, 6f, LobbyLayout.Heading, alpha);
-            if (Room.Notice != "") DrawText(Room.Notice, 37f, 8f, 3.2f, CodeColor, alpha);
-            else DrawText("UP TO 4 PLAYERS", 37f, 8f, 3.2f, Bone, alpha);
+            DrawText(Words.Multiplayer, 27f, 8f, 6f, LobbyLayout.Heading, alpha);
+            if (Room.Notice != null) DrawText(Room.Notice, 37f, 8f, 3.2f, CodeColor, alpha);
+            else DrawText(Words.UpToFour, 37f, 8f, 3.2f, Bone, alpha);
             chooseMenu.Draw(unit, alpha);
         }
 
         private void DrawJoin(float unit, float alpha)
         {
-            if (Room.Notice != "") DrawText(Room.Notice, 23f, 7f, 3.2f, CodeColor, alpha);
-            else DrawText("ENTER THE ROOM CODE", 23f, 7f, 4.4f, LobbyLayout.Heading, alpha);
+            if (Room.Notice != null) DrawText(Room.Notice, 23f, 7f, 3.2f, CodeColor, alpha);
+            else DrawText(Words.EnterCode, 23f, 7f, 4.4f, LobbyLayout.Heading, alpha);
             joinMenu.Draw(unit, alpha);
         }
 
@@ -190,13 +190,13 @@ namespace ZombieGame
             character.ShowsStats = false;
             if (!room.IsOpen)
             {
-                DrawText(room.IsHost ? "CREATING A ROOM..." : "JOINING THE ROOM...", 38f, 8f, 5f, Bone, alpha);
+                DrawText(room.IsHost ? Words.CreatingRoom : Words.JoiningRoom, 38f, 8f, 5f, Bone, alpha);
                 leave.Draw(unit, false, false, alpha);
                 return;
             }
 
             Rect line = LobbyLayout.PlaceAt(23f, 10f);
-            GuiText.Draw("ROOM", line, TextAnchor.MiddleLeft, unit * 4f, Fade(LobbyLayout.Heading, alpha));
+            GuiText.Draw(Words.RoomCode, line, TextAnchor.MiddleLeft, unit * 4f, Fade(LobbyLayout.Heading, alpha));
             GuiText.Draw(room.Code, line, TextAnchor.MiddleRight, unit * Mathf.Min(8f, 50f / room.Code.Length),
                 Fade(CodeColor, alpha));
             for (int i = 0; i < Room.MaxMembers; i++) DrawMember(room, i, LobbyLayout.PlaceAt(34f + 5f * i, 4.9f), unit, alpha);
@@ -207,10 +207,10 @@ namespace ZombieGame
                 GuiText.Draw(WaitText(room), start.Place, TextAnchor.MiddleCenter, unit * 4.4f, Fade(Bone, alpha * 0.8f));
         }
 
-        private static string WaitText(Room room)
+        private static Phrase WaitText(Room room)
         {
-            if (room.Members.Count < 2) return "WAITING FOR PLAYERS";
-            return room.IsAllWaiting ? "WAITING FOR THE HOST" : "A MATCH IS STILL ON";
+            if (room.Members.Count < 2) return Words.WaitingForPlayers;
+            return room.IsAllWaiting ? Words.WaitingForHost : Words.MatchStillOn;
         }
 
         private void DrawMember(Room room, int index, Rect line, float unit, float alpha)
@@ -228,8 +228,8 @@ namespace ZombieGame
 
             Room.Member member = room.Members[index];
             GuiText.Draw(character.NameOf(member.Character), name, TextAnchor.MiddleLeft, size, color);
-            string note = member.Id == room.OwnId ? "YOU" : !member.IsWaiting ? "PLAYING" : index == 0 ? "HOST" : "";
-            GuiText.Draw(note, line, TextAnchor.MiddleRight, size, Fade(CodeColor, alpha));
+            Phrase note = member.Id == room.OwnId ? Words.You : !member.IsWaiting ? Words.Playing : index == 0 ? Words.Host : null;
+            if (note != null) GuiText.Draw(note, line, TextAnchor.MiddleRight, size, Fade(CodeColor, alpha));
         }
 
         private static void DrawText(string text, float top, float height, float size, Color color, float alpha)

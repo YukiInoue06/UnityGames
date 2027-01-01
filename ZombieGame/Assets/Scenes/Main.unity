@@ -608,6 +608,7 @@ MonoBehaviour:
   map: {fileID: 2800000, guid: e1e2597ddb310969ca85d14a9e591ba8, type: 3}
   mapSize: 240
   gasMap: {fileID: 2100000, guid: e105339f5595cc646a16444e2f1a0a70, type: 2}
+  bars: {fileID: 2100000, guid: 841ba01bcc9156335c6d3e70a465a097, type: 2}
 --- !u!1 &300003
 GameObject:
   m_ObjectHideFlags: 0
@@ -83239,6 +83240,7 @@ MonoBehaviour:
   items: {fileID: 304263}
   music: {fileID: 304262}
   logo: {fileID: 2800000, guid: 7da609f51d429125392faf4c4fd09f62, type: 3}
+  japanese: {fileID: 12800000, guid: af160f1f1d1cfd663b4febe51640d92c, type: 3}
 --- !u!114 &304262
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -32,18 +32,18 @@ namespace ZombieGame
 
         public Vector3 Position { get; private set; }
 
-        // WebGLでは標準のフォントに日本語が入っていないため、英語で表示する
+        /// <summary>画面に出す、手に入る物の説明。</summary>
         public string Label => kind switch
         {
-            ItemKind.Tonic => $"+{amount} HP",
-            ItemKind.Brain => $"+{amount} EXP",
-            _ => $"{NameOf(kind)} {amount}s"
+            ItemKind.Tonic => Words.GainHealth.With(amount),
+            ItemKind.Brain => Words.GainExperience.With(amount),
+            _ => Words.ForSeconds.With(NameOf(kind), amount)
         };
 
         /// <summary>しばらく強くなる物の、効き目の呼び名。</summary>
-        public static string NameOf(ItemKind kind)
+        public static Phrase NameOf(ItemKind kind)
         {
-            return kind == ItemKind.Syringe ? "ATTACK UP" : "DEFENSE UP";
+            return kind == ItemKind.Syringe ? Words.AttackUp : Words.DefenseUp;
         }
 
         /// <summary>positionに1つ置く。materialsは、物の本体と、地面を照らす光。</summary>

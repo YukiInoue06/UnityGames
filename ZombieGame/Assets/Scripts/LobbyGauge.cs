@@ -8,13 +8,13 @@ namespace ZombieGame
     {
         private static readonly Color Blood = new Color(0.5f, 0.012f, 0.008f);
 
-        private readonly string label;
+        private readonly Phrase label;
         private readonly int max;
         private readonly Func<int> read;
         private readonly Action<int> write;
         private bool sliding;
 
-        public LobbyGauge(string label, int max, Func<int> read, Action<int> write)
+        public LobbyGauge(Phrase label, int max, Func<int> read, Action<int> write)
         {
             this.label = label;
             this.max = max;

@@ -38,6 +38,8 @@ namespace ZombieGame
         [SerializeField] private ItemField items;
         [SerializeField] private LobbyMusic music;
         [SerializeField] private Texture2D logo;
+        [Tooltip("日本語の書体。使う字だけが入っている")]
+        [SerializeField] private Font japanese;
 
         private Npc[] npcs;
         private ZombieBody hero;
@@ -48,6 +50,7 @@ namespace ZombieGame
         private LobbyButton multiplayer;
         private LobbyButton options;
         private LobbyGauge volume;
+        private LobbySwitch language;
         private LobbyButton back;
         private LobbyMenu lobbyMenu;
         private LobbyMenu optionsMenu;
@@ -74,6 +77,7 @@ namespace ZombieGame
         private void Awake()
         {
             useGUILayout = false; // 描くだけなので、配置の計算は省く
+            GuiText.Japanese = japanese;
 
             // 始まるまで、だれも動かない。町の全員が、立ったまま待つ
             npcs = FindObjectsByType<Npc>();
@@ -86,13 +90,15 @@ namespace ZombieGame
             const float aspect = LobbyLayout.Width / 11f;
             Texture2D slab = GuiShape.Create(620, 110, (x, y) => LobbyButton.SlabShape(x, y, aspect), 0.03f);
             character = new LobbyPicker(hero.Roster, slab, () => hero.Index, SetCharacter);
-            start = new LobbyButton("SINGLE PLAYER", StartColor, slab, Begin);
-            multiplayer = new LobbyButton("MULTIPLAYER", StartColor, slab, () => online.Open());
-            options = new LobbyButton("OPTIONS", LobbyItem.Stone, slab, () => Show(Page.Options));
-            volume = new LobbyGauge("SOUND", GameOptions.MaxVolume, () => GameOptions.Volume, SetVolume);
-            back = new LobbyButton("BACK", LobbyItem.Stone, slab, () => Show(Page.Lobby));
+            start = new LobbyButton(Words.SinglePlayer, StartColor, slab, Begin);
+            multiplayer = new LobbyButton(Words.Multiplayer, StartColor, slab, () => online.Open());
+            options = new LobbyButton(Words.Options, LobbyItem.Stone, slab, () => Show(Page.Options));
+            volume = new LobbyGauge(Words.Sound, GameOptions.MaxVolume, () => GameOptions.Volume, SetVolume);
+            language = new LobbySwitch(Words.Language, new[] { Words.English, Words.Japanese }, slab,
+                () => (int)GameOptions.Language, value => GameOptions.Language = (Language)value);
+            back = new LobbyButton(Words.Back, LobbyItem.Stone, slab, () => Show(Page.Lobby));
             lobbyMenu = new LobbyMenu(character, start, multiplayer, options);
-            optionsMenu = new LobbyMenu(null, volume, back);
+            optionsMenu = new LobbyMenu(null, volume, language, back);
             online = new OnlineLobby(character, slab, StartColor,
                 () => Turn(Page.Online), () => Show(Page.Lobby),
                 room => MatchPlan.Make(room.Members, player.GetComponent<Health>()), BeginOnline);
@@ -106,7 +112,7 @@ namespace ZombieGame
             music.Play(0f);
             lobbyTime = float.NegativeInfinity;
             // オンラインの試合から戻ってきたか、部屋がなくなったときは、オンラインのページから始める
-            if (Room.Current != null || Room.Notice != "") online.Open();
+            if (Room.Current != null || Room.Notice != null) online.Open();
             else Show(Page.Lobby);
         }
 
@@ -233,8 +239,9 @@ namespace ZombieGame
             start.Place = LobbyLayout.PlaceAt(56f, 11f);
             multiplayer.Place = LobbyLayout.PlaceAt(69.5f, 11f);
             options.Place = LobbyLayout.PlaceAt(82.5f, 10f);
-            volume.Place = LobbyLayout.PlaceAt(61f, 9f);
-            back.Place = LobbyLayout.PlaceAt(78f, 11f);
+            volume.Place = LobbyLayout.PlaceAt(44f, 9f);
+            language.Place = LobbyLayout.PlaceAt(63.5f, 9f);
+            back.Place = LobbyLayout.PlaceAt(80f, 11f);
         }
 
         private void OnGUI()
@@ -280,7 +287,7 @@ namespace ZombieGame
         private void DrawGuide(Rect above, float alpha)
         {
             float glow = 0.72f + 0.28f * Mathf.Cos((Time.time - openTime) * 3f);
-            string guide = TouchControls.Visible ? "TAP TO START" : "CLICK OR PRESS ENTER TO START";
+            Phrase guide = TouchControls.Visible ? Words.TapToStart : Words.ClickToStart;
             Rect line = new Rect(above.x, above.yMax + Unit * 5f, above.width, Unit * 8f);
             GuiText.Draw(guide, line, TextAnchor.MiddleCenter, Mathf.Min(Unit * 5f, above.width * 0.05f),
                 new Color(1f, 1f, 1f, glow * alpha));
@@ -303,7 +310,7 @@ namespace ZombieGame
 
             Color heading = LobbyLayout.Heading;
             heading.a = alpha;
-            GuiText.Draw("OPTIONS", LobbyLayout.PlaceAt(42.5f, 8f), TextAnchor.MiddleLeft, Unit * 6f, heading);
+            GuiText.Draw(Words.Options, LobbyLayout.PlaceAt(26f, 8f), TextAnchor.MiddleLeft, Unit * 6f, heading);
             optionsMenu.Draw(Unit, alpha);
         }
 

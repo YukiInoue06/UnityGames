@@ -12,6 +12,7 @@ python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
 ./build.sh sound unity # 効果音だけ変えたとき
 ./build.sh music unity # ロビーの曲だけ変えたとき
 ./build.sh title unity # タイトルのロゴだけ変えたとき
+./build.sh font unity # 画面の言葉を変えたとき
 ```
 
 Blenderは `bpy` としてPythonに入るので、別にインストールしなくてよい。効果音と曲を作るには `ffmpeg` も必要。途中のファイルは `work/` にできる (Gitには入れない)。
@@ -43,7 +44,20 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 | `sounds.py` | 効果音。録音された素材を切り出して重ね、ない音は計算で作る。**どの音をどれだけの大きさで鳴らすか**もここで決める |
 | `music.py` | ロビーの曲の楽譜と、録音された楽器の並べ方、響き。`music.sha256` は、使う録音の一覧 |
 | `title.py` | タイトル画面と、ページの読み込み中に出すロゴ「Zombest」。書体は [Anton](https://github.com/googlefonts/AntonFont) (SIL Open Font License 1.1) |
+| `font.py` | 画面に出す日本語の書体。[M PLUS 1p](https://github.com/google/fonts/tree/main/ofl/mplus1p) ExtraBold (SIL Open Font License 1.1) から、使う字だけを抜き出す |
 | `unity.py` | Unityのファイルに書き出す。人間とゾンビの強さ、レベルの上がり方もここで決める。5人の名前、強さ、スキルは `CHARACTERS`、スキルの数値は `skillset`、ガスの予定は `GAS` |
+
+## 画面の言葉を変えるとき
+
+- 言葉は、全部 `Assets/Scripts/Words.cs` にある。1行に、英語と日本語を並べて書く。キャラクターの名前だけは、`unity.py` の `CHARACTERS` にある (英語が最初、日本語が最後)。
+- 日本語の書体には、この2か所に出てくる漢字だけを入れて、ページを軽くしている。**言葉を変えたら `./build.sh font unity` を実行する。** 忘れると、新しい漢字が画面に出ない。
+- 言語は、オプション画面で切り替える。まだ選んでいない人には、端末の言語が日本語なら日本語、それ以外なら英語で出る。
+- オンラインの部屋に入れなかったわけは、英語の文で送り、受け取った側が自分の言語に直して出す。英語の文を変えると、古いページを開いている人とは通じなくなる。
+
+## 体力と経験値のバーを変えるとき
+
+- 絵は `Assets/Shaders/Bars.hlsl` が計算で描く。画像は使わない。体力は、縁の欠けた入れ物にたまった血、経験値は注射器。
+- 動き (減った分が残る時間、レベルが上がったときに押し出す速さ、脈を打ち始める体力など) は `Assets/Scripts/StatusBars.cs` にある。
 
 ## キャラクターを変えるとき
 

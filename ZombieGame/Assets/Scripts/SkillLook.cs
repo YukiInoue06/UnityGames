@@ -2,32 +2,32 @@ using UnityEngine;
 
 namespace ZombieGame
 {
-    /// <summary>スキルの、画面での名前と絵。WebGLでは標準のフォントに日本語が入っていないため、名前は英語にする。</summary>
+    /// <summary>スキルの、画面での名前と絵。</summary>
     public static class SkillLook
     {
         /// <summary>画面のボタンに書く、短い名前。</summary>
-        public static string LabelOf(SkillKind kind)
+        public static Phrase LabelOf(SkillKind kind)
         {
             return kind switch
             {
-                SkillKind.Axe => "AXE",
-                SkillKind.Pistol => "PISTOL",
-                SkillKind.Cards => "CARDS",
-                SkillKind.Scream => "SCREAM",
-                _ => "SPIT"
+                SkillKind.Axe => Words.Axe,
+                SkillKind.Pistol => Words.Pistol,
+                SkillKind.Cards => Words.Cards,
+                SkillKind.Scream => Words.Scream,
+                _ => Words.Spit
             };
         }
 
         /// <summary>ロビーに出す名前。</summary>
-        public static string NameOf(SkillKind kind)
+        public static Phrase NameOf(SkillKind kind)
         {
             return kind switch
             {
-                SkillKind.Axe => "AXE RAMPAGE",
-                SkillKind.Pistol => "PISTOL",
-                SkillKind.Cards => "CARD THROW",
-                SkillKind.Scream => "STUN SCREAM",
-                _ => "GREEN SPIT"
+                SkillKind.Axe => Words.AxeRampage,
+                SkillKind.Pistol => Words.Pistol,
+                SkillKind.Cards => Words.CardThrow,
+                SkillKind.Scream => Words.StunScream,
+                _ => Words.GreenSpit
             };
         }
 

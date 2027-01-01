@@ -53,11 +53,11 @@ for n, mt, k in CH:
     else: at += [(4,'f4',g('U')), (5,'u2',g('V'))]
     write_mesh('Town'+n, [at], g('T'))
 # 人物: 骨の付いた1つの体。骨の並びはすべての体で同じ
-# ロビーで選べる5人のゾンビ: 名前、モデル、原型、服の数 (最初の1つは遊ぶ人が使い、残りはほかのゾンビが使う)、体力、攻撃力、速さ (%)、スキル (Skill.cs の SkillKind)。
+# ロビーで選べる5人のゾンビ: 名前、モデル、原型、服の数 (最初の1つは遊ぶ人が使い、残りはほかのゾンビが使う)、体力、攻撃力、速さ (%)、スキル (Skill.cs の SkillKind)、日本語の名前。
 # プレイヤーも、ほかのゾンビも、必ずこの強さになる。1対1を総当たりで模擬して、だれを選んでも勝ち目が同じくらいになるように決めた。
 # 倒すのに必要な攻撃の回数が1回変わるだけで、ほとんど必ず片方が勝つようになるので、少しだけ変えるときも確かめること
-CHARACTERS = [('FIREFIGHTER', 'ZombieFirefighter', 'zombie_fire', 2, 165, 31, 95, 'Axe'), ('POLICE OFFICER', 'ZombiePolice', 'zombie_police', 2, 145, 36, 100, 'Pistol'), ('OFFICE WORKER', 'ZombieOffice', 'zombie_office', 2, 145, 35, 105, 'Cards'),
-              ('CIVILIAN A', 'ZombieCivilianA', 'zombie_a', 3, 150, 34, 100, 'Spit'), ('CIVILIAN B', 'ZombieCivilianB', 'zombiew_b', 3, 147, 34, 103, 'Scream')]
+CHARACTERS = [('FIREFIGHTER', 'ZombieFirefighter', 'zombie_fire', 2, 165, 31, 95, 'Axe', '消防士'), ('POLICE OFFICER', 'ZombiePolice', 'zombie_police', 2, 145, 36, 100, 'Pistol', '警察官'), ('OFFICE WORKER', 'ZombieOffice', 'zombie_office', 2, 145, 35, 105, 'Cards', 'サラリーマン'),
+              ('CIVILIAN A', 'ZombieCivilianA', 'zombie_a', 3, 150, 34, 100, 'Spit', '一般人A'), ('CIVILIAN B', 'ZombieCivilianB', 'zombiew_b', 3, 147, 34, 103, 'Scream', '一般人B')]
 EVOLVE = {2: 3, 3: 6}; EVOLVED = [f'Level{EVOLVE[s]}' for s in evolve.STAGES]      # 見た目が進化する段階 (evolve.py) と、そのレベル
 BODY = {'HumanMan': 'man', 'HumanWoman': 'woman', **{c[1]: c[2] for c in CHARACTERS}}; LOC = [J[i]-(J[p] if p >= 0 else 0) for i, p in enumerate(PAR)]; path = anims.path
 for n, k, stage in [(n, k, 1) for n, k in BODY.items()]+[(c[1]+e, c[2], s) for c in CHARACTERS for e, s in zip(EVOLVED, evolve.STAGES)]:
@@ -184,18 +184,18 @@ for a, k in zip(evolve.textures(), ('','Glow')): texture(evolve.TEX+k, Image.fro
 
 # ---- 陰影の計算 (シェーダー) と素材 ----
 meta('Shaders', 'DefaultImporter', folder=True)
-meta('Shaders/Sight.hlsl', 'ShaderIncludeImporter')
-for n in ('Town','Foliage','Glow','Gas','GasMap','Item'): meta(f'Shaders/{n}.shader', 'ShaderImporter', '  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n')
+meta('Shaders/Sight.hlsl', 'ShaderIncludeImporter'); meta('Shaders/Bars.hlsl', 'ShaderIncludeImporter')
+for n in ('Town','Foliage','Glow','Gas','GasMap','Item','Bars'): meta(f'Shaders/{n}.shader', 'ShaderImporter', '  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n')
 for p in (A/'Materials').iterdir(): p.unlink()
 base = subprocess.run(['git','-C',REPO,'show','8d84162:ZombieGame/Assets/Materials/Jacket.mat'], capture_output=True, text=True, check=True).stdout; tref = lambda n: f'{{fileID: 2800000, guid: {guid(n+".png")}, type: 3}}' if n else '{fileID: 0}'
 def custom(n, sh, tex, fl, kw=(), queue=-1, colors={}):
     b = base[base.index('--- !u!21'):]; b = b.replace('m_Name: Jacket', 'm_Name: '+n); b = re.sub(r'm_Shader: .*', f'm_Shader: {{fileID: 4800000, guid: {guid(sh+".shader")}, type: 3}}', b); b = re.sub(r'  stringTagMap:\n(    .*\n)+  disabledShaderPasses:\n(  - .*\n)+', '  stringTagMap: {}\n  disabledShaderPasses: []\n', b); kw and (b := b.replace('m_ValidKeywords: []', 'm_ValidKeywords:'+''.join('\n  - '+k for k in kw))); b = b.replace('m_CustomRenderQueue: -1', f'm_CustomRenderQueue: {queue}')
-    b = b[:b.index('    m_TexEnvs:')]+('    m_TexEnvs:\n' if tex else '    m_TexEnvs: []\n')+''.join(f'    - {k}:\n        m_Texture: {tref(v)}\n        m_Scale: {{x: 1, y: 1}}\n        m_Offset: {{x: 0, y: 0}}\n' for k, v in sorted(tex.items()))+'    m_Ints: []\n    m_Floats:\n'+''.join(f'    - {k}: {v}\n' for k, v in sorted(fl.items()))+('    m_Colors:\n'+''.join(f'    - {k}: {{r: {c[0]}, g: {c[1]}, b: {c[2]}, a: 1}}\n' for k, c in colors.items()) if colors else '    m_Colors: []\n')+'  m_BuildTextureStacks: []\n  m_AllowLocking: 1\n'
+    b = b[:b.index('    m_TexEnvs:')]+('    m_TexEnvs:\n' if tex else '    m_TexEnvs: []\n')+''.join(f'    - {k}:\n        m_Texture: {tref(v)}\n        m_Scale: {{x: 1, y: 1}}\n        m_Offset: {{x: 0, y: 0}}\n' for k, v in sorted(tex.items()))+'    m_Ints: []\n    m_Floats:'+('\n' if fl else ' []\n')+''.join(f'    - {k}: {v}\n' for k, v in sorted(fl.items()))+('    m_Colors:\n'+''.join(f'    - {k}: {{r: {c[0]}, g: {c[1]}, b: {c[2]}, a: 1}}\n' for k, c in colors.items()) if colors else '    m_Colors: []\n')+'  m_BuildTextureStacks: []\n  m_AllowLocking: 1\n'
     w(f'Materials/{n}.mat', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+b); meta(f'Materials/{n}.mat', extra='  mainObjectFileID: 2100000\n')
 for n in TOWNMAT:
     bump = n == 'Props'; clear = n == 'Decals'; custom(n, 'Town', {'_BaseMap': L.tile(n), '_BumpMap': 'PropsNormal' if bump else None, '_LightTex': LIT(n)}, {'_UseBump': int(bump), '_LightScale': 1.5, '_SrcBlend': 5 if clear else 1, '_DstBlend': 10 if clear else 0, '_ZWrite': int(not clear)}, ['_NORMALMAP'] if bump else [], queue=3000 if clear else -1, colors={'_Tint': L.TINT[n][1] if n in L.TINT else (1,1,1)})
 custom('Foliage', 'Foliage', {'_BaseMap': 'Foliage'}, {'_Cutoff': .45, '_Wind': .035}); custom('Glow', 'Glow', {}, {'_Intensity': 1.6}); custom('Item', 'Item', {}, {'_Glow': .5, '_Turn': 1.3, '_Bob': .05})
-custom('Gas', 'Gas', {'_BaseMap': 'Smoke'}, {'_Density': .34, '_WallHeight': 3.4}, queue=3050, colors={'_BaseColor': (.36,.34,.12), '_TopColor': (.86,.80,.46), '_EdgeColor': (.95,.86,.3)}); custom('GasMap', 'GasMap', {}, {}, colors={'_BaseColor': (.86,.72,.16), '_EdgeColor': (1,1,1)})
+custom('Gas', 'Gas', {'_BaseMap': 'Smoke'}, {'_Density': .34, '_WallHeight': 3.4}, queue=3050, colors={'_BaseColor': (.36,.34,.12), '_TopColor': (.86,.80,.46), '_EdgeColor': (.95,.86,.3)}); custom('GasMap', 'GasMap', {}, {}, colors={'_BaseColor': (.86,.72,.16), '_EdgeColor': (1,1,1)}); custom('Bars', 'Bars', {}, {})
 def person(n, tex, nm):
     s = base.replace('m_Name: Jacket', 'm_Name: '+n).replace('&-927252573079854391', '&-'+str(int(guid(n+'/v')[:14], 16)))
     def one(a, b): nonlocal s; k = re.subn(a, b, s, flags=re.M); assert k[1] == 1, (n, a, k[1]); s = k[0]
@@ -225,6 +225,28 @@ anims.write(w, meta, guid)
 # ---- 効果音 ----
 meta('Sounds', 'DefaultImporter', folder=True); KINDS = [k.strip() for k in re.search(r'enum SoundKind\s*\{(.*?)\}', (A/'Scripts/SoundPlayer.cs').read_text(encoding='utf-8'), re.S)[1].split(',')]; assert set(KINDS) == set(sounds.LOUD); kind = KINDS.index
 for p in (A/'Sounds').glob('*.wav'): w(f'Sounds/{p.name}.meta', f'fileFormatVersion: 2\nguid: {guid(p.name)}\nAudioImporter:\n  externalObjects: {{}}\n  serializedVersion: 8\n  defaultSettings:\n    serializedVersion: 2\n    loadType: 0\n    sampleRateSetting: 0\n    sampleRateOverride: 44100\n    compressionFormat: 1\n    quality: 1\n    conversionMode: 0\n    preloadAudioData: 1\n  platformSettingOverrides: {{}}\n  forceToMono: 0\n  normalize: 1\n  loadInBackground: 0\n  ambisonic: 0\n  3D: 1\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n')
+meta('Fonts', 'DefaultImporter', folder=True); meta('Fonts/OFL.txt', 'TextScriptImporter'); w('Fonts/Japanese.ttf.meta', f'''fileFormatVersion: 2
+guid: {guid('Japanese.ttf')}
+TrueTypeFontImporter:
+  externalObjects: {{}}
+  serializedVersion: 4
+  fontSize: 16
+  forceTextureCase: -2
+  characterSpacing: 0
+  characterPadding: 1
+  includeFontData: 1
+  fontNames:
+  - M PLUS 1p ExtraBold
+  fallbackFontReferences: []
+  customCharacters: 
+  fontRenderingMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvanceValue: 1
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+''')
 meta('Music', 'DefaultImporter', folder=True); w('Music/Lobby.ogg.meta', (A/'Sounds/Begin.wav.meta').read_text().replace(guid('Begin.wav'), guid('Lobby.ogg')).replace('preloadAudioData: 1', 'preloadAudioData: 0').replace('normalize: 1', 'normalize: 0').replace('loadInBackground: 0', 'loadInBackground: 1').replace('3D: 1', '3D: 0'))       # 曲は、試合の間はメモリに置かない
 def recording(p):
     with wave.open(str(p)) as r: return np.frombuffer(r.readframes(r.getnframes()), '<i2')/32767
@@ -292,7 +314,7 @@ def prefab(name, looks, hp, npc, attack, team=None, arm=None, spare=None, gun=No
 looks = lambda *n: [(k, [k+str(i) for i in (1,2,3)]) for k in n]; HUMAN = dict(hearing=.4, shoutDistance=8, waryTime=12, warySpeed=2, followRange=10, refugeDistance=16, moveDistance=45, viewDistance=9, viewAngle=150, senseDistance=2.5, wanderSpeed=1.3, wanderRadius=6, lungeSpeed=1.5, fleeBelow=1, fightSpeed=1.6, fleeSpeed=3.6, fleeDistance=7, fleeInterval=.3, calmTime=3, attackInterval=2, keepDistance=4.5, tooCloseToShoot=2.4, farEnoughToShoot=5.5)
 glow = lambda ids, g: mono(ids('glow'), g, guid('GlowEffect.cs'), fields(material=mat('Glow')))
 # キャラクターの一覧。だれになるかは、試合が始まるときに ZombieBody が決める
-w('Prefabs/ZombieCharacters.asset', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+comp(114, 11400000, f'MonoBehaviour:\n{HEAD}  m_GameObject: {{fileID: 0}}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {{fileID: 11500000, guid: {guid("CharacterRoster.cs")}, type: 3}}\n  m_Name: ZombieCharacters\n  m_EditorClassIdentifier: \n  characters:\n'+''.join(f'  - name: {t}\n    mesh: {mref(m)}\n    evolved:\n'+''.join(f'    - {mref(m+e)}\n' for e in EVOLVED)+f'    isWoman: {int(k.startswith("zombiew"))}\n    outfits:\n'+''.join(f'    - {mat(m+str(i+1))}\n' for i in range(n))+f'    skill: {SKILLKIND.index(sk)}\n    health: {hp}\n    attack: {atk}\n    speed: {spd}\n' for t, m, k, n, hp, atk, spd, sk in CHARACTERS)+'  evolveLevels:\n'+''.join(f'  - {v}\n' for v in EVOLVE.values())+'  evolveSizes:\n'+''.join(f'  - {evolve.SIZE[s]:g}\n' for s in EVOLVE)+f'  growth: {mat(evolve.TEX)}\n')); meta('Prefabs/ZombieCharacters.asset', extra='  mainObjectFileID: 11400000\n')
+w('Prefabs/ZombieCharacters.asset', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+comp(114, 11400000, f'MonoBehaviour:\n{HEAD}  m_GameObject: {{fileID: 0}}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {{fileID: 11500000, guid: {guid("CharacterRoster.cs")}, type: 3}}\n  m_Name: ZombieCharacters\n  m_EditorClassIdentifier: \n  characters:\n'+''.join(f'  - name: {t}\n    japaneseName: {json.dumps(jp)}\n    mesh: {mref(m)}\n    evolved:\n'+''.join(f'    - {mref(m+e)}\n' for e in EVOLVED)+f'    isWoman: {int(k.startswith("zombiew"))}\n    outfits:\n'+''.join(f'    - {mat(m+str(i+1))}\n' for i in range(n))+f'    skill: {SKILLKIND.index(sk)}\n    health: {hp}\n    attack: {atk}\n    speed: {spd}\n' for t, m, k, n, hp, atk, spd, sk, jp in CHARACTERS)+'  evolveLevels:\n'+''.join(f'  - {v}\n' for v in EVOLVE.values())+'  evolveSizes:\n'+''.join(f'  - {evolve.SIZE[s]:g}\n' for s in EVOLVE)+f'  growth: {mat(evolve.TEX)}\n')); meta('Prefabs/ZombieCharacters.asset', extra='  mainObjectFileID: 11400000\n')
 # ゾンビの体の強さ。体力と攻撃力は、キャラクターのもの (CHARACTERS) に置き換わる。ほかは、プレイヤーもほかのゾンビも必ず同じ物を使う。違うのは、動く速さと、攻撃のための長さだけ。人間の体力は、これより多くする
 HP = 150; DAMAGE = 34; LEAP_POWER = 1.5; LEVEL = dict(goals=''.join(f'\n  - {v}' for v in (15, 20, 30, 40, 50)), healthGain=20, damageGain=16, speedGain=.05)
 def skillset(player):
@@ -347,7 +369,7 @@ for h in L.SHELTERS:
 out += [gobj(gi, 'Shelters', [ti]), trans(ti, gi, (0,0,0), (0,0,0), ks, 0)]
 gi, ti, k = new(), new(), new(); crowds.append(ti); out += [gobj(gi, 'Walk Places', [ti, k]), trans(ti, gi, (0,0,0), (0,0,0), [], 0), mono(k, gi, guid('WalkPlaces.cs'), fields(places=v3s((x, 0, z) for x, z in L.WALKS)))]
 pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, CHARACTERS[0][1], CHARACTERS[0][1]+'1', 'Zombie', tools=True), fighter(pl, 100010, 'Zombie', HP, dict(range=1.5, windup=.2, duration=.6, damage=DAMAGE), style=0, leap=dict(range=4.5, freeDistance=3, crouch=.2, flight=.4, recovery=.35, power=LEAP_POWER, cooldown=4, homing=1), skills=skillset(True), chosen=True), player_extra(pl, 100010), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
-opening, pace, gas, tune, field = new(), new(), new(), new(), new(); out += [mono(opening, 200010, guid('LobbyScreen.cs'), fields(player=r1(100013), view=r1(100014), hud=r1(200012), pace=r1(pace), gas=r1(gas), items=r1(field), music=r1(tune), logo=tref('Title'))), mono(tune, 200010, guid('LobbyMusic.cs'), fields(clip=f"{{fileID: 8300000, guid: {guid('Lobby.ogg')}, type: 3}}", loopTime='%g' % music.LOOP)), mono(pace, 200010, guid('MatchPace.cs'), fields(length=sum(s[0]+s[1] for s in GAS), slack=4, lastFew=3)), mono(gas, 200010, guid('GasZone.cs'), fields(startRadius=115, townSize=L.HALF, stages=''.join('\n  - wait: %g\n    shrink: %g\n    radius: %g\n    damage: %g' % s for s in GAS), material=mat('Gas'))), mono(field, 200010, guid('ItemField.cs'), fields(stocks=''.join(f'\n  - kind: {ITEMKIND.index(k)}\n    mesh: {mref(k)}\n    amount: {a}\n    count: {n}\n    guarded: {m}' for k, a, n, m in ITEMS), materials=''.join(f'\n  - {mat(q)}' for q in ('Item','Glow')), places=v3s((x, 0, z) for x, z in L.ITEMS), guardedPlaces=v3s((x, 0, z) for x, z in L.GUARDED), placesPerHouse=L.PER_HOUSE))]
+opening, pace, gas, tune, field = new(), new(), new(), new(), new(); out += [mono(opening, 200010, guid('LobbyScreen.cs'), fields(player=r1(100013), view=r1(100014), hud=r1(200012), pace=r1(pace), gas=r1(gas), items=r1(field), music=r1(tune), logo=tref('Title'), japanese=f"{{fileID: 12800000, guid: {guid('Japanese.ttf')}, type: 3}}")), mono(tune, 200010, guid('LobbyMusic.cs'), fields(clip=f"{{fileID: 8300000, guid: {guid('Lobby.ogg')}, type: 3}}", loopTime='%g' % music.LOOP)), mono(pace, 200010, guid('MatchPace.cs'), fields(length=sum(s[0]+s[1] for s in GAS), slack=4, lastFew=3)), mono(gas, 200010, guid('GasZone.cs'), fields(startRadius=115, townSize=L.HALF, stages=''.join('\n  - wait: %g\n    shrink: %g\n    radius: %g\n    damage: %g' % s for s in GAS), material=mat('Gas'))), mono(field, 200010, guid('ItemField.cs'), fields(stocks=''.join(f'\n  - kind: {ITEMKIND.index(k)}\n    mesh: {mref(k)}\n    amount: {a}\n    count: {n}\n    guarded: {m}' for k, a, n, m in ITEMS), materials=''.join(f'\n  - {mat(q)}' for q in ('Item','Glow')), places=v3s((x, 0, z) for x, z in L.ITEMS), guardedPlaces=v3s((x, 0, z) for x, z in L.GUARDED), placesPerHouse=L.PER_HOUSE))]
 ears = new(); out.append(mono(ears, 100001, guid('SoundPlayer.cs'), fields(listener=r1(100011), sounds='\n'+''.join(map(sound, KINDS)).rstrip('\n'), hardGrounds=areas('Road','Sidewalk','Parking',*(n for n, (_, mt) in L.MESH.items() if mt == 'StoreFloor')), woodFloors=areas(*(n for n, (_, mt) in L.MESH.items() if mt == 'WoodFloor')))))
 def fix(c, i, s, b):
     def one(a, r): nonlocal b; k = re.subn(a, r, b, flags=re.M); assert k[1] == 1, (i, a, k[1]); b = k[0]
@@ -357,7 +379,7 @@ def fix(c, i, s, b):
     if i == '100010': one(r'  - component: \{fileID: 200001\}\n', ''.join(f'  - component: {r1(pl(q))}\n' for q in PARTS+LEAP+EXTRA))
     if i == '100013': one(r'  aimSpeed: .*\n', '  lungeSpeed: 5\n  aimDistance: 2.4\n  aimAngle: 220\n  leapAngle: 140\n  skillAngle: 110\n'); one(r'(  viewCamera: .*\n)', rf'\g<1>  body: {r1(pl("anim"))}\n')
     if 'aimLookAhead' in b: one(r'  aimLookAhead: .*\n', '')
-    if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}\n  map: {tref("MiniMap")}\n  mapSize: {minimap.SIZE}\n  gasMap: {mat("GasMap")}')
+    if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}\n  map: {tref("MiniMap")}\n  mapSize: {minimap.SIZE}\n  gasMap: {mat("GasMap")}\n  bars: {mat("Bars")}')
     if i == '100001': one(r'(  - component: \{fileID: 100004\}\n)', rf'\g<1>  - component: {r1(ears)}\n')
     if i == '100014': b = re.sub(r'  close\w+: .*\n', '', b); one(r'(  zoomTime: .*\n)', r'\g<1>  closeZoom: 1.4\n  closePitch: 17\n  closeSide: 0.45\n')
     if i == '200010': one(r'(  - component: \{fileID: 200012\}\n)', rf'\g<1>  - component: {r1(opening)}\n  - component: {r1(pace)}\n  - component: {r1(gas)}\n  - component: {r1(tune)}\n  - component: {r1(field)}\n')
