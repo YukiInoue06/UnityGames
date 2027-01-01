@@ -22,7 +22,11 @@ namespace ZombieGame
         // 当たったと先に見せた攻撃を、部屋の主が認めるのを待つ時間 (秒)
         private const float ForeseenTime = 1.5f;
 
+        // 気絶から覚めた後、また気絶させられるようになるまでの時間 (秒)。続けて何度も動けなくならないようにする
+        private const float StunRest = 3f;
+
         private int health;
+        private float stunnedUntil = float.NegativeInfinity;
         private int foreseen; // 当たったと先に見せたが、部屋の主からまだ知らされていない回数
 
         /// <summary>今シーンにいる全員。倒れた体も含む。</summary>
@@ -49,6 +53,12 @@ namespace ZombieGame
         /// <summary>最後に戻った体力の量と、その時刻。まだ戻っていなければマイナスの無限大。</summary>
         public int LastHeal { get; private set; }
         public float LastHealTime { get; private set; } = float.NegativeInfinity;
+
+        /// <summary>気絶していて、動けない間はtrue。</summary>
+        public bool IsStunned => Time.time < stunnedUntil;
+
+        /// <summary>最後に気絶した時刻。まだなければマイナスの無限大。それより前に始めた攻撃は、そこで途切れる。</summary>
+        public float LastStunTime { get; private set; } = float.NegativeInfinity;
 
         /// <summary>最後に攻撃してきた相手。</summary>
         public Health LastAttacker { get; private set; }
@@ -88,6 +98,18 @@ namespace ZombieGame
             health = Mathf.Max(health - damage, 0);
             Hits++;
             NoticeHit(attacker);
+        }
+
+        /// <summary>
+        /// 気絶させる。気絶から覚めたばかりなら、何も起きずにfalseを返す。
+        /// オンラインの試合では、体を動かしている端末ごとに、自分の画面で見えたとおりに決める。
+        /// </summary>
+        public bool Stun(float seconds)
+        {
+            if (IsDead || Time.time < stunnedUntil + StunRest) return false;
+            LastStunTime = Time.time;
+            stunnedUntil = Time.time + seconds;
+            return true;
         }
 
         /// <summary>部屋の主が決めるのを待たずに、当たったことを先に見せる。倒れるのは、決まってからにする。</summary>

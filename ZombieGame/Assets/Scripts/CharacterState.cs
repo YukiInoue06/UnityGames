@@ -3,7 +3,7 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>始めた動き。TakeBladeとTakeGunは、近接武器と銃への持ち替え。</summary>
-    public enum ActionKind { None, Claw, Leap, Spit, Shoot, TakeBlade, TakeGun }
+    public enum ActionKind { None, Claw, Leap, Skill, Shoot, TakeBlade, TakeGun }
 
     /// <summary>オンラインの試合で、ある時刻に1人がどうしているか。相手の画面では、これをたどって同じ動きをさせる。</summary>
     public struct CharacterState

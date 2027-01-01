@@ -195,8 +195,8 @@ namespace ZombieGame
             return Mathf.Lerp(0.42f, 0.95f, spike * spike) - Mathf.Sqrt(x * x + y * y);
         }
 
-        // 左を向いた銃。銃身と、斜めの握りと、引き金の輪
-        private static float GunShape(float x, float y)
+        /// <summary>左を向いた銃。銃身と、斜めの握りと、引き金の輪。</summary>
+        public static float GunShape(float x, float y)
         {
             float barrel = Mathf.Min(0.85f - Mathf.Abs(x), 0.19f - Mathf.Abs(y - 0.3f));
             float slanted = x - 0.5f + (y + 0.25f) * 0.3f;

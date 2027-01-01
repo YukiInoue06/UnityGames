@@ -43,7 +43,7 @@ namespace ZombieGame
         public float StartTime { get; private set; } = float.NegativeInfinity;
 
         /// <summary>飛びついてから、着地して動けるようになるまでの間はtrue。</summary>
-        public bool IsActive => Elapsed < crouch + flight + recovery;
+        public bool IsActive => self.LastStunTime < StartTime && Elapsed < crouch + flight + recovery;
 
         public bool IsReady => Elapsed >= cooldown;
 

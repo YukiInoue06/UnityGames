@@ -8,7 +8,7 @@ from scipy.ndimage import gaussian_filter1d, minimum_filter1d
 from scipy.interpolate import PchipInterpolator
 from mocap import *
 from fall import fall
-from rig import BAT, GUN, segments
+from rig import BAT, GUN, PISTOL, segments
 ARMS = [f'{s} {k}' for s, _ in SIDES for k in ('Shoulder','Upper Arm','Lower Arm','Hand','Fingers')]; UPPER = ['Spine','Chest','Neck','Head']+ARMS; TORSO = ['Spine','Chest','Neck','Head']
 HIT = .5                                             # 攻撃の動きの、ちょうど真ん中で当たる
 DATA = None
@@ -125,6 +125,38 @@ def spit(base, n=73):
     for s, _ in SIDES: q = 1 if s == 'Left' else -1; m.add(s+' Upper Arm', x=34*out-14*back, z=-q*(20*out+14*back)).add(s+' Lower Arm', x=-22*(out+back))
     for s in f: reach(m, s, LEG, f[s])
     return above(curl(m, 16*out, 16*out))
+def still(base, n): return Motion(np.repeat(one(base, 0).q, n, 0), np.repeat(one(base, 0).hips, n, 0))
+def wield(m, tool, at, G, w=1.):
+    """右手に持った物の握りをat (体の根元から見た位置) に置き、向きをGにする。"""
+    H = G@rot(*tool[1]).T; reach(m, 'Right', ARM, at-np.einsum('nij,j->ni', H, np.array(tool[0])), w); R, _ = m.world(); W = R.copy(); i = IX['Right Hand']; W[:,i] = mat(slerp(quat(R[:,i]), quat(H), np.broadcast_to(np.asarray(w, float), (len(m),)))); W[:,IX['Right Fingers']] = W[:,i]; return m.set_world(W)
+def rampage(base, n=54):
+    """斧を両手で持ち、左右に大きく振り続ける。1/4で右から左へ、3/4で左から右へ、刃が正面を通る。脚は歩きや走りの動きに任せる。"""
+    t = np.arange(n)/n; m = still(base, n); sweep = lambda t: 100*np.tanh(1.7*np.cos(2*np.pi*t))/np.tanh(1.7); turn, blade = sweep(t+.03), sweep(t); high = np.cos(4*np.pi*t-.9)
+    m.add('Spine', x=9-3*high, y=.25*turn).add('Chest', x=7-5*high, y=.4*turn, z=-.05*turn).add('Neck', x=-7, y=-.25*turn).add('Head', x=-10, y=-.28*turn, z=7*np.sin(2*np.pi*t))
+    _, p = m.world(); a, b = np.radians(turn*.8), np.radians(blade); at = p[:,IX['Chest']]+np.stack([.40*np.sin(a), .04+.12*high, .10+.36*np.cos(a)], 1); tip = np.radians(-4+16*high); z = np.stack([np.sin(b)*np.cos(tip), np.sin(tip), np.cos(b)*np.cos(tip)], 1)
+    roll = np.pi*(ramp(t, .42, .58)+ramp(t, .92, 1.08)-(1-ramp(t, -.08, .08))); y = np.stack([np.cos(b), 0*b, -np.sin(b)], 1); y = unit(y-(y*z).sum(1, keepdims=True)*z); x = np.cross(y, z); c, s = np.cos(roll)[:,None], np.sin(roll)[:,None]; G = np.stack([c*x-s*y, s*x+c*y, z], 2)          # 刃は、いつも振る向きを向く
+    wield(m, BAT, at, G); R, p = m.world(); reach(m, 'Left', ARM, at+z*.17-np.array([0,.05,0]), .95); m = upper(curl(m, 72, 78)); m.speed = 0; return m
+def pistol(base, n=61):
+    """片手で拳銃を突き出し、真ん中で撃つ。反動で、手首と腕が跳ね上がる。"""
+    t = np.linspace(0, 1, n); m = still(base, n); f = feet(m); up = ramp(t, 0, .28)*(1-ramp(t, .74, 1)); kick = np.interp(t, [HIT,HIT+.03,HIT+.12,HIT+.3], [0,1,.45,0])
+    m.hips[:,2] -= .02*kick; m.add('Spine', x=-3*up-3*kick, y=-10*up).add('Chest', x=-2*up-5*kick, y=-14*up).add('Neck', x=4*up, y=10*up).add('Head', x=2*up-4*kick, y=12*up, z=-10*up).add('Left Upper Arm', x=10*up, z=-10*up)
+    _, p = m.world(); at = p[:,IX['Chest']]+np.stack([.10+0*t, .22+.05*kick, .66-.06*kick], 1); wield(m, PISTOL, at, euler('YXZ', np.stack([0*t, -24*kick, -8+0*t], 1)), up)
+    for s in f: reach(m, s, LEG, f[s])
+    return above(curl(m, 24, 30+42*up))
+def throw(base, n=61):
+    """体をひねって名刺の束を左の腰に構え、真ん中で右へ振り抜いて投げる。"""
+    t = np.linspace(0, 1, n); m = still(base, n); f = feet(m); wind = ramp(t, 0, .32)*(1-ramp(t, .36, .54)); out = ramp(t, .36, .56)*(1-ramp(t, .7, 1)); w = ramp(t, 0, .25)*(1-ramp(t, .76, 1)); swing = ramp(t, .36, .62)
+    m.hips[:,2] += .06*out; m.add('Spine', x=5*wind+7*out, y=-20*wind+12*out).add('Chest', x=5*wind+5*out, y=-26*wind+20*out).add('Neck', y=18*wind-12*out).add('Head', x=-6*out, y=22*wind-14*out)
+    _, p = m.world(); a = np.radians(-62+124*swing); far = .30+.26*np.sin(np.pi*np.clip((t-.36)/.34, 0, 1)); at = p[:,IX['Chest']]+np.stack([.04+far*np.sin(a), .02+.07*swing, .08+far*np.cos(a)], 1); reach(m, 'Right', ARM, at, w)
+    for s in f: reach(m, s, LEG, f[s])
+    return above(curl(m, 30, 30+40*wind))
+def scream(base, n=85):
+    """のけぞって息を吸い、真ん中で前へかがみ込みながら、全身をふるわせて叫ぶ。"""
+    t = np.linspace(0, 1, n); m = still(base, n); f = feet(m); back = ramp(t, 0, .34)*(1-ramp(t, .4, HIT)); out = ramp(t, .4, HIT)*(1-ramp(t, .84, 1)); shake = out*np.sin(t*2*np.pi*15)
+    m.hips[:,1] -= .03*back+.07*out; m.hips[:,2] += .05*out-.05*back; m.add('Hips', x=6*out-3*back).add('Spine', x=17*out-10*back+1.2*shake).add('Chest', x=13*out-15*back, y=2.5*shake).add('Neck', x=-16*out-8*back).add('Head', x=-27*out-12*back, y=3*shake, z=3*shake)
+    for s, _ in SIDES: q = 1 if s == 'Left' else -1; m.add(s+' Upper Arm', x=30*out-26*back+2*shake, z=-q*(42*out+20*back)).add(s+' Lower Arm', x=-34*out-60*back)
+    for s in f: reach(m, s, LEG, f[s])
+    return above(curl(m, 10+34*out, 10+34*out))
 def rest(m, after=.75):
     """倒れた後、地面に落ち着いた姿勢で止める。"""
     n = len(m); w = np.clip((np.arange(n)/n-after)/(1-after), 0, 1); w = w*w*(3-2*w); end = Motion(np.repeat(m.q[-1:], n, 0), np.repeat(m.hips[-1:], n, 0)); return blend(m, end, w)
@@ -142,7 +174,7 @@ def build():
     r = fit(cycle('104_37', .23, .75), 5., 1.1); n = len(r); r = blend(r, like(wild, n), .9, TORSO+ARMS); r = blend(r, like(reachH, n), .2, ARMS); C['ZombieRun'] = curl(r.add('Spine', x=8).add('Neck', x=-8).add('Head', x=-8), 32, 32)
     a = strike('124_01', 3.0, 4.6, ((0,3.33),(.16,3.42),(.35,3.6),(HIT,3.735),(.62,3.83),(.8,4.0),(1,4.26))); C['ZombieClawRight'] = above(curl(aim(a, 'Right', .16), 34, 38)); C['ZombieClawLeft'] = C['ZombieClawRight'].mirror()
     C['ZombieAbsorb'] = absorb(); C['ZombieLeap'] = leap()
-    C['ZombieSpit'] = spit(C['ZombieIdle']); C['ZombieSpitUpper'] = upper(C['ZombieSpit'])
+    for k, make in (('Spit', spit), ('Pistol', pistol), ('Cards', throw), ('Scream', scream)): C['Zombie'+k] = make(C['ZombieIdle']); C[f'Zombie{k}Upper'] = upper(C['Zombie'+k])          # キャラクターごとのスキル。歩きながらなら、上半身だけを使う
     for k in ('Right','Left'): C[f'ZombieClaw{k}Upper'] = upper(C['ZombieClaw'+k])
     for b in ('Chest','Neck','Head'): k = IX[b]; q = C['ZombieIdle'].q; q[:,k] = slerp(q[:,k], np.tile(unit(q[:,k].mean(0)), (len(q),1)), np.full(len(q), .35))          # のけぞりすぎを抑える
     # ---- 人間 ----
@@ -159,7 +191,7 @@ def build():
     g = loop(take('80_03', 2.2, 3.4, 0), .8, 1.1).resample(120, True).turn(28); g.smooth(5, loop=True); g.hips = np.stack([gaussian_filter1d(g.hips[:,i], 5, mode='wrap') for i in range(3)], 1); g.speed = 0; plant(g); low = one(take('80_03', .95, 1.05, 0), 0)
     armed = lambda k, pose: carry(blend(C[k].copy(), Motion(np.repeat(low.q, len(C[k]), 0), np.repeat(low.hips, len(C[k]), 0)), .8, ARMS), *pose)          # 腕は記録の構えを借りて、銃を持つ位置に合わせる
     C['GunIdle'], C['GunWalk'], C['GunRun'] = armed('HumanIdle', REST), armed('HumanWalk', REST), armed('HumanRun', PORT); C['GunShoot'] = shoot(g)
-    C['GunStaggerBack'], C['GunStaggerForward'] = [carry(stagger(g, z, x), LOW[0], LOW[1]) for z, x in ((-1, .25), (1, -.2))]; C['GunReady'] = carry(g, *LOW); C['GunSwitch'] = switch(C['GunReady'], C['HumanSwing'], C['HumanReady'])
+    C['GunStaggerBack'], C['GunStaggerForward'] = [carry(stagger(g, z, x), LOW[0], LOW[1]) for z, x in ((-1, .25), (1, -.2))]; C['GunReady'] = carry(g, *LOW); C['GunSwitch'] = switch(C['GunReady'], C['HumanSwing'], C['HumanReady']); C['ZombieAxeUpper'] = rampage(C['ZombieIdle'])
     # ---- 共通 ----
     z, h = C['ZombieIdle'], C['HumanIdle']
     for k, b in (('Zombie', z), ('Human', h)): C[k+'StaggerBack'], C[k+'StaggerForward'] = stagger(b, -1, .25), stagger(b, 1, -.2)

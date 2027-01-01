@@ -42,7 +42,6 @@ namespace ZombieGame
         private Health health;
         private MeleeAttack attack;
         private LeapAttack leap;  // 飛びつけない者はnull
-        private SpitAttack spit;  // 弾を吐けない者はnull
         private GunAttack gun;    // 銃を持たない者はnull
         private WeaponSwitch weapons;
         private Absorber absorber; // 吸い取れない者はnull
@@ -57,8 +56,8 @@ namespace ZombieGame
         private float noticedAttack = float.NegativeInfinity;
         private float noticedSwing = float.NegativeInfinity;
         private float noticedLeap = float.NegativeInfinity;
-        private float noticedSpit = float.NegativeInfinity;
-        private float noticedSpitShot = float.NegativeInfinity;
+        private float noticedSkill = float.NegativeInfinity;
+        private float noticedRelease = float.NegativeInfinity;
         private float noticedSplash = float.NegativeInfinity;
         private int noticedMeals;
         private int noticedLevel = 1;
@@ -74,12 +73,13 @@ namespace ZombieGame
 
         private bool IsPlayer => noise == null;
 
+        private Skill Skill => character != null ? character.Skill : null;
+
         private void Awake()
         {
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
             leap = GetComponent<LeapAttack>();
-            spit = GetComponent<SpitAttack>();
             gun = GetComponent<GunAttack>();
             weapons = GetComponent<WeaponSwitch>();
             absorber = GetComponent<Absorber>();
@@ -99,7 +99,7 @@ namespace ZombieGame
         private void LateUpdate()
         {
             NoticeHit();
-            if (spit != null) Splash(); // 弾は、吐いた者が倒れた後にも落ちる
+            if (Skill is SpitAttack spit) Splash(spit); // 弾は、吐いた者が倒れた後にも落ちる
             if (health.IsDead)
             {
                 Fall();
@@ -109,7 +109,7 @@ namespace ZombieGame
             Walk();
             Swing();
             if (leap != null) Leap();
-            if (spit != null) Spit();
+            if (Skill != null) UseSkill();
             if (gun != null) Shoot();
             if (absorber != null) Absorb();
             if (character != null) Evolve();
@@ -155,26 +155,55 @@ namespace ZombieGame
                 Play(leapStage == 0 ? SoundKind.LeapJump : SoundKind.LeapLand, AttackRange);
         }
 
-        private void Spit()
+        private void UseSkill()
         {
-            if (spit.StartTime > noticedSpit)
+            SkillKind kind = Skill.Kind;
+            if (Skill.StartTime > noticedSkill)
             {
-                noticedSpit = spit.StartTime;
-                Say(SoundKind.ZombieGargle);
+                noticedSkill = Skill.StartTime;
+                if (kind == SkillKind.Spit) Say(SoundKind.ZombieGargle);
+                else if (kind == SkillKind.Axe) Say(SoundKind.ZombieRage);
+                else if (kind == SkillKind.Cards) Say(SoundKind.ZombieAttack);
             }
 
-            if (spit.ShotTime <= noticedSpitShot) return;
-            noticedSpitShot = spit.ShotTime;
-            Play(SoundKind.SpitShot, AttackRange);
+            if (Skill.ReleaseTime <= noticedRelease) return;
+            noticedRelease = Skill.ReleaseTime;
+            // 遠くまで響くスキルは、波が見えるのと同じ距離まで聞こえる
+            float range = IsPlayer ? 0f : Mathf.Max(Skill.NoiseRange, noise.AttackRange);
+            if (kind == SkillKind.Scream) Say(SoundKind.ZombieScream, range);
+            else Play(ReleaseSoundOf(kind), range);
+        }
+
+        private static SoundKind ReleaseSoundOf(SkillKind kind)
+        {
+            return kind switch
+            {
+                SkillKind.Axe => SoundKind.BatSwing,
+                SkillKind.Pistol => SoundKind.PistolShot,
+                SkillKind.Cards => SoundKind.CardThrow,
+                _ => SoundKind.SpitShot
+            };
+        }
+
+        // 悲鳴は、当たっても音がしない
+        private static SoundKind? HitSoundOf(SkillKind kind)
+        {
+            return kind switch
+            {
+                SkillKind.Axe => SoundKind.AxeHit,
+                SkillKind.Cards => SoundKind.CardHit,
+                SkillKind.Spit => SoundKind.SpitHit,
+                SkillKind.Pistol => SoundKind.ClawHit,
+                _ => null
+            };
         }
 
         // だれかに当たったときは、当たった者が鳴らす
-        private void Splash()
+        private void Splash(SpitAttack spit)
         {
-            if (spit.LandTime <= noticedSplash) return;
-            noticedSplash = spit.LandTime;
-            if (spit.Victim == null)
-                SoundPlayer.Play(SoundKind.SpitHit, spit.LandPoint, SplashRange, 0.7f, Random.Range(0.95f, 1.05f));
+            if (spit.MissTime <= noticedSplash) return;
+            noticedSplash = spit.MissTime;
+            SoundPlayer.Play(SoundKind.SpitHit, spit.MissPoint, SplashRange, 0.7f, Random.Range(0.95f, 1.05f));
         }
 
         private void Shoot()
@@ -232,16 +261,16 @@ namespace ZombieGame
         {
             if (health.LastHitTime <= noticedHit) return;
             noticedHit = health.LastHitTime;
-            if (health.LastAttacker != null && health.LastAttacker.TryGetComponent(out BodySounds attacker))
-                Play(attacker.HitSound, AttackRange);
+            if (health.LastAttacker != null && health.LastAttacker.TryGetComponent(out BodySounds attacker)
+                && attacker.HitSound is SoundKind sound) Play(sound, AttackRange);
 
             if (health.IsDead) Say(ChooseVoice(SoundKind.ZombieDeath, SoundKind.ManDeath, SoundKind.WomanDeath));
             else if (Time.time >= nextVoiceTime) Say(ChooseVoice(SoundKind.ZombieHurt, SoundKind.ManHurt, SoundKind.WomanHurt));
         }
 
         // 今、相手に当たった音。銃の弾が当たった音は、肉を裂く音にする
-        private SoundKind HitSound =>
-            spit != null && spit.Victim != null && spit.LandTime == Time.time ? SoundKind.SpitHit
+        private SoundKind? HitSound =>
+            Skill != null && Skill.HitTime == Time.time ? HitSoundOf(Skill.Kind)
             : gun != null && gun.ShotTime == Time.time ? SoundKind.ClawHit
             : hit;
 

@@ -12,7 +12,7 @@ namespace ZombieGame
         public const int MaxMembers = 4;
 
         // 通信の中身か、シーンに置く物や場所を変えたら増やす。古いページを開いたままの人と、かみ合わないまま始めてしまわないようにする
-        private const int Version = 4;
+        private const int Version = 5;
 
         private const string OldPage = "PLEASE RELOAD THE PAGE";
         private const string Full = "THE ROOM IS FULL";

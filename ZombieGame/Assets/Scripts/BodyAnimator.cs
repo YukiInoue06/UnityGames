@@ -1,4 +1,6 @@
+using System;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace ZombieGame
 {
@@ -18,7 +20,9 @@ namespace ZombieGame
         private static readonly int StaggerForward = Animator.StringToHash("StaggerForward");
         private static readonly int Absorb = Animator.StringToHash("Absorb");
         private static readonly int Leap = Animator.StringToHash("Leap");
-        private static readonly int Spit = Animator.StringToHash("Spit");
+        // スキルの状態の名前は、種類の名前と同じ
+        private static readonly int[] Skills =
+            Array.ConvertAll(Enum.GetNames(typeof(SkillKind)), Animator.StringToHash);
         private static readonly int Shoot = Animator.StringToHash("Shoot");
         private static readonly int Switch = Animator.StringToHash("Switch");
         // 銃を持った者が、近接武器に持ち替えている間に使う状態
@@ -37,7 +41,7 @@ namespace ZombieGame
         private static readonly int LeftTimeParameter = Animator.StringToHash("LeftTime");
         private static readonly int AbsorbTimeParameter = Animator.StringToHash("AbsorbTime");
         private static readonly int LeapTimeParameter = Animator.StringToHash("LeapTime");
-        private static readonly int SpitTimeParameter = Animator.StringToHash("SpitTime");
+        private static readonly int SkillTimeParameter = Animator.StringToHash("SkillTime");
         private static readonly int ShootTimeParameter = Animator.StringToHash("ShootTime");
         private static readonly int SwitchTimeParameter = Animator.StringToHash("SwitchTime");
 
@@ -65,8 +69,8 @@ namespace ZombieGame
 
         private Health health;
         private MeleeAttack attack;
-        private LeapAttack leap; // 飛びつくのと、弾を吐くのはゾンビだけなので、人間ではnull
-        private SpitAttack spit;
+        private LeapAttack leap; // 飛びつくのと、スキルを使うのはゾンビだけなので、人間ではnull
+        private ZombieBody character;
         private GunAttack gun;   // 銃を持たない者はnull
         private WeaponSwitch weapons;
 
@@ -80,7 +84,7 @@ namespace ZombieGame
 
         private float attackStart;
         private bool attacksWithLeft;
-        private float spitStart = float.NegativeInfinity;
+        private float skillStart = float.NegativeInfinity;
         private float hitTime;
         private Vector3 recoil;
         private Vector3 recoilSpeed;
@@ -112,7 +116,7 @@ namespace ZombieGame
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
             leap = GetComponent<LeapAttack>();
-            spit = GetComponent<SpitAttack>();
+            character = GetComponent<ZombieBody>();
             gun = GetComponent<GunAttack>();
             weapons = GetComponent<WeaponSwitch>();
             attackStart = attack.StartTime;
@@ -154,6 +158,7 @@ namespace ZombieGame
             // 画面の外では、Animatorも骨を動かさない。そのまま足し続けると、傾きがたまってしまう
             if (!model.isVisible && !health.IsDead) return;
             LeanBody();
+            if (health.IsStunned && !health.IsDead) Sway();
             TurnHead();
             Recoil();
             KeepFeetAboveGround();
@@ -188,12 +193,14 @@ namespace ZombieGame
             if (switching) animator.SetFloat(SwitchTimeParameter, weapons.Progress);
 
             bool legsRun = false;
-            bool spitting = spit != null && spit.IsActive;
-            if (spitting)
+            Skill skill = character != null ? character.Skill : null;
+            bool skilling = skill != null && skill.IsActive;
+            if (skilling)
             {
-                if (spit.StartTime != spitStart) BeginSpit();
-                animator.SetFloat(SpitTimeParameter, spit.Progress);
-                legsRun = animator.layerCount > UpperBody && speed > 1f; // 歩いているときは、上半身だけで吐く
+                if (skill.StartTime != skillStart) BeginSkill(skill);
+                animator.SetFloat(SkillTimeParameter, skill.Progress);
+                // 歩いているときは、上半身だけで使う。暴れている間は、いつも上半身だけで斧を振る
+                legsRun = animator.layerCount > UpperBody && (speed > 1f || skill.RunRate > 0f);
             }
             else if (attack.IsActive)
             {
@@ -210,8 +217,8 @@ namespace ZombieGame
             if (state == Absorb && speed < 0.15f) fade = 0.45f; // 吸い終わったら、ゆっくり立ち上がる
             if (leaping) Enter(Leap, 0.08f);
             else if (shooting) Enter(Shoot, 0.15f);
-            else if (spitting && !legsRun) Enter(Spit, 0.1f);
-            else if (attack.IsActive && !spitting && !legsRun) Enter(attacksWithLeft ? AttackLeft : AttackRight, attack.Windup * 0.4f);
+            else if (skilling && !legsRun) Enter(Skills[(int)skill.Kind], 0.1f);
+            else if (attack.IsActive && !skilling && !legsRun) Enter(attacksWithLeft ? AttackLeft : AttackRight, attack.Windup * 0.4f);
             else if (IsStaggering)
                 Enter(IsPushedForward() ? Pose(StaggerForward, MeleeStaggerForward) : Pose(StaggerBack, MeleeStaggerBack), 0.1f);
             else if (switching) Enter(Switch, 0.1f);
@@ -273,10 +280,11 @@ namespace ZombieGame
                 animator.CrossFadeInFixedTime(attacksWithLeft ? AttackLeft : AttackRight, 0.08f, UpperBody);
         }
 
-        private void BeginSpit()
+        private void BeginSkill(Skill skill)
         {
-            spitStart = spit.StartTime;
-            if (animator.layerCount > UpperBody) animator.CrossFadeInFixedTime(Spit, 0.08f, UpperBody);
+            skillStart = skill.StartTime;
+            // 続けて撃つときは、同じ動きを最初からやり直す
+            if (animator.layerCount > UpperBody) animator.CrossFadeInFixedTime(Skills[(int)skill.Kind], 0.08f, UpperBody);
         }
 
         // ---- 上に足す動き ----
@@ -311,6 +319,15 @@ namespace ZombieGame
             Tilt(chest, recoil * 0.8f);
             Tilt(neck, recoil * 0.5f);
             Tilt(head, recoil * 0.7f);
+        }
+
+        // 気絶している間、上半身がふらふらと回る
+        private void Sway()
+        {
+            float angle = (Time.time + timeOffset) * 7f;
+            Vector3 lean = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 7f;
+            Tilt(chest, lean);
+            Tilt(head, lean * 1.6f);
         }
 
         // 走り出し、止まる、曲がる、の勢いに合わせて体を傾ける。足が地面にもぐらないように、半分は胸だけを傾ける

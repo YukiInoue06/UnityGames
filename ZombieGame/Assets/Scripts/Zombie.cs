@@ -38,11 +38,9 @@ namespace ZombieGame
         [Tooltip("これより近い相手には、飛びつかずに殴る (m)")]
         [SerializeField] private float leapDistance = 2.2f;
 
-        [Header("緑の弾を吐く")]
-        [Tooltip("これより近い相手には、吐かずに歩み寄る (m)")]
-        [SerializeField] private float spitDistance = 3f;
-        [Tooltip("吐けるようになってから、実際に吐くまで、いちばん長くて何秒待つか。何体もが一斉に吐かないようにする")]
-        [SerializeField] private float spitDelay = 2f;
+        [Header("スキルを使う")]
+        [Tooltip("使えるようになってから、実際に使うまで、いちばん長くて何秒待つか。何体もが一斉に使わないようにする")]
+        [SerializeField] private float skillDelay = 2f;
 
         [Header("人間を吸い取る、物を拾う")]
         [Tooltip("倒れた人間に気づく距離 (m)")]
@@ -66,7 +64,7 @@ namespace ZombieGame
         private Vector3 lastSeenPosition;
         private float lastSeenTime;
         private float lastSmellTime;
-        private float nextSpitTime;
+        private float nextSkillTime;
         private float patience; // 間隔のばらつき。全員が一斉に動き出さないようにする
 
         // 人間はいつでも襲う。ほかのゾンビには、試合の進み具合に合わせた距離まで近づいたときだけ向かう。
@@ -138,22 +136,20 @@ namespace ZombieGame
 
             if (seen != null)
             {
-                // 出会い頭には吐かない
-                if (target == null) nextSpitTime = Mathf.Max(nextSpitTime, Time.time + Random.Range(0.2f, 0.5f) * spitDelay);
-                target = seen;
-                lastSeenPosition = seen.transform.position;
-                lastSeenTime = Time.time;
-                if (Self.DistanceTo(seen) <= Attack.Range) Attack.Begin(seen);
+                // 出会い頭にはスキルを使わない
+                if (target == null) nextSkillTime = Mathf.Max(nextSkillTime, Time.time + Random.Range(0.2f, 0.5f) * skillDelay);
+                Remember(seen);
+                if (CanUseSkillOn(seen))
+                {
+                    Stop();
+                    Skill.Begin(seen, Self.OffsetTo(seen));
+                    nextSkillTime = Time.time + Skill.Wait + Random.Range(0.3f, 1f) * skillDelay;
+                }
+                else if (Self.DistanceTo(seen) <= Attack.Range) Attack.Begin(seen);
                 else if (CanLeapAt(seen))
                 {
                     Stop();
                     Leap.Begin(seen, Self.OffsetTo(seen));
-                }
-                else if (CanSpitAt(seen))
-                {
-                    Stop();
-                    Spit.Begin(seen, Self.OffsetTo(seen));
-                    nextSpitTime = Time.time + Spit.Wait + Random.value * spitDelay;
                 }
                 else if (GasZone.IsGas(lastSeenPosition)) Stop(); // ガスの中までは追わない
                 else MoveTo(lastSeenPosition, ChaseSpeed);
@@ -176,6 +172,29 @@ namespace ZombieGame
             }
 
             return target;
+        }
+
+        private void Remember(Health seen)
+        {
+            target = seen;
+            lastSeenPosition = seen.transform.position;
+            lastSeenTime = Time.time;
+        }
+
+        // 見えている敵を追い回す。見失ったら、最後に見た場所へ行く
+        protected override void Rampage()
+        {
+            Health seen = FindTarget();
+            if (seen != null) Remember(seen);
+            float speed = ChaseSpeed * Skill.RunRate;
+            if (Gas.IsUrgent) MoveTo(Gas.Place, speed);
+            else if (target == null || GasZone.IsGas(lastSeenPosition)) Stop();
+            else if (seen == null || Self.DistanceTo(seen) > MeleeAttack.ClosestDistance) MoveTo(lastSeenPosition, speed);
+            else
+            {
+                Stop();
+                Face(seen);
+            }
         }
 
         // 安全な方へ走る。縁のそばにいるうちは、手の届く相手だけ殴る
@@ -262,10 +281,10 @@ namespace ZombieGame
                 && !NavMesh.Raycast(transform.position, other.transform.position, out _, NavMesh.AllAreas);
         }
 
-        private bool CanSpitAt(Health other)
+        private bool CanUseSkillOn(Health other)
         {
             float distance = Self.DistanceTo(other);
-            return Spit.IsReady && Time.time >= nextSpitTime && distance >= spitDistance && distance <= Spit.Range
+            return Skill.IsReady && Time.time >= nextSkillTime && distance >= Skill.Closest && distance <= Skill.Range
                 && Vector3.Angle(transform.forward, Self.OffsetTo(other)) < 25f;
         }
 

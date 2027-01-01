@@ -9,12 +9,8 @@ namespace ZombieGame
     [RequireComponent(typeof(Health))]
     public class GunAttack : MonoBehaviour
     {
-        private const float EyeHeight = 1.5f;
-        private const float ChestHeight = 1.1f;
         // 構え始めてから、銃を肩に当て終わるまでの割合。ねらいの線は、その後に出す
         private const float RaisedAt = 0.4f;
-        // 弾の通り道から、体のまん中がこれより離れていれば当たらない (m)
-        private const float HitRadius = 0.4f;
 
         [Tooltip("この距離 (m) までの相手をねらう")]
         [SerializeField] private float range = 9f;
@@ -49,7 +45,7 @@ namespace ZombieGame
         public float ShotTime { get; private set; } = float.NegativeInfinity;
 
         /// <summary>構えてから、撃って次の弾を込め終わるまでの間はtrue。</summary>
-        public bool IsActive => !interrupted && Elapsed < aimTime + reloadTime;
+        public bool IsActive => !interrupted && self.LastStunTime < StartTime && Elapsed < aimTime + reloadTime;
 
         public bool IsReady => Elapsed >= interval;
 
@@ -70,12 +66,7 @@ namespace ZombieGame
         }
 
         /// <summary>otherとの間に、弾を止める壁や物がなければtrue。</summary>
-        public bool HasClearShot(Health other)
-        {
-            Vector3 offset = self.OffsetTo(other);
-            return FreeDistance(offset.normalized, offset.magnitude) >= offset.magnitude && !Physics.Linecast(
-                transform.position + Vector3.up * EyeHeight, other.transform.position + Vector3.up * ChestHeight);
-        }
+        public bool HasClearShot(Health other) => GunShot.IsClear(self, other);
 
         public void Begin(Health other)
         {
@@ -106,56 +97,25 @@ namespace ZombieGame
             if (!locked && !Target.IsDead) Direction = self.OffsetTo(Target).normalized;
             if (wait <= 0f) Fire();
             else if (Elapsed > aimTime * RaisedAt && !self.IsHidden)
-                effect.Aim(muzzle.position, EndOfShot(FreeDistance(Direction, reach)), locked);
+                effect.Aim(muzzle, EndOfShot(GunShot.FreeDistance(self, Direction, reach)), locked);
         }
 
         private void Fire()
         {
             fired = true;
             ShotTime = Time.time;
-            float distance = FreeDistance(Direction, reach);
-            Health victim = FindVictim(distance);
-            if (victim != null) distance = self.DistanceTo(victim);
-            if (victim != null) victim.TakeDamage(damage, self);
-            // 隠れている者の居場所が、線や火花で分からないようにする
-            if (!self.IsHidden) effect.Shoot(muzzle.position, EndOfShot(distance));
-        }
-
-        private Vector3 EndOfShot(float distance)
-        {
-            // 壁に張り付いていて、銃口が壁より先にあるときは、線を後ろへ引かない
-            distance = Mathf.Max(distance, Vector3.Dot(muzzle.position - transform.position, Direction));
-            Vector3 end = transform.position + Direction * distance;
-            end.y = muzzle.position.y;
-            return end;
-        }
-
-        // 壁や物にぶつからずに、弾が飛べる距離。長くてもdistanceまで
-        private float FreeDistance(Vector3 direction, float distance)
-        {
-            Vector3 start = transform.position + Vector3.up * EyeHeight;
-            return Physics.Raycast(start, direction, out RaycastHit hit, distance) ? hit.distance : distance;
-        }
-
-        // 弾の通り道の、distanceより手前にいる、いちばん近い敵。仲間には当てない
-        private Health FindVictim(float distance)
-        {
-            Health nearest = null;
-            float nearestDistance = distance;
-            for (int i = 0; i < Health.All.Count; i++)
+            float distance = GunShot.FreeDistance(self, Direction, reach);
+            Health victim = GunShot.FindVictim(self, Direction, distance, true);
+            if (victim != null)
             {
-                Health other = Health.All[i];
-                if (other.Team == self.Team || other.IsDead) continue;
-
-                Vector3 offset = self.OffsetTo(other);
-                float along = Vector3.Dot(offset, Direction);
-                if (along <= 0f || along > nearestDistance || (offset - Direction * along).magnitude > HitRadius) continue;
-                if (!HasClearShot(other)) continue;
-                nearest = other;
-                nearestDistance = along;
+                distance = self.DistanceTo(victim);
+                victim.TakeDamage(damage, self);
             }
 
-            return nearest;
+            // 隠れている者の居場所が、線や火花で分からないようにする
+            if (!self.IsHidden) effect.Shoot(muzzle.position, EndOfShot(distance), 1f);
         }
+
+        private Vector3 EndOfShot(float distance) => GunShot.EndOf(self, muzzle.position, Direction, distance);
     }
 }

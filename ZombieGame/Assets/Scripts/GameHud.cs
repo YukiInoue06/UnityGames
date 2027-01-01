@@ -64,7 +64,6 @@ namespace ZombieGame
         private PowerUp power;
         private Absorber absorber;
         private LeapAttack leap;
-        private SpitAttack spit;
         private SoundRadar radar;
         private MiniMap miniMap;
         private int zombies; // 最初にいたゾンビの数。プレイヤーも含む
@@ -101,7 +100,6 @@ namespace ZombieGame
             power = player.GetComponent<PowerUp>();
             absorber = player.GetComponent<Absorber>();
             leap = player.GetComponent<LeapAttack>();
-            spit = player.GetComponent<SpitAttack>();
             radar = new SoundRadar(player.transform, viewCamera);
             miniMap = new MiniMap(player.transform, map, mapSize, gasMap);
         }
@@ -119,7 +117,8 @@ namespace ZombieGame
             CheckResult();
             TouchControls.Hidden = place > 0;
             TouchControls.LeapCharge = leap.Charge;
-            TouchControls.SpitCharge = spit.Charge;
+            Skill skill = character.Skill;
+            TouchControls.ShowSkill(skill.Kind, skill.Charge, skill.Count, skill.Stock);
             if (spectator != null) Watch();
             else if (CanLeave && GameInput.Confirm) Leave();
         }
@@ -419,8 +418,10 @@ namespace ZombieGame
         {
             const float size = 2.4f;
             string leapWait = leap.IsReady ? "" : $" ({Mathf.CeilToInt(leap.Wait)})";
-            string spitWait = spit.IsReady ? "" : $" ({Mathf.CeilToInt(spit.Wait)})";
-            DrawLine($"WASD  MOVE     SHIFT  RUN     SPACE / CLICK  ATTACK     E / RIGHT CLICK  LEAP{leapWait}     Q  SPIT{spitWait}     WHEEL  ZOOM",
+            Skill skill = character.Skill;
+            string skillWait = skill.Stock > 1 && skill.IsReady ? $" x{skill.Count}"
+                : skill.IsReady ? "" : $" ({Mathf.CeilToInt(skill.Wait)})";
+            DrawLine($"WASD  MOVE     SHIFT  RUN     SPACE / CLICK  ATTACK     E / RIGHT CLICK  LEAP{leapWait}     Q  {SkillLook.LabelOf(skill.Kind)}{skillWait}     WHEEL  ZOOM",
                 new Vector2(Screen.width * 0.5f, Screen.height - Unit * 3f), size, new Color(1f, 1f, 1f, 0.75f));
         }
 

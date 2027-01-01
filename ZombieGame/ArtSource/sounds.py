@@ -68,12 +68,13 @@ def loudness(x):
 # すぐそばで鳴ったときの大きさ (dB)。unity.pyが、ファイルとの差を SoundPlayer の Volume に書き込む
 LOUD = dict(StepGrass=-23, StepHard=-23, StepWood=-23, ClawSwing=-21, BatSwing=-20, PunchSwing=-23, ClawHit=-14, BatHit=-13, PunchHit=-16, LeapJump=-20, LeapLand=-17, GunShot=-9, GunReady=-20, GunReload=-23,
             ZombieAttack=-17, ZombieLeap=-15, ZombieHurt=-17, ZombieDeath=-15, ZombieMoan=-23, ManHurt=-17, WomanHurt=-17, ManDeath=-14, WomanDeath=-15, BodyFall=-19, BatDrop=-23, GunDrop=-22, Absorb=-24, AbsorbDone=-19, LevelUp=-15, Win=-16, GameOver=-18, Begin=-18, GasAlarm=-20,
-            ZombieGargle=-17, SpitShot=-19, SpitHit=-15, Drink=-19, Devour=-19, Inject=-19, Shield=-19)
+            ZombieGargle=-17, SpitShot=-19, SpitHit=-15, Drink=-19, Devour=-19, Inject=-19, Shield=-19,
+            ZombieRage=-13, AxeHit=-13, PistolShot=-12, CardThrow=-19, CardHit=-17, ZombieScream=-12)
 def played(kind):
     """ゲームで鳴らす大きさ。大きい音ほど控えめにして、乱闘で重なっても割れないようにする。足音は、録音の4分の1くらいに聞こえるまで下げる。"""
     return LOUD[kind]-.35*max(LOUD[kind]+23, 0)-(18 if kind.startswith('Step') else 0)
 # 打つ音や落ちる音は、響きが長く残ると唸りに聞こえるので、この時間 (秒) を過ぎたら小さくしていく
-SHORT = dict(ClawHit=.09, BatHit=.08, PunchHit=.07, LeapLand=.13, BodyFall=.13, StepGrass=.1, StepHard=.12, StepWood=.12, GunShot=.2)
+SHORT = dict(ClawHit=.09, BatHit=.08, PunchHit=.07, LeapLand=.13, BodyFall=.13, StepGrass=.1, StepHard=.12, StepWood=.12, GunShot=.2, AxeHit=.09, PistolShot=.12, CardHit=.06)
 VOICE = ('Zombie', 'Man', 'Woman')
 def squash(x, k, soft):
     """音の山を抑えて、全体を大きく聞かせる。kが大きいほど強くかかる。softなら、小さい所を持ち上げる。"""
@@ -85,7 +86,7 @@ def level(kind, clips):
     for x in clips:
         x = hp(np.pad(x, (0, 200)), 60 if soft else 85); x = x+1.5*hp(x, 450, 1) if kind.startswith(VOICE) else x; t = T(len(x)/SR+1)[:len(x)]
         for k in np.geomspace(1, 24 if soft else 8, 20):
-            y = squash(x, k, soft) if k > 1 else x; y = unit(y if soft else y*np.exp(-np.maximum(t-SHORT[kind], 0)/(SHORT[kind]*(3 if kind == 'GunShot' else 1))))*db(-1)
+            y = squash(x, k, soft) if k > 1 else x; y = unit(y if soft else y*np.exp(-np.maximum(t-SHORT[kind], 0)/(SHORT[kind]*(3 if kind in ('GunShot', 'PistolShot') else 1))))*db(-1)
             if loudness(y) >= goal+.5: break
         out.append(fade(y, .0005, .02)); used.append(k)
     l = [loudness(x) for x in out]; print(f'{kind:13s}', 'squash', ' '.join(f'{k:.1f}' for k in used), end='  '); return [x*db(max(min(l), goal)-q) if q > goal else x for x, q in zip(out, l)]
@@ -173,6 +174,15 @@ def make():
     K['Devour'] = [cut(mix((hp(cut(oga(f'eat-{i}'), 0, .55, .15), 120), 0, 0), (hp(cut(wet, .02+.1*j, .2+.1*j), 700), .02, -8), (chime(((.06, 74), (.13, 78), (.2, 81)), .16), .04, -6)), 0, .95, .4) for i, j in ((1, 0), (4, 1), (5, 2))]
     K['Inject'] = [cut(mix((speed(imp(f'impactMetal_light_{i:03d}'), 1.7), 0, -6), (sweep(.3, (5600, 3600, 1900), .5, .3), .03, -3), *[(thump(.22, 62, 150, .03, .06), t, g) for t, g in ((.16, -11), (.29, -13), (.52, -13), (.64, -15))], (chime(((.10, 69), (.17, 76), (.23, 81), (.28, 84)), .2), .04, -6)), 0, 1.15, .45) for i in (0, 2, 3)]
     K['Shield'] = [cut(mix((speed(imp(f'impactMetal_heavy_{i:03d}'), 1.1), 0, 0), (thump(.25, 80, 160, .03, .07), 0, -12), (chime(((.05, 62), (.05, 69), (.17, 74), (.28, 78)), .3), .03, -5)), 0, 1.15, .5) for i in (0, 1, 3)]
+    # キャラクターごとのスキル: 斧で暴れ出す雄たけび、斧が食い込む音、拳銃、名刺を投げる音と当たる音、金切り声
+    K['ZombieRage'] = [cut(room(mix((speed(R4, a), 0, 0), (speed(R5, b), .05, -2), (speed(cut(Z[2], .2, 1.5, .4), c), .02, -4)), .5, 2600, -20), 0, 1.5, .5) for a, b, c in (((1.05, .78), (.92, .7), (1.1, .8)), ((.98, .74), (.86, .7), (1.2, .85)))]
+    K['AxeHit'] = [mix((punch('heavy', i), 0, 0), (speed(rpg('chop'), .7+.1*i), 0, -1), (speed(slice_, .7+.06*i), .004, -7), (hp(cut(wet, .03+.1*i, .2+.1*i), 700), .015, -7), (speed(imp(f'impactMetal_light_{i:03d}'), 1.3), 0, -13), (bp(noise(.09)*decay(.09, .024), 300, 2400), 0, -4)) for i in range(3)]
+    def small_shot(i):
+        crack = sum(bp(noise(.25)*np.exp(-T(.25)/k), lo, hi)*g for k, lo, hi, g in ((.002, 1400, 13000, 3.), (.009, 700, 8000, 1.7), (.03, 320, 3200, .9))); dry = mix((crack, 0, 0), (thump(.18, 90, 320, .014, .035), .001, -4), (speed(imp(f'impactMetal_light_{i:03d}'), 1.9), .012, -15)); return mix((dry, 0, 0), (hp(lp(room(dry[:int(.1*SR)], 1.0, 2600, -26), 2600), 200), .04, -14))
+    K['PistolShot'] = [cut(small_shot(i), 0, .8, .35) for i in (0, 1, 3)]
+    K['CardThrow'] = [mix((sweep(.22, (700, a, 1400), .6), 0, 0), *[(speed(rpg(f'bookFlip{1+(i+j)%3}'), 2.1+.15*j)[:int(.12*SR)], .02+.022*j, -5) for j in range(4)]) for i, a in enumerate((3200, 3900))]
+    K['CardHit'] = [mix((speed(slap, 1.35+.15*i), 0, -2), (speed(slice_, 1.5+.1*i)[:int(.1*SR)], 0, -4), (bp(noise(.05)*decay(.05, .01), 1200, 7000), 0, -3)) for i in range(3)]
+    K['ZombieScream'] = [cut(room(mix((speed(cut(S, .75, 1.75, .3), (a, a*.86)), 0, 0), (speed(cut(S, .8, 1.7, .25), (a*.74, a*.66)), .01, -3), (speed(R5, 1.25), .01, -7), (bp(noise(.9)*np.interp(T(.9)/.9, (0, .08, .6, 1), (0, 1, .7, 0)), 2500, 7500), 0, -13)), .8, 3600, -18), 0, 1.5, .5) for a in (1.0, 1.08)]
     assert K.keys() == LOUD.keys(); return {k: level(k, v) for k, v in K.items()}
 
 if __name__ == '__main__':

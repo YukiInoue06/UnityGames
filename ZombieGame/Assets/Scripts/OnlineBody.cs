@@ -30,7 +30,7 @@ namespace ZombieGame
         private Health health;
         private MeleeAttack attack;
         private LeapAttack leap;     // できない者はnull
-        private SpitAttack spit;
+        private ZombieBody character;
         private GunAttack gun;
         private WeaponSwitch weapons;
         private Absorber absorber;
@@ -49,6 +49,8 @@ namespace ZombieGame
 
         public Health Health => health;
 
+        private Skill Skill => character != null ? character.Skill : null;
+
         /// <summary>この端末か、ほかの端末で、人が動かしている。</summary>
         public bool IsPlayer { get; set; }
 
@@ -63,7 +65,7 @@ namespace ZombieGame
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
             leap = GetComponent<LeapAttack>();
-            spit = GetComponent<SpitAttack>();
+            character = GetComponent<ZombieBody>();
             gun = GetComponent<GunAttack>();
             weapons = GetComponent<WeaponSwitch>();
             absorber = GetComponent<Absorber>();
@@ -78,7 +80,7 @@ namespace ZombieGame
         {
             attack.LearnFrom(model.GetComponent<MeleeAttack>());
             leap.LearnFrom(model.GetComponent<LeapAttack>());
-            spit.LearnFrom(model.GetComponent<SpitAttack>());
+            foreach (Skill skill in GetComponents<Skill>()) skill.LearnFrom((Skill)model.GetComponent(skill.GetType()));
         }
 
         /// <summary>遊んでいた人がいなくなったので、この端末が、敵ゾンビとして動かし始める。</summary>
@@ -151,9 +153,9 @@ namespace ZombieGame
                     target = leap.Target;
                     direction = leap.Direction;
                     break;
-                case ActionKind.Spit:
-                    target = spit.Target;
-                    direction = spit.Direction;
+                case ActionKind.Skill:
+                    target = Skill.Target;
+                    direction = Skill.Direction;
                     break;
                 case ActionKind.Shoot:
                     target = gun.Target;
@@ -171,7 +173,7 @@ namespace ZombieGame
         {
             Notice(ActionKind.Claw, attack.StartTime);
             if (leap != null) Notice(ActionKind.Leap, leap.StartTime);
-            if (spit != null) Notice(ActionKind.Spit, spit.StartTime);
+            if (Skill != null) Notice(ActionKind.Skill, Skill.StartTime);
             if (gun != null) Notice(ActionKind.Shoot, gun.StartTime);
             if (weapons != null) Notice(weapons.IsMelee ? ActionKind.TakeBlade : ActionKind.TakeGun, weapons.StartTime);
         }
@@ -266,16 +268,16 @@ namespace ZombieGame
             TryBegin(next, now); // 始まったのが、最後に届いた様子より前のこともある
 
             bool leaping = leap != null && leap.IsActive;
-            bool spitting = spit != null && spit.IsActive;
+            bool skilling = Skill != null && Skill.IsActive;
             bool shooting = gun != null && gun.IsActive;
-            bool busy = attack.IsActive || leaping || spitting || shooting;
+            bool busy = attack.IsActive || leaping || skilling || shooting;
             if (attack.IsActive) attack.Tick();
             if (leaping) leap.Tick();
-            if (spitting) spit.Tick();
+            if (skilling) Skill.Tick();
             if (shooting) gun.Tick();
 
-            // よろけるのは、人間と敵ゾンビだけ
-            body.IsStaggering = !IsPlayer && !busy && Time.time - health.LastHitTime < Npc.StaggerTime;
+            // 殴られてよろけるのは、人間と敵ゾンビだけ。気絶は、だれでもする
+            body.IsStaggering = health.IsStunned || (!IsPlayer && !busy && Time.time - health.LastHitTime < Npc.StaggerTime);
             body.Focus = match.HealthOf(last.Focus);
             if (absorber == null) return;
             Health food = match.HealthOf(last.Food);
@@ -302,8 +304,8 @@ namespace ZombieGame
                 case ActionKind.Leap:
                     leap.Begin(target, direction);
                     break;
-                case ActionKind.Spit:
-                    spit.Begin(target, direction);
+                case ActionKind.Skill:
+                    Skill.Begin(target, direction);
                     break;
                 case ActionKind.Shoot when target != null:
                     HoldWeapon(false);

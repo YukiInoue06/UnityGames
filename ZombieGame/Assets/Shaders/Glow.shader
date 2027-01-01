@@ -1,6 +1,6 @@
-// 光の粒と、広がる輪と、まっすぐな線と、ぬれた丸い粒。光の粒と輪は後ろの色に足し算して明るくし、
-// 線と丸い粒は後ろの色を隠して色をはっきり見せる。
-// UVは (-1〜1の位置, 光の粒なら0・輪なら1・線なら2・丸い粒なら3)、頂点の色のAは明るさ。
+// 光の粒と、広がる輪と、まっすぐな線と、ぬれた丸い粒と、名刺。光の粒と輪は後ろの色に足し算して明るくし、
+// 線と丸い粒と名刺は後ろの色を隠して色をはっきり見せる。
+// UVは (-1〜1の位置, 光の粒なら0・輪なら1・線なら2・丸い粒なら3・名刺なら4)、頂点の色のAは明るさ。
 Shader "Zombie Game/Glow"
 {
     Properties
@@ -74,7 +74,15 @@ Shader "Zombie Game/Glow"
                 half shine = smoothstep(0.93h, 0.99h, dot(normal, half3(-0.33h, 0.5h, 0.8h)));
                 half cover = saturate((1.0h - distance) * 5.0h);
                 half4 ball = half4((input.color.rgb * lit + 0.6h * shine) * cover, cover) * input.color.a;
-                return lerp(glow, ball, step(2.5h, input.shape.z));
+
+                // 名刺は、白い紙に、名前と住所の線を引く
+                half2 side = abs(input.shape.xy);
+                half text = step(abs(input.shape.y - 0.28h), 0.13h) * step(abs(input.shape.x + 0.2h), 0.5h)
+                    + step(abs(input.shape.y + 0.35h), 0.07h) * step(side.x, 0.75h);
+                half sheet = saturate((1.0h - max(side.x, side.y)) * 12.0h);
+                half4 card = half4(input.color.rgb * (1.0h - 0.6h * saturate(text)) * sheet, sheet) * input.color.a;
+                half4 body = lerp(ball, card, step(3.5h, input.shape.z));
+                return lerp(glow, body, step(2.5h, input.shape.z));
             }
             ENDHLSL
         }

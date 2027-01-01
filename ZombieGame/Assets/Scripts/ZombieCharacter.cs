@@ -19,6 +19,9 @@ namespace ZombieGame
         [Tooltip("服と髪の色違い。最初の1つは遊ぶ人が使い、残りはほかのゾンビが使う")]
         [SerializeField] private Material[] outfits;
 
+        [Tooltip("このキャラクターだけが使えるスキル")]
+        [SerializeField] private SkillKind skill;
+
         [Header("レベル1での強さ")]
         [SerializeField] private int health = 150;
         [SerializeField] private int attack = 34;
@@ -28,6 +31,7 @@ namespace ZombieGame
         public string Name => name;
         public bool IsWoman => isWoman;
         public Material[] Outfits => outfits;
+        public SkillKind Skill => skill;
         public int Health => health;
         public int Attack => attack;
         public int Speed => speed;

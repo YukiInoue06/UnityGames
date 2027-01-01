@@ -39,7 +39,7 @@ namespace ZombieGame
         public float StartTime => startTime;
 
         /// <summary>攻撃を始めてから、終わるまでの間はtrue。</summary>
-        public bool IsActive => Time.time - startTime < duration;
+        public bool IsActive => self.LastStunTime < startTime && Time.time - startTime < duration;
 
         /// <summary>振りかぶっている間はtrue。</summary>
         public bool IsWindingUp { get; private set; }

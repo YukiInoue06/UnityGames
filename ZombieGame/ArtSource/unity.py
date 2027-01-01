@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import json, zlib
 import layout as L, geo, anims
-from rig import NAMES, PARENT as PAR, J, BAT, GUN
+from rig import NAMES, PARENT as PAR, J, BAT, GUN, PISTOL
 import evolve, weapon, items, minimap, music, sounds, wave
 from PIL import Image
 A = Path(sys.argv[1]); REPO = str(Path(__file__).resolve().parents[2])
@@ -53,11 +53,11 @@ for n, mt, k in CH:
     else: at += [(4,'f4',g('U')), (5,'u2',g('V'))]
     write_mesh('Town'+n, [at], g('T'))
 # 人物: 骨の付いた1つの体。骨の並びはすべての体で同じ
-# ロビーで選べる5人のゾンビ: 名前、モデル、原型、服の数 (最初の1つは遊ぶ人が使い、残りはほかのゾンビが使う)、体力、攻撃力、速さ (%)。
+# ロビーで選べる5人のゾンビ: 名前、モデル、原型、服の数 (最初の1つは遊ぶ人が使い、残りはほかのゾンビが使う)、体力、攻撃力、速さ (%)、スキル (Skill.cs の SkillKind)。
 # プレイヤーも、ほかのゾンビも、必ずこの強さになる。1対1を総当たりで模擬して、だれを選んでも勝ち目が同じくらいになるように決めた。
 # 倒すのに必要な攻撃の回数が1回変わるだけで、ほとんど必ず片方が勝つようになるので、少しだけ変えるときも確かめること
-CHARACTERS = [('FIREFIGHTER', 'ZombieFirefighter', 'zombie_fire', 2, 165, 31, 95), ('POLICE OFFICER', 'ZombiePolice', 'zombie_police', 2, 145, 36, 100), ('OFFICE WORKER', 'ZombieOffice', 'zombie_office', 2, 145, 35, 105),
-              ('CIVILIAN A', 'ZombieCivilianA', 'zombie_a', 3, 150, 34, 100), ('CIVILIAN B', 'ZombieCivilianB', 'zombiew_b', 3, 147, 34, 103)]
+CHARACTERS = [('FIREFIGHTER', 'ZombieFirefighter', 'zombie_fire', 2, 165, 31, 95, 'Axe'), ('POLICE OFFICER', 'ZombiePolice', 'zombie_police', 2, 145, 36, 100, 'Pistol'), ('OFFICE WORKER', 'ZombieOffice', 'zombie_office', 2, 145, 35, 105, 'Cards'),
+              ('CIVILIAN A', 'ZombieCivilianA', 'zombie_a', 3, 150, 34, 100, 'Spit'), ('CIVILIAN B', 'ZombieCivilianB', 'zombiew_b', 3, 147, 34, 103, 'Scream')]
 EVOLVE = {2: 3, 3: 6}; EVOLVED = [f'Level{EVOLVE[s]}' for s in evolve.STAGES]      # 見た目が進化する段階 (evolve.py) と、そのレベル
 BODY = {'HumanMan': 'man', 'HumanWoman': 'woman', **{c[1]: c[2] for c in CHARACTERS}}; LOC = [J[i]-(J[p] if p >= 0 else 0) for i, p in enumerate(PAR)]; path = anims.path
 for n, k, stage in [(n, k, 1) for n, k in BODY.items()]+[(c[1]+e, c[2], s) for c in CHARACTERS for e, s in zip(EVOLVED, evolve.STAGES)]:
@@ -70,7 +70,7 @@ for n, k, stage in [(n, k, 1) for n, k in BODY.items()]+[(c[1]+e, c[2], s) for c
     x = X[:,:3]-N*(X[:,:3]*N).sum(1)[:,None]; m = ln(x)[:,0] < 1e-3; x[m] = np.cross(N[m], [.31,.52,.79]); X[:,:3] = x/ln(x); X[:,3] = np.where(X[:,3] < 0, -1, 1); write_mesh(n, [[(0,'f4',P),(1,'f4',N),(2,'f4',X)],[(4,'f4',d['U'])],[(12,'f4',W),(13,'i4',B)]], grown if stage > 1 else d['T'], (inv, [path(i) for i in range(len(NAMES))], bb))
 
 # 武器
-for n in ('Bat','Gun','Axe'): P, N, T = getattr(weapon, n.lower())(); write_mesh(n, [[(0,'f4',P),(1,'f4',N)]], T)
+for n in ('Bat','Gun','Axe','Pistol'): P, N, T = getattr(weapon, n.lower())(); write_mesh(n, [[(0,'f4',P),(1,'f4',N)]], T)
 
 # 落ちている物: (種類、戻る体力かもらえる経験値か効いている秒数、1試合に町のどこかへ置く数、そのほかに人間が守っている建物の中へ置く数)。場所は layout.py の ITEMS と GUARDED から選ぶ
 ITEMS = [('Tonic', 50, 15, 7), ('Brain', 5, 17, 5), ('Syringe', 30, 3, 5), ('Shield', 30, 3, 5)]; ITEMKIND = [k.strip() for k in re.search(r'enum ItemKind\s*\{(.*?)\}', (A/'Scripts/Item.cs').read_text(encoding='utf-8'))[1].split(',')]
@@ -216,8 +216,9 @@ def growth_material(n):
     for c, v in (('_BaseColor', 1), ('_Color', 1), ('_EmissionColor', 1.1)): one(rf'- {c}: \{{.*?\}}', f'- {c}: {{r: {v}, g: {v}, b: {v}, a: 1}}')
     one(r'- _Smoothness: .*', '- _Smoothness: 0.35'); one(r'm_ValidKeywords: \[\]', 'm_ValidKeywords:\n  - _EMISSION'); one(r'm_LightmapFlags: .*', 'm_LightmapFlags: 2'); w(f'Materials/{n}.mat', s); meta(f'Materials/{n}.mat', extra='  mainObjectFileID: 2100000\n')
 growth_material(evolve.TEX)
-WEAPON = {'Bat': (BAT, ('Bat',)), 'Gun': (GUN, ('GunWood','GunIron')), 'Axe': (BAT, ('GunWood','GunIron'))}          # 右手から見た位置と向き、材質
+WEAPON = {'Bat': (BAT, ('Bat',)), 'Gun': (GUN, ('GunWood','GunIron')), 'Axe': (BAT, ('GunWood','GunIron')), 'Pistol': (PISTOL, ('GunWood','GunIron'))}          # 右手から見た位置と向き、材質
 BACK = {'Gun': ((-.09,-.15,-.345), (-60,90,0)), 'Axe': ((-.125,-.19,-.345), (-60,90,0))}          # 背負っているときの、胸から見た位置と向き。荷物の上に、斜めに掛ける
+HOLSTER = ((.178,.055,-.03), (90,0,0))          # 腰に下げた拳銃の、腰の骨から見た位置と向き
 
 anims.write(w, meta, guid)
 
@@ -254,15 +255,16 @@ def collider(i, g, c):
 def mono(i, g, sg, fields): return comp(114, i, f'MonoBehaviour:\n{HEAD}  m_GameObject: {{fileID: {g}}}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {{fileID: 11500000, guid: {sg}, type: 3}}\n  m_Name: \n  m_EditorClassIdentifier: \n{fields}')
 r1 = lambda i: f'{{fileID: {i}}}'
 def skinned(i, g, n, mt, bones, root): b = re.sub(r'm_GameObject: \{fileID: \d+\}', f'm_GameObject: {{fileID: {g}}}', rend); b = re.sub(r'(m_Materials:\n  - )\{.*?\}', rf'\g<1>{mat(mt)}', b); b = b.replace('MeshRenderer:\n', 'SkinnedMeshRenderer:\n', 1); b = re.sub(r'  m_AdditionalVertexStreams: .*\n', '', b); return comp(137, i, b+f'  serializedVersion: 2\n  m_Quality: 0\n  m_UpdateWhenOffscreen: 0\n  m_SkinnedMotionVectors: 1\n  m_Mesh: {mref(n)}\n  m_Bones:\n'+''.join(f'  - {r1(k)}\n' for k in bones)+f'  m_BlendShapeWeights: []\n  m_RootBone: {r1(root)}\n  m_AABB:\n    m_Center: {{x: 0, y: 0, z: 0}}\n    m_Extent: {{x: 1.3, y: 1.3, z: 1.3}}\n  m_DirtyAABB: 0\n')
-def body(ids, father, mesh_, mt, ctrl, arm=None, spare=None):
-    """関節の階層と、それに合わせて曲がる体を書き出す。armは手に持つ武器、spareは背負っていて、armと持ち替える武器。"""
+def body(ids, father, mesh_, mt, ctrl, arm=None, spare=None, tools=False):
+    """関節の階層と、それに合わせて曲がる体を書き出す。armは手に持つ武器、spareは背負っていて、armと持ち替える武器。toolsなら、ゾンビがスキルで使う道具を付ける。どれを見せるかは、キャラクターに合わせてゲームが決める。"""
     carried = [(arm, arm, 'Right Hand', WEAPON[arm][0], 1)] if arm else []          # (名前, 形, 骨, 位置と向き, 最初から見えるか)
     if spare: carried += [(spare, spare, 'Right Hand', WEAPON[spare][0], 0), (arm+' Back', arm, 'Chest', BACK[arm], 0), (spare+' Back', spare, 'Chest', BACK[spare], 1)]
+    if tools: carried += [('Axe', 'Axe', 'Right Hand', WEAPON['Axe'][0], 0), ('Axe Back', 'Axe', 'Chest', BACK['Axe'], 0), ('Pistol', 'Pistol', 'Right Hand', WEAPON['Pistol'][0], 0), ('Pistol Holster', 'Pistol', 'Hips', HOLSTER, 0)]
     o = [gobj(ids('Body'), 'Body', [ids('Body/T'), ids('Body/A')], 2), trans(ids('Body/T'), ids('Body'), (0,0,0), (0,0,0), [ids('Hips/T'), ids('Model/T')], father), anims.animator(ids('Body/A'), ids('Body'), guid(ctrl+'.controller'))]
     for i, j in enumerate(NAMES): o += [gobj(ids(j), j, [ids(j+'/T')], 2), trans(ids(j+'/T'), ids(j), LOC[i], (0,0,0), [ids(NAMES[k]+'/T') for k in range(len(NAMES)) if PAR[k] == i]+[ids(q[0]+'/T') for q in carried if q[2] == j], ids((NAMES[PAR[i]] if PAR[i] >= 0 else 'Body')+'/T'))]
     for q, shape, bone, at, on in carried:
-        tip = q == 'Gun'; o += [gobj(ids(q), q, [ids(f'{q}/{x}') for x in 'TFR'], 2, active=on), trans(ids(q+'/T'), ids(q), *at, [ids('Muzzle/T')]*tip, ids(bone+'/T')), mfilter(ids(q+'/F'), ids(q), shape), mrender(ids(q+'/R'), ids(q), WEAPON[shape][1])]
-        if tip: o += [gobj(ids('Muzzle'), 'Muzzle', [ids('Muzzle/T')], 2), trans(ids('Muzzle/T'), ids('Muzzle'), weapon.MUZZLE, (0,0,0), [], ids(q+'/T'))]
+        tip = {'Gun': weapon.MUZZLE, 'Pistol': weapon.PISTOL_MUZZLE}.get(q); o += [gobj(ids(q), q, [ids(f'{q}/{x}') for x in 'TFR'], 2, active=on), trans(ids(q+'/T'), ids(q), *at, [ids('Muzzle/T')]*bool(tip), ids(bone+'/T')), mfilter(ids(q+'/F'), ids(q), shape), mrender(ids(q+'/R'), ids(q), WEAPON[shape][1])]
+        if tip: o += [gobj(ids('Muzzle'), 'Muzzle', [ids('Muzzle/T')], 2), trans(ids('Muzzle/T'), ids('Muzzle'), tip, (0,0,0), [], ids(q+'/T'))]
     return ''.join(o+[gobj(ids('Model'), 'Model', [ids('Model/T'), ids('Model/R')], 2), trans(ids('Model/T'), ids('Model'), (0,0,0), (0,0,0), [], ids('Body/T')), skinned(ids('Model/R'), ids('Model'), mesh_, mt, [ids(j+'/T') for j in NAMES], ids('Hips/T'))])
 def animfields(ids, slow, fast, style): return fields(animator=r1(ids('Body/A')), model=r1(ids('Model/R')), hips=r1(ids('Hips/T')), chest=r1(ids('Chest/T')), neck=r1(ids('Neck/T')), head=r1(ids('Head/T')), toes=''.join(f'\n  - {r1(ids(s+" Toes/T"))}' for s in ('Left','Right')), slowestSpeed=slow, fastestSpeed=fast, style=style)
 
@@ -270,28 +272,38 @@ def animfields(ids, slow, fast, style): return fields(animator=r1(ids('Body/A'))
 pre = subprocess.run(['git','-C',REPO,'show','731c172:ZombieGame/Assets/Prefabs/Zombie.prefab'], capture_output=True, text=True, check=True).stdout; D = {int(i): (c, b) for c, i, b in re.findall(r'^--- !u!(\d+) &(-?\d+)\n(.*?)(?=^--- |\Z)', pre, re.M|re.S)}; old = lambda k: int(guid('Zombie.prefab/'+k)[:15], 16)
 fields = lambda **k: ''.join(f'  {a}: {b}\n' for a, b in k.items())
 def health(team, hp): return fields(team=('Zombie','Human').index(team), maxHealth=hp)
-def fighter(ids, g, team, hp, attack, style=-1, arm=None, leap=None, spit=None, chosen=False, size=(1, 1)):
-    """戦う全員に共通の部品: 体の動き、体力、殴る攻撃、倒れる動き、音。ゾンビはキャラクター、飛びつき、緑の弾を吐く攻撃、回復、レベル、吸い取りも。"""
+def fighter(ids, g, team, hp, attack, style=-1, arm=None, leap=None, skills=None, chosen=False, size=(1, 1)):
+    """戦う全員に共通の部品: 体の動き、体力、殴る攻撃、倒れる動き、音。ゾンビはキャラクター、飛びつき、全部のスキル、レベル、吸い取りも。"""
     blow = 'Claw' if team == 'Zombie' else 'Bat' if arm else 'Punch'
-    return mono(ids('anim'), g, guid('BodyAnimator.cs'), animfields(ids, *((.8, 5) if team == 'Zombie' else (1.3, 3.6)), style))+mono(ids('health'), g, guid('Health.cs'), health(team, hp))+mono(ids('attack'), g, guid('MeleeAttack.cs'), fields(**attack))+mono(ids('fall'), g, guid('DeathFall.cs'), fields(body=r1(ids('anim')), weapon=r1(ids(arm+'/T') if arm else 0)))+mono(ids('sounds'), g, guid('BodySounds.cs'), fields(body=r1(ids('anim')), chest=r1(ids('Chest/T')), weapon=r1(ids(arm+'/T') if arm else 0), swing=kind(blow+'Swing'), hit=kind(blow+'Hit')))+(mono(ids('leap'), g, guid('LeapAttack.cs'), fields(**leap))+mono(ids('spit'), g, guid('SpitAttack.cs'), fields(**spit, head=r1(ids('Head/T')), effect=r1(ids('glow'))))+glow(ids, g)+mono(ids('level'), g, guid('ZombieLevel.cs'), fields(**LEVEL))+mono(ids('absorber'), g, guid('Absorber.cs'), fields(body=r1(ids('anim')), chest=r1(ids('Chest/T')), range=2.3, duration=1.6, healRate=1.5))+mono(ids('power'), g, guid('PowerUp.cs'), fields(attackRate=1.5, damageRate=.5))+mono(ids('character'), g, guid('ZombieBody.cs'), fields(roster=f'{{fileID: 11400000, guid: {guid("ZombieCharacters.asset")}, type: 2}}', isChosen=int(chosen), body=r1(ids('Body/T')), model=r1(ids('Model/R')), minScale=size[0], maxScale=size[1])) if leap else '')
-PARTS = ('anim','health','attack','fall','sounds'); LEAP = ('leap','spit','glow','level','absorber','power','character')       # ゾンビだけの部品: 飛びつき、緑の弾とその光、レベル、吸い取り、拾った物で強くなる、キャラクター
+    return mono(ids('anim'), g, guid('BodyAnimator.cs'), animfields(ids, *((.8, 5) if team == 'Zombie' else (1.3, 3.6)), style))+mono(ids('health'), g, guid('Health.cs'), health(team, hp))+mono(ids('attack'), g, guid('MeleeAttack.cs'), fields(**attack))+mono(ids('fall'), g, guid('DeathFall.cs'), fields(body=r1(ids('anim')), weapon=r1(ids(arm+'/T') if arm else 0)))+mono(ids('sounds'), g, guid('BodySounds.cs'), fields(body=r1(ids('anim')), chest=r1(ids('Chest/T')), weapon=r1(ids(arm+'/T') if arm else 0), swing=kind(blow+'Swing'), hit=kind(blow+'Hit')))+(mono(ids('leap'), g, guid('LeapAttack.cs'), fields(**leap))+''.join(mono(ids('skill'+k), g, guid(SKILLS[k]+'.cs'), fields(**skills[k], effect=r1(ids('glow')), held=r1(ids(k) if k in HUNG else 0), carried=r1(ids(HUNG[k]) if k in HUNG else 0), **({'head': r1(ids('Head/T'))} if k == 'Spit' else {'muzzle': r1(ids('Muzzle/T'))} if k == 'Pistol' else {}))) for k in SKILLS)+glow(ids, g)+mono(ids('level'), g, guid('ZombieLevel.cs'), fields(**LEVEL))+mono(ids('absorber'), g, guid('Absorber.cs'), fields(body=r1(ids('anim')), chest=r1(ids('Chest/T')), range=2.3, duration=1.6, healRate=1.5))+mono(ids('power'), g, guid('PowerUp.cs'), fields(attackRate=1.5, damageRate=.5))+mono(ids('character'), g, guid('ZombieBody.cs'), fields(roster=f'{{fileID: 11400000, guid: {guid("ZombieCharacters.asset")}, type: 2}}', isChosen=int(chosen), body=r1(ids('Body/T')), model=r1(ids('Model/R')), minScale=size[0], maxScale=size[1])) if leap else '')
+SKILLS = {'Spit': 'SpitAttack', 'Axe': 'AxeRampage', 'Pistol': 'PistolAttack', 'Cards': 'CardThrow', 'Scream': 'ScreamAttack'}; HUNG = {'Axe': 'Axe Back', 'Pistol': 'Pistol Holster'}          # スキルの部品と、使っていない間に道具を掛けておく所
+SKILLKIND = [k.strip() for k in re.search(r'enum SkillKind\s*\{(.*?)\}', (A/'Scripts/Skill.cs').read_text(encoding='utf-8'))[1].split(',')]; assert set(SKILLKIND) == set(SKILLS)
+PARTS = ('anim','health','attack','fall','sounds'); LEAP = ('leap',*('skill'+k for k in SKILLS),'glow','level','absorber','power','character')       # ゾンビだけの部品: 飛びつき、スキルとその光、レベル、吸い取り、拾った物で強くなる、キャラクター
 def remains(ids, g, exp): return mono(ids('remains'), g, guid('HumanRemains.cs'), fields(experience=exp, body=r1(ids('Body/T')), hips=r1(ids('Hips/T')), head=r1(ids('Head/T')), model=r1(ids('Model/R'))))
-def prefab(name, looks, hp, npc, attack, team=None, arm=None, spare=None, gun=None, exp=0, leap=None, spit=None, size=(.94, 1.06)):
+def prefab(name, looks, hp, npc, attack, team=None, arm=None, spare=None, gun=None, exp=0, leap=None, skills=None, size=(.94, 1.06)):
     team = team or name; parts = PARTS+('look',)*(not leap)+('noise',)+('remains',)*(exp > 0)+LEAP*bool(leap)+('gun','glow')*bool(gun)+('weapons',)*bool(spare)
     ids = lambda k: int(guid(f'{name}.prefab/{k}')[:15], 16); g = ids(name); take = lambda k: re.sub(r'm_GameObject: \{fileID: \d+\}', f'm_GameObject: {{fileID: {g}}}', D[old(k)][1]); ag = take('agent').replace('m_BaseOffset: 0\n', 'm_BaseOffset: -0.05\n'); assert '-0.05' in ag
-    first = looks[0]; s = body(ids, ids('T'), first[0], first[1][0], name, arm, spare)
+    first = looks[0]; s = body(ids, ids('T'), first[0], first[1][0], name, arm, spare, tools=bool(leap))
     w(f'Prefabs/{name}.prefab', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+gobj(g, name, [ids(k) for k in ('T','cap','rb','agent','script')+parts], 2)+trans(ids('T'), g, (0,0,0), (0,0,0), [ids('Body/T')], 0)+comp(136, ids('cap'), take('cap'))+comp(54, ids('rb'), take('rb'))+comp(195, ids('agent'), ag)
-      +mono(ids('script'), g, guid(team+'.cs'), fields(**npc, body=r1(ids('anim'))))+fighter(ids, g, team, hp, attack, arm=arm, leap=leap, spit=spit, size=size)+(remains(ids, g, exp) if exp else '')
+      +mono(ids('script'), g, guid(team+'.cs'), fields(**npc, body=r1(ids('anim'))))+fighter(ids, g, team, hp, attack, arm=arm, leap=leap, skills=skills, size=size)+(remains(ids, g, exp) if exp else '')
       +mono(ids('noise'), g, guid('NoiseMaker.cs'), fields(body=r1(ids('anim')), walkRange=7, runRange=12, attackRange=18, shotRange=60))+(mono(ids('gun'), g, guid('GunAttack.cs'), fields(**gun, muzzle=r1(ids('Muzzle/T')), effect=r1(ids('glow'))))+glow(ids, g) if gun else '')+(mono(ids('weapons'), g, guid('WeaponSwitch.cs'), fields(duration=.45, gunInHands=r1(ids(arm)), gunOnBack=r1(ids(arm+' Back')), bladeInHands=r1(ids(spare)), bladeOnBack=r1(ids(spare+' Back')))) if spare else '')
       +('' if leap else mono(ids('look'), g, guid('BodyLook.cs'), f'  body: {r1(ids("Body/T"))}\n  model: {r1(ids("Model/R"))}\n  bodies:\n'+''.join(f'  - mesh: {mref(m)}\n    isWoman: {int("Woman" in m)}\n    outfits:\n'+''.join(f'    - {mat(q)}\n' for q in o) for m, o in looks)+f'  minScale: {size[0]}\n  maxScale: {size[1]}\n'))+s)
     meta(f'Prefabs/{name}.prefab', 'PrefabImporter'); return g, ids('T')
 looks = lambda *n: [(k, [k+str(i) for i in (1,2,3)]) for k in n]; HUMAN = dict(hearing=.4, shoutDistance=8, waryTime=12, warySpeed=2, followRange=10, refugeDistance=16, moveDistance=45, viewDistance=9, viewAngle=150, senseDistance=2.5, wanderSpeed=1.3, wanderRadius=6, lungeSpeed=1.5, fleeBelow=1, fightSpeed=1.6, fleeSpeed=3.6, fleeDistance=7, fleeInterval=.3, calmTime=3, attackInterval=2, keepDistance=4.5, tooCloseToShoot=2.4, farEnoughToShoot=5.5)
 glow = lambda ids, g: mono(ids('glow'), g, guid('GlowEffect.cs'), fields(material=mat('Glow')))
 # キャラクターの一覧。だれになるかは、試合が始まるときに ZombieBody が決める
-w('Prefabs/ZombieCharacters.asset', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+comp(114, 11400000, f'MonoBehaviour:\n{HEAD}  m_GameObject: {{fileID: 0}}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {{fileID: 11500000, guid: {guid("CharacterRoster.cs")}, type: 3}}\n  m_Name: ZombieCharacters\n  m_EditorClassIdentifier: \n  characters:\n'+''.join(f'  - name: {t}\n    mesh: {mref(m)}\n    evolved:\n'+''.join(f'    - {mref(m+e)}\n' for e in EVOLVED)+f'    isWoman: {int(k.startswith("zombiew"))}\n    outfits:\n'+''.join(f'    - {mat(m+str(i+1))}\n' for i in range(n))+f'    health: {hp}\n    attack: {atk}\n    speed: {spd}\n' for t, m, k, n, hp, atk, spd in CHARACTERS)+'  evolveLevels:\n'+''.join(f'  - {v}\n' for v in EVOLVE.values())+'  evolveSizes:\n'+''.join(f'  - {evolve.SIZE[s]:g}\n' for s in EVOLVE)+f'  growth: {mat(evolve.TEX)}\n')); meta('Prefabs/ZombieCharacters.asset', extra='  mainObjectFileID: 11400000\n')
+w('Prefabs/ZombieCharacters.asset', '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'+comp(114, 11400000, f'MonoBehaviour:\n{HEAD}  m_GameObject: {{fileID: 0}}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {{fileID: 11500000, guid: {guid("CharacterRoster.cs")}, type: 3}}\n  m_Name: ZombieCharacters\n  m_EditorClassIdentifier: \n  characters:\n'+''.join(f'  - name: {t}\n    mesh: {mref(m)}\n    evolved:\n'+''.join(f'    - {mref(m+e)}\n' for e in EVOLVED)+f'    isWoman: {int(k.startswith("zombiew"))}\n    outfits:\n'+''.join(f'    - {mat(m+str(i+1))}\n' for i in range(n))+f'    skill: {SKILLKIND.index(sk)}\n    health: {hp}\n    attack: {atk}\n    speed: {spd}\n' for t, m, k, n, hp, atk, spd, sk in CHARACTERS)+'  evolveLevels:\n'+''.join(f'  - {v}\n' for v in EVOLVE.values())+'  evolveSizes:\n'+''.join(f'  - {evolve.SIZE[s]:g}\n' for s in EVOLVE)+f'  growth: {mat(evolve.TEX)}\n')); meta('Prefabs/ZombieCharacters.asset', extra='  mainObjectFileID: 11400000\n')
 # ゾンビの体の強さ。体力と攻撃力は、キャラクターのもの (CHARACTERS) に置き換わる。ほかは、プレイヤーもほかのゾンビも必ず同じ物を使う。違うのは、動く速さと、攻撃のための長さだけ。人間の体力は、これより多くする
-HP = 150; DAMAGE = 34; LEAP_POWER = 1.5; SPIT_POWER = 1; LEVEL = dict(goals=''.join(f'\n  - {v}' for v in (15, 20, 30, 40, 50)), healthGain=20, damageGain=16, speedGain=.05)
-PRE = {'Zombie': prefab('Zombie', [(CHARACTERS[0][1], [CHARACTERS[0][1]+'2'])], HP, dict(viewDistance=9, viewAngle=120, senseDistance=1.5, wanderSpeed=.8, wanderRadius=5, lungeSpeed=3.6, chaseSpeed=4, memoryTime=6, angerTime=5, smellInterval=15, smellSpeed=1.6, quarrelDistance=2.5, huntDistance=6, leapDistance=2.2, spitDistance=3, spitDelay=2, foodDistance=8, tonicDistance=12, bonusDistance=5, safeDistance=4.5, alarmDistance=3), dict(range=1.2, windup=.5, duration=1, damage=DAMAGE), leap=dict(range=4, freeDistance=3, crouch=.45, flight=.45, recovery=.7, power=LEAP_POWER, cooldown=5.5, homing=0), spit=dict(range=7.5, windup=.5, recovery=.55, speed=9.5, lead=.5, power=SPIT_POWER, cooldown=6)),
+HP = 150; DAMAGE = 34; LEAP_POWER = 1.5; LEVEL = dict(goals=''.join(f'\n  - {v}' for v in (15, 20, 30, 40, 50)), healthGain=20, damageGain=16, speedGain=.05)
+def skillset(player):
+    """スキルの数値。威力、広さ、たまる回数は、遊ぶ人も敵ゾンビも同じ。敵ゾンビは、よける時間ができるように、放つまでを長くしてある。"""
+    p = lambda a, b: a if player else b; one = lambda range, closest, windup, recovery, power, cooldown, stock=1, noise=0, **own: dict(range=range, closest=closest, windup=windup, recovery=recovery, power=power, cooldown=cooldown, stock=stock, noiseRange=noise, **own)
+    return dict(Spit=one(p(8.5, 7.5), 3, p(.22, .5), p(.3, .55), 1, p(5, 6), speed=p(12, 9.5), lead=p(1, .5)),
+                Axe=one(3.5, 0, p(.35, .7), 0, .8, p(16, 18), noise=18, duration=5, interval=p(.4, .7), reach=1.9, runRate=p(1.15, 1.1)),
+                Pistol=one(p(9, 8), 2.5, p(.14, .55), p(.24, .4), .65, p(5.5, 7), stock=3, noise=35, reach=12),
+                Cards=one(p(7, 6), 1.3, p(.18, .5), p(.28, .5), .4, p(6, 5), cards=5, spread=26, speed=p(14, 11)),
+                Scream=one(p(3.5, 3.2), 0, p(.3, .5), p(.5, .4), .4, 10, noise=28, radius=4.5, stunTime=1))
+PRE = {'Zombie': prefab('Zombie', [(CHARACTERS[0][1], [CHARACTERS[0][1]+'2'])], HP, dict(viewDistance=9, viewAngle=120, senseDistance=1.5, wanderSpeed=.8, wanderRadius=5, lungeSpeed=3.6, chaseSpeed=4, memoryTime=6, angerTime=5, smellInterval=15, smellSpeed=1.6, quarrelDistance=2.5, huntDistance=6, leapDistance=2.2, skillDelay=2, foodDistance=8, tonicDistance=12, bonusDistance=5, safeDistance=4.5, alarmDistance=3), dict(range=1.2, windup=.5, duration=1, damage=DAMAGE), leap=dict(range=4, freeDistance=3, crouch=.45, flight=.45, recovery=.7, power=LEAP_POWER, cooldown=5.5, homing=0), skills=skillset(False)),
        'Human': prefab('Human', looks('HumanMan','HumanWoman'), 204, HUMAN, dict(range=1.2, windup=.4, duration=.9, damage=5), exp=10),
        'StrongHuman': prefab('StrongHuman', [('HumanMan', ['HumanMan4'])], 290, {**HUMAN, 'fleeBelow': .3, 'attackInterval': 1.4}, dict(range=1.5, windup=.45, duration=.95, damage=15), team='Human', arm='Bat', exp=20, size=(1.08, 1.12)),
        'Gunner': prefab('Gunner', [('HumanMan', ['HumanMan5'])], 204, {**HUMAN, 'viewDistance': 10, 'fleeBelow': .35, 'attackInterval': 1.4}, dict(range=1.5, windup=.45, duration=.95, damage=13), team='Human', arm='Gun', spare='Axe', gun=dict(range=9, reach=14, aimTime=1.1, lockTime=.3, reloadTime=.8, interval=3, damage=30), exp=20, size=(1, 1.04))}
@@ -334,7 +346,7 @@ for h in L.SHELTERS:
     out += [gobj(i, h['name'], [tr, k]), trans(tr, i, (mid[0], 0, mid[1]), (0,0,0), [], ti), mono(k, i, guid('Shelter.cs'), fields(size=f'{{x: {f(x1-x0)}, y: {f(z1-z0)}}}', door=v3(at(h['door'])), porch=v3(at(h['porch'])), posts=v3s(map(at, h['posts']))))]
 out += [gobj(gi, 'Shelters', [ti]), trans(ti, gi, (0,0,0), (0,0,0), ks, 0)]
 gi, ti, k = new(), new(), new(); crowds.append(ti); out += [gobj(gi, 'Walk Places', [ti, k]), trans(ti, gi, (0,0,0), (0,0,0), [], 0), mono(k, gi, guid('WalkPlaces.cs'), fields(places=v3s((x, 0, z) for x, z in L.WALKS)))]
-pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, CHARACTERS[0][1], CHARACTERS[0][1]+'1', 'Zombie'), fighter(pl, 100010, 'Zombie', HP, dict(range=1.5, windup=.2, duration=.6, damage=DAMAGE), style=0, leap=dict(range=4.5, freeDistance=3, crouch=.2, flight=.4, recovery=.35, power=LEAP_POWER, cooldown=4, homing=1), spit=dict(range=8.5, windup=.22, recovery=.3, speed=12, lead=1, power=SPIT_POWER, cooldown=5), chosen=True), player_extra(pl, 100010), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
+pg, pt, pv = new(), new(), new(); out += [body(pl, 100011, CHARACTERS[0][1], CHARACTERS[0][1]+'1', 'Zombie', tools=True), fighter(pl, 100010, 'Zombie', HP, dict(range=1.5, windup=.2, duration=.6, damage=DAMAGE), style=0, leap=dict(range=4.5, freeDistance=3, crouch=.2, flight=.4, recovery=.35, power=LEAP_POWER, cooldown=4, homing=1), skills=skillset(True), chosen=True), player_extra(pl, 100010), gobj(pg, 'Post Processing', [pt, pv]), trans(pt, pg, (0,0,0), (0,0,0), [], 0), mono(pv, pg, '172515602e62fb746b5d573b38a5fe58', f'  m_IsGlobal: 1\n  priority: 0\n  blendDistance: 0\n  weight: 1\n  sharedProfile: {{fileID: 11400000, guid: {guid("TownVolumeProfile.asset")}, type: 2}}\n')]
 opening, pace, gas, tune, field = new(), new(), new(), new(), new(); out += [mono(opening, 200010, guid('LobbyScreen.cs'), fields(player=r1(100013), view=r1(100014), hud=r1(200012), pace=r1(pace), gas=r1(gas), items=r1(field), music=r1(tune), logo=tref('Title'))), mono(tune, 200010, guid('LobbyMusic.cs'), fields(clip=f"{{fileID: 8300000, guid: {guid('Lobby.ogg')}, type: 3}}", loopTime='%g' % music.LOOP)), mono(pace, 200010, guid('MatchPace.cs'), fields(length=sum(s[0]+s[1] for s in GAS), slack=4, lastFew=3)), mono(gas, 200010, guid('GasZone.cs'), fields(startRadius=115, townSize=L.HALF, stages=''.join('\n  - wait: %g\n    shrink: %g\n    radius: %g\n    damage: %g' % s for s in GAS), material=mat('Gas'))), mono(field, 200010, guid('ItemField.cs'), fields(stocks=''.join(f'\n  - kind: {ITEMKIND.index(k)}\n    mesh: {mref(k)}\n    amount: {a}\n    count: {n}\n    guarded: {m}' for k, a, n, m in ITEMS), materials=''.join(f'\n  - {mat(q)}' for q in ('Item','Glow')), places=v3s((x, 0, z) for x, z in L.ITEMS), guardedPlaces=v3s((x, 0, z) for x, z in L.GUARDED), placesPerHouse=L.PER_HOUSE))]
 ears = new(); out.append(mono(ears, 100001, guid('SoundPlayer.cs'), fields(listener=r1(100011), sounds='\n'+''.join(map(sound, KINDS)).rstrip('\n'), hardGrounds=areas('Road','Sidewalk','Parking',*(n for n, (_, mt) in L.MESH.items() if mt == 'StoreFloor')), woodFloors=areas(*(n for n, (_, mt) in L.MESH.items() if mt == 'WoodFloor')))))
 def fix(c, i, s, b):
@@ -343,7 +355,7 @@ def fix(c, i, s, b):
     if i == '100028': one(r'  m_Children:\n(  - .*\n)+', ch(gids))
     if i == '100011': one(r'  m_Children:\n(  - .*\n)+', ch([pl('Body/T')]))
     if i == '100010': one(r'  - component: \{fileID: 200001\}\n', ''.join(f'  - component: {r1(pl(q))}\n' for q in PARTS+LEAP+EXTRA))
-    if i == '100013': one(r'  aimSpeed: .*\n', '  lungeSpeed: 5\n  aimDistance: 2.4\n  aimAngle: 220\n  leapAngle: 140\n  spitAngle: 110\n'); one(r'(  viewCamera: .*\n)', rf'\g<1>  body: {r1(pl("anim"))}\n')
+    if i == '100013': one(r'  aimSpeed: .*\n', '  lungeSpeed: 5\n  aimDistance: 2.4\n  aimAngle: 220\n  leapAngle: 140\n  skillAngle: 110\n'); one(r'(  viewCamera: .*\n)', rf'\g<1>  body: {r1(pl("anim"))}\n')
     if 'aimLookAhead' in b: one(r'  aimLookAhead: .*\n', '')
     if i == '200012': one(r'  player: \{fileID: 200001\}', f'  player: {r1(pl("health"))}\n  map: {tref("MiniMap")}\n  mapSize: {minimap.SIZE}\n  gasMap: {mat("GasMap")}')
     if i == '100001': one(r'(  - component: \{fileID: 100004\}\n)', rf'\g<1>  - component: {r1(ears)}\n')

@@ -5,7 +5,7 @@ using UnityEngine.InputSystem.Controls;
 namespace ZombieGame
 {
     /// <summary>
-    /// スマホ用のタッチ操作。画面の左半分が移動、右半分が攻撃、右下の小さい2つのボタンが飛びつきと緑の弾、右上の地図の下のボタンがズーム。
+    /// スマホ用のタッチ操作。画面の左半分が移動、右半分が攻撃、右下の小さい2つのボタンが飛びつきとスキル、右上の地図の下のボタンがズーム。
     /// 見た目は小さく描き、反応する範囲はそれより広くとる。
     /// 起動時に自動で作られるので、シーンに置く必要はない。値はGameInputから読む。
     /// </summary>
@@ -32,11 +32,14 @@ namespace ZombieGame
         /// <summary>次に飛びつけるようになるまでの、たまり具合 (0〜1)。ボタンの見た目に使う。</summary>
         public static float LeapCharge { get; set; } = 1f;
 
-        /// <summary>緑の弾のボタンに触れている間はtrue。</summary>
-        public static bool Spit { get; private set; }
+        /// <summary>スキルのボタンに触れている間はtrue。</summary>
+        public static bool Skill { get; private set; }
 
-        /// <summary>次に弾を吐けるようになるまでの、たまり具合 (0〜1)。ボタンの見た目に使う。</summary>
-        public static float SpitCharge { get; set; } = 1f;
+        // スキルのボタンの見た目に使う。ShowSkillで決まる
+        private static SkillKind skillKind;
+        private static float skillCharge;
+        private static int skillCount;
+        private static int skillStock;
 
         /// <summary>タッチで操作していて、ボタンを描いているならtrue。キーボードとマウスだけのときはfalse。</summary>
         public static bool Visible { get; private set; }
@@ -81,19 +84,19 @@ namespace ZombieGame
         private readonly Stick moveStick = new Stick();
         private int attackTouchId;
         private int leapTouchId;
-        private int spitTouchId;
+        private int skillTouchId;
         private int pointerTouchId;
         private bool pointerLifted; // メニューを押していた指が、この回に離れた
         private Texture2D disc;
         private Texture2D claw;
         private Texture2D pounce;
-        private Texture2D blob;
+        private Texture2D[] skillIcons; // SkillKindの順
 
         // 画面の短い辺を基準にすると、縦持ちでも横持ちでも指に対して同じ大きさになる
         private static float ShortSide => Mathf.Min(Screen.width, Screen.height);
         private static float StickRadius => ShortSide * 0.1f;
         private static float AttackRadius => ShortSide * 0.075f;
-        private static float LeapRadius => ShortSide * 0.06f; // 弾のボタンも同じ大きさ
+        private static float LeapRadius => ShortSide * 0.06f; // スキルのボタンも同じ大きさ
         private static float ZoomRadius => ShortSide * 0.04f;
         // スティックは、描いた大きさより大きく倒せる。小さすぎると、歩きと走りを使い分けにくい
         private static float StickTravel => ShortSide * 0.15f;
@@ -104,10 +107,20 @@ namespace ZombieGame
         {
             Move = Vector2.zero;
             Zoom = 0f;
-            Attack = Leap = Spit = Tapped = Touched = Lifted = PointerPressed = Pointing = Hidden = false;
-            LeapCharge = SpitCharge = 1f;
+            Attack = Leap = Skill = Tapped = Touched = Lifted = PointerPressed = Pointing = Hidden = false;
+            LeapCharge = 1f;
+            ShowSkill(SkillKind.Spit, 1f, 1, 1);
             lastTouchTime = float.NegativeInfinity;
             DontDestroyOnLoad(new GameObject(nameof(TouchControls), typeof(TouchControls)));
+        }
+
+        /// <summary>スキルのボタンの絵と、たまり具合 (0〜1) を変える。続けて使えるスキルなら、stock回のうち残りのcount回を点で出す。</summary>
+        public static void ShowSkill(SkillKind kind, float charge, int count, int stock)
+        {
+            skillKind = kind;
+            skillCharge = charge;
+            skillCount = count;
+            skillStock = stock;
         }
 
         private void Awake()
@@ -116,7 +129,13 @@ namespace ZombieGame
             disc = GuiShape.Create(128, GuiShape.Disc);
             claw = GuiShape.Create(128, ClawShape);
             pounce = GuiShape.Create(128, PounceShape);
-            blob = GuiShape.Create(128, BlobShape);
+            skillIcons = new Texture2D[System.Enum.GetValues(typeof(SkillKind)).Length];
+            for (int i = 0; i < skillIcons.Length; i++)
+            {
+                SkillKind kind = (SkillKind)i;
+                skillIcons[i] = GuiShape.Create(128, (x, y) => SkillLook.ShapeOf(kind, x, y));
+            }
+
             useGUILayout = false; // 描くだけなので、配置の計算は省く
         }
 
@@ -126,7 +145,7 @@ namespace ZombieGame
             Tapped = Touched = Lifted = PointerPressed = false;
             if (Touchscreen.current == null)
             {
-                moveStick.Held = Attack = Leap = Spit = Pointing = false;
+                moveStick.Held = Attack = Leap = Skill = Pointing = false;
             }
             else
             {
@@ -134,7 +153,7 @@ namespace ZombieGame
                 Follow(moveStick);
                 Attack = Attack && IsHeld(attackTouchId);
                 Leap = Leap && IsHeld(leapTouchId);
-                Spit = Spit && IsHeld(spitTouchId);
+                Skill = Skill && IsHeld(skillTouchId);
                 FollowPointer();
                 foreach (TouchControl touch in Touchscreen.current.touches)
                 {
@@ -211,10 +230,10 @@ namespace ZombieGame
                 Leap = true;
                 leapTouchId = touch.touchId.ReadValue();
             }
-            else if (IsOnButton(position, SpitCenter, LeapRadius * 1.6f))
+            else if (IsOnButton(position, SkillCenter, LeapRadius * 1.6f))
             {
-                Spit = true;
-                spitTouchId = touch.touchId.ReadValue();
+                Skill = true;
+                skillTouchId = touch.touchId.ReadValue();
             }
             else if (position.x < Screen.width * 0.5f) Grab(moveStick, touch, position);
             else
@@ -249,7 +268,7 @@ namespace ZombieGame
         private static Vector2 LeapCenter => AttackCenter + new Vector2(-ShortSide * 0.19f, ShortSide * 0.06f);
 
         // 攻撃のボタンの真上。飛びつきのボタンと同じ弧の上に並べる
-        private static Vector2 SpitCenter => AttackCenter + new Vector2(-ShortSide * 0.02f, ShortSide * 0.22f);
+        private static Vector2 SkillCenter => AttackCenter + new Vector2(-ShortSide * 0.02f, ShortSide * 0.22f);
 
         // 右上の地図のすぐ下に、2つ並べる
         private static Vector2 ZoomCenter =>
@@ -267,7 +286,8 @@ namespace ZombieGame
             DrawStick(moveStick, StickCenter);
             DrawAttackButton(AttackCenter);
             DrawChargeButton(LeapCenter, pounce, "LEAP", Leap, LeapCharge);
-            DrawChargeButton(SpitCenter, blob, "SPIT", Spit, SpitCharge);
+            DrawChargeButton(SkillCenter, skillIcons[(int)skillKind], SkillLook.LabelOf(skillKind), Skill, skillCharge);
+            DrawCount(SkillCenter);
             DrawZoomButton(ZoomInCenter, true);
             DrawZoomButton(ZoomOutCenter, false);
         }
@@ -297,6 +317,18 @@ namespace ZombieGame
             if (!ready) DrawDisc(center, LeapRadius * charge, 0.12f);
             Draw(icon, center, Vector2.one * (LeapRadius * 1.5f), ready ? 0.8f : 0.3f);
             DrawLabel(label, center, LeapRadius, ready ? 0.8f : 0.4f);
+        }
+
+        // ボタンの上の縁に沿って、残りの回数を点で出す
+        private void DrawCount(Vector2 center)
+        {
+            if (skillStock < 2) return;
+            for (int i = 0; i < skillStock; i++)
+            {
+                float angle = (i - (skillStock - 1) * 0.5f) * 24f * Mathf.Deg2Rad;
+                Vector2 point = center + new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * (LeapRadius * 1.22f);
+                DrawDisc(point, LeapRadius * 0.12f, i < skillCount ? 0.9f : 0.25f);
+            }
         }
 
         // ボタンのすぐ下に、小さく名前を書く
@@ -339,16 +371,6 @@ namespace ZombieGame
             // 矢じりは、弧の右の端に付いた下向きの三角
             float tip = Mathf.Min(0.12f - point.y, (point.y + 0.35f) * 0.6f - Mathf.Abs(point.x - 0.62f));
             return Mathf.Max(arc, tip);
-        }
-
-        // 小さいしずくを引きながら、右下へ飛ぶ弾
-        private static float BlobShape(float x, float y)
-        {
-            Vector2 point = new Vector2(x, y);
-            float ball = 0.42f - (point - new Vector2(0.3f, -0.22f)).magnitude;
-            float near = 0.2f - (point - new Vector2(-0.3f, 0.2f)).magnitude;
-            float far = 0.12f - (point - new Vector2(-0.64f, 0.52f)).magnitude;
-            return Mathf.Max(ball, Mathf.Max(near, far));
         }
 
         /// <summary>ななめに並んだ3本の爪あと。まん中が太く、両端がとがる。攻撃の印に使う。</summary>

@@ -27,7 +27,7 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 | `evolve.py` | **レベル3と6でのゾンビの進化。** 体を太らせ、骨、爪、角、光るこぶを生やす。5人に同じ物が生え、模様は1枚の画像を使い回す |
 | `rig.py` | 人の骨組み (23本) と、骨に合わせて皮膚が動く割合 |
 | `mocap.py` | 人の動きの記録を読み、このゲームの体格に移し替える道具 |
-| `weapon.py` | 人間が持つ武器 (バット、散弾銃、斧) の形 |
+| `weapon.py` | 人間とゾンビが持つ武器 (バット、散弾銃、斧、拳銃) の形 |
 | `items.py` | 町に落ちている物 (体力が戻る緑のビン、経験値になる脳みそ、攻撃力が上がる注射器、防御力が上がる盾) の形と、足元の光 |
 | `fall.py` | 倒れる動き。力の抜けた体を、物理計算 (MuJoCo) で倒す |
 | `clips.py` | **どの記録のどこを、どの動きに使うか。** くり返せる形にする、足のすべりを止める、武器を握らせる、もここでする。`Gun` で始まるものは、銃を両手で持った人間の動き |
@@ -43,13 +43,30 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 | `sounds.py` | 効果音。録音された素材を切り出して重ね、ない音は計算で作る。**どの音をどれだけの大きさで鳴らすか**もここで決める |
 | `music.py` | ロビーの曲の楽譜と、録音された楽器の並べ方、響き。`music.sha256` は、使う録音の一覧 |
 | `title.py` | タイトル画面と、ページの読み込み中に出すロゴ「Zombest」。書体は [Anton](https://github.com/googlefonts/AntonFont) (SIL Open Font License 1.1) |
-| `unity.py` | Unityのファイルに書き出す。人間とゾンビの強さ、レベルの上がり方もここで決める。5人の名前と強さは `CHARACTERS`、ガスの予定は `GAS` |
+| `unity.py` | Unityのファイルに書き出す。人間とゾンビの強さ、レベルの上がり方もここで決める。5人の名前、強さ、スキルは `CHARACTERS`、スキルの数値は `skillset`、ガスの予定は `GAS` |
 
 ## キャラクターを変えるとき
 
 - 強さは `unity.py` の `CHARACTERS` にある。プレイヤーも、ほかのゾンビも、同じ数字を使う。
 - 倒すのに必要な攻撃の回数が1回変わるだけで、同じ腕前の1対1は、ほとんど必ず片方が勝つようになる。少しだけ変えるときも、釣り合いを確かめること。
 - 増やすときは、`roles.py` に服と `LOOKS` (色違い。最初の1つは遊ぶ人が使い、残りはほかのゾンビが使うので、2つ以上)、`build.sh` の `people`、`unity.py` の `CHARACTERS` に足す。ロビーの画面は、人数に合わせて変わる。
+
+## スキルを変えるとき
+
+ゾンビは、キャラクターごとに違うスキルを1つ使える (Qキーか、スマホの小さいボタン)。ほかのゾンビも、同じものを使う。
+
+| キャラクター | スキル | 内容 |
+| --- | --- | --- |
+| 消防士 | `Axe` 斧の暴走 | 5秒間、少し速く走りながら、ひとりでに斧を振り続ける。1振りで前にいる全員に当たる |
+| 警察官 | `Pistol` 拳銃 | 遠くの1人を撃つ。弾は3発までたまり、1発ずつ戻る。壁は貫通しない |
+| サラリーマン | `Cards` 名刺投げ | 5枚を扇の形に投げる。近いほど何枚も当たる |
+| 一般人A | `Spit` 緑の弾 | 離れた1人に当たる |
+| 一般人B | `Scream` 悲鳴 | まわりの全員が少し傷つき、1秒動けなくなる。壁の裏には届かない |
+
+- だれがどれを使うかは `unity.py` の `CHARACTERS` の最後の列、威力や待ち時間は `skillset` にある。`p(a, b)` は、aがプレイヤー、bがほかのゾンビの数値。1発の威力は同じにして、ほかのゾンビだけ、よける時間ができるように、放つまで (`windup`) を長くしてある。
+- どのスキルの動きも、`Assets/Scripts` の `Skill.cs` を受け継いで作る。種類を増やすときは、`SkillKind`、`SkillLook.cs` (名前とボタンの絵)、`clips.py` と `anims.py` の動き、`BodySounds.cs` の音、`unity.py` の `SKILLS` と `skillset` に足す。
+- 手に持つ道具は、使っている間だけ手に出て、終わると体に掛けてある所へ戻る。掛ける場所は `unity.py` の `BACK` と `HOLSTER`。
+- 気絶すると、その前に始めた攻撃やスキルは途切れる。続けて何度も気絶しないように、覚めてから3秒は効かない (`Health.cs`)。
 
 ## レベル、人間の強さ、進化を変えるとき
 
@@ -61,7 +78,7 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 
 ## 敵ゾンビの手ごわさを変えるとき
 
-- 体力と1発の強さは、プレイヤーと同じ (`CHARACTERS`)。手ごわさは、`unity.py` の `PRE` の `Zombie` にある、追う速さ (`chaseSpeed`)、殴る間隔 (`windup` と `duration`)、飛びつきと緑の弾の間隔 (`cooldown`) で決める。
+- 体力と1発の強さは、プレイヤーと同じ (`CHARACTERS`)。手ごわさは、`unity.py` の `PRE` の `Zombie` にある、追う速さ (`chaseSpeed`)、殴る間隔 (`windup` と `duration`)、飛びつきとスキルの間隔 (`cooldown`) で決める。
 - `huntDistance` より近くに見えたプレイヤーには、試合の進み具合にかかわらず向かってくる。敵ゾンビどうしは、`MatchPace` が決める距離まで近づかないと戦わない。
 - 構えている時間 (`windup`、`crouch`) は、見てからよけられる長さを残しておく。追う速さは、プレイヤーが走る速さ (1秒に5m) より遅くしておく。全力で走れば振り切れる。
 
@@ -85,7 +102,7 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 - 攻撃の動きは、**ちょうど真ん中で当たる**ように作ってある。当たるまでの時間を `MeleeAttack` で変えても、見た目は自動で合う。
 - 銃の動きは、**ちょうど真ん中で撃つ**ように作ってある。構える時間を `GunAttack` で変えても、見た目は自動で合う。
 - 銃から斧に持ち替える動き (`GunSwitch`) は、**ちょうど真ん中で、手の中の物が入れ替わる**ように作ってある。斧をしまうときは、逆向きに再生する。持ち替えにかかる時間は `WeaponSwitch`、持ち替える距離は `Human` にある。
-- 緑の弾を吐く動きも、**ちょうど真ん中で吐く**ように作ってある。のけぞる時間を `SpitAttack` で変えても、見た目は自動で合う。
+- スキルの動きも、**ちょうど真ん中で放つ**ように作ってある。放つまでの時間を変えても、見た目は自動で合う。斧の暴走だけは、左右に1回ずつ振る動きのくり返しで、1/4と3/4で当たる。
 - 飛びつきの動きは、**1/3で飛び出し、2/3で着地する**ように作ってある。かがむ、飛ぶ、立ち直る時間を `LeapAttack` で変えても、見た目は自動で合う。
 - 歩きと走りは、左足がいちばん前に出た時を先頭にそろえてある。そろえないと、混ぜたときに足がもつれる。
 
@@ -107,10 +124,10 @@ BVH形式に変換されたもの (github.com/una-dinosauria/cmu-mocap) を使�
 
 | 作者 | 録音 | 使った所 |
 | --- | --- | --- |
-| [Kenney](https://kenney.nl) | Impact Sounds、RPG Audio、Sci-Fi Sounds | 足音、殴る音、着地、倒れる音、落とした武器、銃声 |
+| [Kenney](https://kenney.nl) | Impact Sounds、RPG Audio、Sci-Fi Sounds | 足音、殴る音、着地、倒れる音、落とした武器、銃声、名刺 |
 | [artisticdude](https://opengameart.org/content/zombies-sound-pack) | Zombies Sound Pack | ゾンビの声 |
 | [ianzazz](https://opengameart.org/content/zombie-noises-and-moans) | Zombie noises and moans | ゾンビのうなり声 |
-| [rubberduck](https://opengameart.org/users/rubberduck) | 80 CC0 creature SFX #2、80 CC0 RPG SFX、100 CC0 SFX | ゾンビの声、爪が当たる音、緑の弾、着地、倒れる音 |
+| [rubberduck](https://opengameart.org/users/rubberduck) | 80 CC0 creature SFX #2、80 CC0 RPG SFX、100 CC0 SFX | ゾンビの声、爪や斧が当たる音、緑の弾、着地、倒れる音 |
 | [OwlishMedia](https://opengameart.org/content/sound-effects-pack) | Sound Effects Pack | 悲鳴、拳が当たる音 |
 | [OwlishMedia](https://opengameart.org/content/202-more-sound-effects) | 202 More Sound Effects | 緑のビンを飲む音 |
 | [cogitollc](https://opengameart.org/content/crunch-sounds-cucumber) | Crunch sounds (cucumber) | 脳みそを食べる音 |

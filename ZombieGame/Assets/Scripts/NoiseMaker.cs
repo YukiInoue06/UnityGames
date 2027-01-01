@@ -39,7 +39,7 @@ namespace ZombieGame
         [SerializeField] private float walkRange = 7f;
         [Tooltip("走る足音")]
         [SerializeField] private float runRange = 12f;
-        [Tooltip("殴る、飛びつく、弾を吐く、銃を構える音")]
+        [Tooltip("殴る、飛びつく、スキルを使う、銃を構える音")]
         [SerializeField] private float attackRange = 18f;
         [Tooltip("銃声")]
         [SerializeField] private float shotRange = 60f;
@@ -47,11 +47,12 @@ namespace ZombieGame
         private Health health;
         private MeleeAttack attack;
         private LeapAttack leap; // 飛びつけない者はnull
-        private SpitAttack spit; // 弾を吐けない者はnull
+        private ZombieBody character; // 人間はnull
         private GunAttack gun;   // 銃を持たない者はnull
         private int steps;
         private float noticedAttack = float.NegativeInfinity;
         private float noticedShot = float.NegativeInfinity;
+        private float noticedRelease = float.NegativeInfinity;
 
         /// <summary>今シーンにいる、音を立てる者全員。</summary>
         public static IReadOnlyList<NoiseMaker> All => all;
@@ -104,7 +105,7 @@ namespace ZombieGame
             health = GetComponent<Health>();
             attack = GetComponent<MeleeAttack>();
             leap = GetComponent<LeapAttack>();
-            spit = GetComponent<SpitAttack>();
+            character = GetComponent<ZombieBody>();
             gun = GetComponent<GunAttack>();
         }
 
@@ -126,7 +127,8 @@ namespace ZombieGame
 
             float attackTime = attack.StartTime;
             if (leap != null) attackTime = Mathf.Max(attackTime, leap.StartTime);
-            if (spit != null) attackTime = Mathf.Max(attackTime, spit.StartTime);
+            Skill skill = character != null ? character.Skill : null;
+            if (skill != null) attackTime = Mathf.Max(attackTime, skill.StartTime);
             if (gun != null) attackTime = Mathf.Max(attackTime, gun.StartTime);
             if (attackTime > noticedAttack)
             {
@@ -139,6 +141,10 @@ namespace ZombieGame
                 noticedShot = gun.ShotTime;
                 Attack = Make(NoiseKind.Shot, shotRange);
             }
+
+            if (skill == null || skill.NoiseRange <= 0f || skill.ReleaseTime <= noticedRelease) return;
+            noticedRelease = skill.ReleaseTime;
+            Attack = Make(skill.Kind == SkillKind.Pistol ? NoiseKind.Shot : NoiseKind.Attack, skill.NoiseRange);
         }
 
         private void Walk()

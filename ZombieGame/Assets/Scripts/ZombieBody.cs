@@ -3,7 +3,7 @@ using UnityEngine;
 namespace ZombieGame
 {
     /// <summary>
-    /// ゾンビ1人を、一覧の中のキャラクターにする。体つき、服、強さが、そのキャラクターのものになる。
+    /// ゾンビ1人を、一覧の中のキャラクターにする。体つき、服、強さ、スキルが、そのキャラクターのものになる。
     /// 決まったレベルになると、体が進化して、見た目が変わる。強さはレベルだけで決まり、進化しても変わらない。
     /// </summary>
     [RequireComponent(typeof(Health), typeof(MeleeAttack))]
@@ -41,6 +41,9 @@ namespace ZombieGame
 
         public ZombieCharacter Character => roster[Index];
 
+        /// <summary>今のキャラクターのスキル。</summary>
+        public Skill Skill { get; private set; }
+
         private void Awake()
         {
             level = GetComponent<ZombieLevel>();
@@ -69,6 +72,12 @@ namespace ZombieGame
             GetComponent<Health>().SetMax(Character.Health);
             GetComponent<MeleeAttack>().SetDamage(Character.Attack);
             level.SetSpeed(Character.Speed * 0.01f);
+            foreach (Skill skill in GetComponents<Skill>())
+            {
+                bool chosen = skill.Kind == Character.Skill;
+                skill.Equip(chosen);
+                if (chosen) Skill = skill;
+            }
         }
 
         private void Update()

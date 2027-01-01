@@ -39,6 +39,7 @@ namespace ZombieGame
         [Header("見た目")]
         [SerializeField] private BodyAnimator body;
 
+        private ZombieBody character; // 人間はnull
         private float nextWanderTime;
         private float nextLookTime;
         private Health spotted; // 最後に見回したときに、いちばん近くに見えた敵
@@ -55,8 +56,8 @@ namespace ZombieGame
         /// <summary>飛びつき攻撃。できない者はnull。</summary>
         protected LeapAttack Leap { get; private set; }
 
-        /// <summary>緑の弾を吐く攻撃。できない者はnull。</summary>
-        protected SpitAttack Spit { get; private set; }
+        /// <summary>キャラクターごとに違うスキル。人間はnull。</summary>
+        protected Skill Skill => character != null ? character.Skill : null;
 
         /// <summary>銃。持っていない者はnull。</summary>
         protected GunAttack Gun { get; private set; }
@@ -67,7 +68,7 @@ namespace ZombieGame
             Gas = new GasSense(transform);
             Attack = GetComponent<MeleeAttack>();
             Leap = GetComponent<LeapAttack>();
-            Spit = GetComponent<SpitAttack>();
+            character = GetComponent<ZombieBody>();
             Gun = GetComponent<GunAttack>();
             nextWanderTime = Time.time + Random.Range(0f, 3f);
             nextLookTime = Time.time + Random.Range(0f, LookInterval); // 全員が同じフレームに見回さないようにする
@@ -82,13 +83,13 @@ namespace ZombieGame
             if (Self.IsDead) return;
 
             bool leaping = Leap != null && Leap.IsActive;
-            bool spitting = Spit != null && Spit.IsActive;
+            bool skilling = Skill != null && Skill.IsActive;
             bool shooting = Gun != null && Gun.IsActive;
-            bool busy = Attack.IsActive || leaping || spitting || shooting;
-            body.IsStaggering = !busy && Time.time - Self.LastHitTime < StaggerTime;
+            bool busy = Attack.IsActive || leaping || skilling || shooting;
+            body.IsStaggering = Self.IsStunned || (!busy && Time.time - Self.LastHitTime < StaggerTime);
             if (busy || body.IsStaggering) OnInterrupted();
             if (leaping) ContinueLeap();
-            else if (spitting) ContinueSpit();
+            else if (skilling) ContinueSkill();
             else if (shooting) ContinueShot();
             else if (Attack.IsActive) ContinueAttack();
             else if (body.IsStaggering) Stop();
@@ -125,12 +126,16 @@ namespace ZombieGame
             Agent.Move(Self.StepAroundBodies(Leap.Velocity * Time.deltaTime));
         }
 
-        private void ContinueSpit()
+        private void ContinueSkill()
         {
-            Spit.Tick();
-            Face(Spit.Direction);
+            Skill.Tick();
             body.Focus = null; // 顔を向けると、のけぞる動きが見えなくなる
+            if (Skill.RunRate > 0f) Rampage();
+            else Face(Skill.Direction);
         }
+
+        /// <summary>走り回りながら使うスキルの間の、体の動かし方。</summary>
+        protected virtual void Rampage() { }
 
         private void ContinueShot()
         {
