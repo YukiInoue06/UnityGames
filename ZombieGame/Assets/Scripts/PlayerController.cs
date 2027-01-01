@@ -11,7 +11,6 @@ namespace ZombieGame
     [RequireComponent(typeof(LeapAttack), typeof(SpitAttack), typeof(Absorber))]
     public class PlayerController : MonoBehaviour
     {
-        private const float ChestHeight = 1.1f;
         // 殴っている間に押された、飛びつきや弾のボタンを、覚えておく時間 (秒)
         private const float ButtonMemory = 0.35f;
 
@@ -192,7 +191,7 @@ namespace ZombieGame
 
                 Vector3 offset = health.OffsetTo(other);
                 float angle = Vector3.Angle(forward, offset);
-                if (offset.magnitude > distance || angle > angleRange * 0.5f || IsBehindWall(other)) continue;
+                if (offset.magnitude > distance || angle > angleRange * 0.5f || health.IsBehindWall(other)) continue;
 
                 float score = offset.magnitude + angle / 90f;
                 if (score >= bestScore) continue;
@@ -201,12 +200,6 @@ namespace ZombieGame
             }
 
             return best;
-        }
-
-        private bool IsBehindWall(Health other)
-        {
-            return Physics.Linecast(
-                transform.position + Vector3.up * ChestHeight, other.transform.position + Vector3.up * ChestHeight);
         }
 
         // 画面の上下左右を、カメラの向きに合わせて地面の上の方向に直す

@@ -96,7 +96,8 @@ namespace ZombieGame
             if (!IsWindingUp || Time.time - startTime < windup) return false;
 
             IsWindingUp = false;
-            if (Target != null && self.DistanceTo(Target) <= Reach) Target.TakeDamage(Damage, self);
+            // 振りかぶっている間に壁の裏へ回られたら、当たらない
+            if (Target != null && self.DistanceTo(Target) <= Reach && !self.IsBehindWall(Target)) Target.TakeDamage(Damage, self);
             return true;
         }
     }

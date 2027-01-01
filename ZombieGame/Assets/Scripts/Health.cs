@@ -12,6 +12,7 @@ namespace ZombieGame
         private const float BodySpace = 0.6f;
         // 重なってしまったときに、離れる速さ (m/秒)
         private const float PartSpeed = 2f;
+        private const float ChestHeight = 1.1f;
 
         private static readonly List<Health> all = new List<Health>();
 
@@ -153,6 +154,13 @@ namespace ZombieGame
         public float DistanceTo(Health other)
         {
             return OffsetTo(other).magnitude;
+        }
+
+        /// <summary>相手との間に壁があるかどうか。胸の高さで調べるので、低い物はさえぎらない。</summary>
+        public bool IsBehindWall(Health other)
+        {
+            Vector3 chest = Vector3.up * ChestHeight;
+            return Physics.Linecast(transform.position + chest, other.transform.position + chest);
         }
 
         /// <summary>1回に進む分を、生きているほかの者の体に重ならないように直す。もう重なっていれば、少しずつ離れる。</summary>

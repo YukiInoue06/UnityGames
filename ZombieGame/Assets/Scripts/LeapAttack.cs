@@ -9,7 +9,6 @@ namespace ZombieGame
     [RequireComponent(typeof(Health), typeof(MeleeAttack))]
     public class LeapAttack : MonoBehaviour
     {
-        private const float ChestHeight = 1.1f;
         // ねらった相手がいなくても、着地した所の正面にいる相手には当たる。その角度 (度)
         private const float HitAngle = 75f;
 
@@ -166,8 +165,7 @@ namespace ZombieGame
             if (other.IsDead) return false;
             Vector3 offset = self.OffsetTo(other);
             if (offset.magnitude > attack.Reach || Vector3.Angle(Direction, offset) > HitAngle) return false;
-            return !Physics.Linecast(
-                transform.position + Vector3.up * ChestHeight, other.transform.position + Vector3.up * ChestHeight);
+            return !self.IsBehindWall(other);
         }
     }
 }
