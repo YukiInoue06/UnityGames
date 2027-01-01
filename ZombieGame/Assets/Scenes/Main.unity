@@ -82835,22 +82835,22 @@ MonoBehaviour:
   - kind: 0
     mesh: {fileID: 4300000, guid: a85ac5f02b491a5ccbaa603c70f8a770, type: 2}
     amount: 50
-    count: 23
+    count: 15
     guarded: 7
   - kind: 1
     mesh: {fileID: 4300000, guid: 2b494504daede34b3a339bbb2b0f8901, type: 2}
     amount: 5
-    count: 25
+    count: 17
     guarded: 5
   - kind: 2
     mesh: {fileID: 4300000, guid: a2c7494576aa032bbe7e828e78847e59, type: 2}
     amount: 30
-    count: 5
+    count: 3
     guarded: 5
   - kind: 3
     mesh: {fileID: 4300000, guid: 56b42a2519b07e2f3a5b0134fbd380c9, type: 2}
     amount: 30
-    count: 5
+    count: 3
     guarded: 5
   materials: 
   - {fileID: 2100000, guid: 2b98e28b3cd170fc137256d647e06108, type: 2}

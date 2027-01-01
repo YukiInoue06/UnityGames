@@ -138,16 +138,17 @@ MonoBehaviour:
   senseDistance: 1.5
   wanderSpeed: 0.8
   wanderRadius: 5
-  lungeSpeed: 2.6
-  chaseSpeed: 2.6
+  lungeSpeed: 3.6
+  chaseSpeed: 4
   memoryTime: 6
   angerTime: 5
   smellInterval: 15
   smellSpeed: 1.6
   quarrelDistance: 2.5
+  huntDistance: 6
   leapDistance: 2.2
   spitDistance: 3
-  spitDelay: 3
+  spitDelay: 2
   foodDistance: 8
   tonicDistance: 12
   bonusDistance: 5
@@ -205,8 +206,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   range: 1.2
-  windup: 0.7
-  duration: 1.4
+  windup: 0.5
+  duration: 1
   damage: 34
 --- !u!114 &858393347005911453
 MonoBehaviour:
@@ -253,11 +254,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   range: 4
   freeDistance: 3
-  crouch: 0.6
+  crouch: 0.45
   flight: 0.45
   recovery: 0.7
   power: 1.5
-  cooldown: 7
+  cooldown: 5.5
   homing: 0
 --- !u!114 &532537885052934716
 MonoBehaviour:
@@ -272,12 +273,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   range: 7.5
-  windup: 0.65
+  windup: 0.5
   recovery: 0.55
   speed: 9.5
-  lead: 0
+  lead: 0.5
   power: 1
-  cooldown: 8
+  cooldown: 6
   head: {fileID: 177151464774898869}
   effect: {fileID: 63510240226048874}
 --- !u!114 &63510240226048874

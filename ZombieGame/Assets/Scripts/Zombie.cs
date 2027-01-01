@@ -18,14 +18,16 @@ namespace ZombieGame
         private const float FightInGas = 2f;
 
         [Header("追いかける")]
-        [Tooltip("人間の逃げ足より遅くしておく。飛びつけば追いつける")]
-        [SerializeField] private float chaseSpeed = 2.6f;
+        [Tooltip("走って追う速さ。プレイヤーが走る速さより遅くしておく。全力で逃げれば振り切れる")]
+        [SerializeField] private float chaseSpeed = 4f;
         [Tooltip("見失ってから、あきらめるまでの最長の時間 (秒)")]
         [SerializeField] private float memoryTime = 6f;
         [Tooltip("殴られてから、その相手を優先してねらう時間 (秒)")]
         [SerializeField] private float angerTime = 5f;
         [Tooltip("いちばんおとなしいときでも、ほかのゾンビがこれより近づけば戦う (m)。激しくなるほどのびて、最後は見える相手すべてに向かう")]
         [SerializeField] private float quarrelDistance = 2.5f;
+        [Tooltip("人が動かすゾンビがこれより近くに見えれば、いつでも襲う (m)")]
+        [SerializeField] private float huntDistance = 6f;
 
         [Header("かぎつける")]
         [Tooltip("いちばん激しいときに、いちばん近いゾンビの居場所へ向かう間隔 (秒)。おとなしいほど長くなる")]
@@ -40,7 +42,7 @@ namespace ZombieGame
         [Tooltip("これより近い相手には、吐かずに歩み寄る (m)")]
         [SerializeField] private float spitDistance = 3f;
         [Tooltip("吐けるようになってから、実際に吐くまで、いちばん長くて何秒待つか。何体もが一斉に吐かないようにする")]
-        [SerializeField] private float spitDelay = 3f;
+        [SerializeField] private float spitDelay = 2f;
 
         [Header("人間を吸い取る、物を拾う")]
         [Tooltip("倒れた人間に気づく距離 (m)")]
@@ -67,14 +69,22 @@ namespace ZombieGame
         private float nextSpitTime;
         private float patience; // 間隔のばらつき。全員が一斉に動き出さないようにする
 
-        // 人間はいつでも襲う。ほかのゾンビには、試合の進み具合に合わせた距離まで近づいたときだけ向かう
+        // 人間はいつでも襲う。ほかのゾンビには、試合の進み具合に合わせた距離まで近づいたときだけ向かう。
+        // 人が動かすゾンビには、もっと遠くからでも向かう
         protected override bool IsEnemy(Health other)
         {
             if (other.Team == Team.Human || other == target) return true;
 
             float rage = MatchPace.Rage;
             float limit = rage >= 0f ? Mathf.Lerp(quarrelDistance, ViewDistance, rage) : quarrelDistance * (1f + CalmRate * rage);
-            return Self.DistanceTo(other) <= limit;
+            float distance = Self.DistanceTo(other);
+            return distance <= limit || (distance <= huntDistance && IsPlayed(other));
+        }
+
+        // 人が動かしているゾンビ。オンラインの試合では、ほかの端末の人も含む
+        private static bool IsPlayed(Health other)
+        {
+            return other.TryGetComponent(out OnlineBody body) ? body.IsPlayer : other.TryGetComponent<PlayerController>(out _);
         }
 
         private void Awake()
