@@ -2,8 +2,11 @@ using UnityEngine;
 
 namespace ZombieGame
 {
-    /// <summary>落ちている物の種類。Tonicは体力が戻る緑のビン、Brainは経験値になる脳みそ。</summary>
-    public enum ItemKind { Tonic, Brain }
+    /// <summary>
+    /// 落ちている物の種類。Tonicは体力が戻る緑のビン、Brainは経験値になる脳みそ。
+    /// Syringeはしばらく攻撃力が上がる注射器、Shieldはしばらく防御力が上がる盾。
+    /// </summary>
+    public enum ItemKind { Tonic, Brain, Syringe, Shield }
 
     /// <summary>
     /// 町に落ちている物の1つ。ゾンビが触れると手に入り、消える。
@@ -19,7 +22,7 @@ namespace ZombieGame
         private ItemKind kind;
         private int amount;
 
-        /// <summary>戻る体力か、もらえる経験値の量。</summary>
+        /// <summary>戻る体力か、もらえる経験値の量か、強くなっている秒数。</summary>
         public int Amount => amount;
 
         public ItemKind Kind => kind;
@@ -30,7 +33,18 @@ namespace ZombieGame
         public Vector3 Position { get; private set; }
 
         // WebGLでは標準のフォントに日本語が入っていないため、英語で表示する
-        public string Label => kind == ItemKind.Tonic ? $"+{amount} HP" : $"+{amount} EXP";
+        public string Label => kind switch
+        {
+            ItemKind.Tonic => $"+{amount} HP",
+            ItemKind.Brain => $"+{amount} EXP",
+            _ => $"{NameOf(kind)} {amount}s"
+        };
+
+        /// <summary>しばらく強くなる物の、効き目の呼び名。</summary>
+        public static string NameOf(ItemKind kind)
+        {
+            return kind == ItemKind.Syringe ? "ATTACK UP" : "DEFENSE UP";
+        }
 
         /// <summary>positionに1つ置く。materialsは、物の本体と、地面を照らす光。</summary>
         public static Item Create(ItemKind kind, int amount, Mesh mesh, Material[] materials, Vector3 position, Transform parent)
@@ -50,7 +64,12 @@ namespace ZombieGame
         /// <summary>zombieの役に立つか。体力が減っていなければビンは残り、最大レベルなら脳みそは残る。</summary>
         public bool IsUseful(Health zombie)
         {
-            return kind == ItemKind.Tonic ? zombie.Missing > 0 : !zombie.GetComponent<ZombieLevel>().IsMax;
+            return kind switch
+            {
+                ItemKind.Tonic => zombie.Missing > 0,
+                ItemKind.Brain => !zombie.GetComponent<ZombieLevel>().IsMax,
+                _ => true
+            };
         }
 
         /// <summary>takerのものになって、消える。</summary>
@@ -61,13 +80,22 @@ namespace ZombieGame
             if (!taker.IsHidden)
             {
                 bool isPlayer = !taker.TryGetComponent(out NoiseMaker _);
-                taker.GetComponent<GlowEffect>().Collect(taker.transform, Position, kind == ItemKind.Tonic);
-                SoundPlayer.Play(kind == ItemKind.Tonic ? SoundKind.Drink : SoundKind.Devour, Position, SoundRange, 1f,
+                taker.GetComponent<GlowEffect>().Collect(taker.transform, Position, kind);
+                SoundPlayer.Play(Sound, Position, SoundRange, 1f,
                     (isPlayer ? 1f : RivalPitch) * Random.Range(0.97f, 1.03f));
             }
 
             if (kind == ItemKind.Tonic) taker.Heal(amount);
+            else if (kind != ItemKind.Brain) taker.GetComponent<PowerUp>().Begin(kind, amount);
             else if (OnlineMatch.IsReferee) taker.GetComponent<ZombieLevel>().Gain(amount);
         }
+
+        private SoundKind Sound => kind switch
+        {
+            ItemKind.Tonic => SoundKind.Drink,
+            ItemKind.Brain => SoundKind.Devour,
+            ItemKind.Syringe => SoundKind.Inject,
+            _ => SoundKind.Shield
+        };
     }
 }

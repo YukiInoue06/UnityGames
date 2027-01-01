@@ -351,8 +351,8 @@ namespace ZombieGame
             return Mathf.Max(ball, Mathf.Max(near, far));
         }
 
-        // ななめに並んだ3本の爪あと。まん中が太く、両端がとがる
-        private static float ClawShape(float x, float y)
+        /// <summary>ななめに並んだ3本の爪あと。まん中が太く、両端がとがる。攻撃の印に使う。</summary>
+        public static float ClawShape(float x, float y)
         {
             float best = -1f;
             for (int i = -1; i <= 1; i++)

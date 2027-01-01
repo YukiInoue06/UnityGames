@@ -130,7 +130,7 @@ GameObject:
   - component: {fileID: 100002}
   - component: {fileID: 100003}
   - component: {fileID: 100004}
-  - component: {fileID: 304241}
+  - component: {fileID: 304242}
   - component: {fileID: 100005}
   - component: {fileID: 100014}
   m_Layer: 0
@@ -427,6 +427,7 @@ GameObject:
   - component: {fileID: 304233}
   - component: {fileID: 304234}
   - component: {fileID: 304235}
+  - component: {fileID: 304236}
   m_Layer: 2
   m_Name: Player
   m_TagString: Player
@@ -560,11 +561,11 @@ GameObject:
   m_Component:
   - component: {fileID: 200011}
   - component: {fileID: 200012}
-  - component: {fileID: 304236}
   - component: {fileID: 304237}
   - component: {fileID: 304238}
   - component: {fileID: 304239}
   - component: {fileID: 304240}
+  - component: {fileID: 304241}
   m_Layer: 0
   m_Name: HUD
   m_TagString: Untagged
@@ -82584,7 +82585,7 @@ MonoBehaviour:
   recovery: 0.3
   speed: 12
   lead: 1
-  power: 0.75
+  power: 1
   cooldown: 5
   head: {fileID: 304188}
   effect: {fileID: 304231}
@@ -82638,7 +82639,22 @@ MonoBehaviour:
   chest: {fileID: 304182}
   range: 2.3
   duration: 1.6
+  healRate: 1.5
 --- !u!114 &304234
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5e9d2caa59b950915b00bf1df957ce4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  attackRate: 1.5
+  damageRate: 0.5
+--- !u!114 &304235
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82656,7 +82672,7 @@ MonoBehaviour:
   model: {fileID: 304223}
   minScale: 1
   maxScale: 1
---- !u!114 &304235
+--- !u!114 &304236
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82718,7 +82734,7 @@ MonoBehaviour:
   blendDistance: 0
   weight: 1
   sharedProfile: {fileID: 11400000, guid: fd99ad35e64706d84ff15a7222330b12, type: 2}
---- !u!114 &304236
+--- !u!114 &304237
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82733,12 +82749,12 @@ MonoBehaviour:
   player: {fileID: 100013}
   view: {fileID: 100014}
   hud: {fileID: 200012}
-  pace: {fileID: 304237}
-  gas: {fileID: 304238}
-  items: {fileID: 304240}
-  music: {fileID: 304239}
+  pace: {fileID: 304238}
+  gas: {fileID: 304239}
+  items: {fileID: 304241}
+  music: {fileID: 304240}
   logo: {fileID: 2800000, guid: 7da609f51d429125392faf4c4fd09f62, type: 3}
---- !u!114 &304239
+--- !u!114 &304240
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82752,7 +82768,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   clip: {fileID: 8300000, guid: eb252ec062dcfa9c7c30102762431e22, type: 3}
   loopTime: 53.3333
---- !u!114 &304237
+--- !u!114 &304238
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82767,7 +82783,7 @@ MonoBehaviour:
   length: 345
   slack: 4
   lastFew: 3
---- !u!114 &304238
+--- !u!114 &304239
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82803,7 +82819,7 @@ MonoBehaviour:
     radius: 0
     damage: 20
   material: {fileID: 2100000, guid: c8cd6ffa129e55ba944aa49dbfc21074, type: 2}
---- !u!114 &304240
+--- !u!114 &304241
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82819,61 +82835,51 @@ MonoBehaviour:
   - kind: 0
     mesh: {fileID: 4300000, guid: a85ac5f02b491a5ccbaa603c70f8a770, type: 2}
     amount: 50
-    count: 30
+    count: 23
+    guarded: 7
   - kind: 1
     mesh: {fileID: 4300000, guid: 2b494504daede34b3a339bbb2b0f8901, type: 2}
     amount: 5
-    count: 30
+    count: 25
+    guarded: 5
+  - kind: 2
+    mesh: {fileID: 4300000, guid: a2c7494576aa032bbe7e828e78847e59, type: 2}
+    amount: 30
+    count: 5
+    guarded: 5
+  - kind: 3
+    mesh: {fileID: 4300000, guid: 56b42a2519b07e2f3a5b0134fbd380c9, type: 2}
+    amount: 30
+    count: 5
+    guarded: 5
   materials: 
   - {fileID: 2100000, guid: 2b98e28b3cd170fc137256d647e06108, type: 2}
   - {fileID: 2100000, guid: 77b573786574f7fc5bf64559dbb38125, type: 2}
   places: 
-  - {x: 5.75, y: 0, z: 6.75}
-  - {x: 3, y: 0, z: 5.25}
-  - {x: 32.25, y: 0, z: 10.25}
-  - {x: 29, y: 0, z: 12.5}
-  - {x: -27.25, y: 0, z: 8.75}
-  - {x: -26.25, y: 0, z: 12.25}
-  - {x: 13, y: 0, z: 30.5}
-  - {x: 11, y: 0, z: 32.75}
   - {x: -22.25, y: 0, z: 33}
   - {x: -23.5, y: 0, z: 36.25}
   - {x: 7.5, y: 0, z: -35.75}
   - {x: 7, y: 0, z: -32.5}
-  - {x: 30.75, y: 0, z: 34.5}
-  - {x: 25.5, y: 0, z: 34.5}
   - {x: -25.75, y: 0, z: 50.75}
   - {x: -24.75, y: 0, z: 54.25}
   - {x: -42, y: 0, z: 44}
   - {x: -47, y: 0, z: 49.5}
-  - {x: 25.5, y: 0, z: 55.75}
-  - {x: 14.25, y: 0, z: 55.75}
   - {x: 71.75, y: 0, z: 38.25}
   - {x: 66.25, y: 0, z: 37.75}
   - {x: 72, y: 0, z: 48}
   - {x: 70, y: 0, z: 50.25}
   - {x: 65.5, y: 0, z: 9.25}
   - {x: 65, y: 0, z: 12.5}
-  - {x: 71.75, y: 0, z: -10.25}
-  - {x: 66.25, y: 0, z: -10.75}
-  - {x: 67.5, y: 0, z: -38.5}
-  - {x: 67.75, y: 0, z: -43.5}
-  - {x: 18.75, y: 0, z: 74.7}
-  - {x: 23.25, y: 0, z: 74.7}
   - {x: 37.5, y: 0, z: 74.25}
   - {x: 35, y: 0, z: 72.75}
   - {x: -29.5, y: 0, z: 75.45}
   - {x: -36.5, y: 0, z: 75.45}
   - {x: -69, y: 0, z: 47}
   - {x: -71, y: 0, z: 49.25}
-  - {x: -70.25, y: 0, z: 5.5}
-  - {x: -70.75, y: 0, z: 9.25}
   - {x: -72.5, y: 0, z: -42.25}
   - {x: -75, y: 0, z: -43.75}
   - {x: -47.5, y: 0, z: 7.25}
   - {x: -48, y: 0, z: 10.5}
-  - {x: -25, y: 0, z: -48.5}
-  - {x: -32.75, y: 0, z: -48.5}
   - {x: -48.75, y: 0, z: -40.25}
   - {x: -47.75, y: 0, z: -36.75}
   - {x: 16.75, y: 0, z: -51.5}
@@ -82890,7 +82896,6 @@ MonoBehaviour:
   - {x: -54.5, y: 0, z: -72.7}
   - {x: 30.2, y: 0, z: -70.6}
   - {x: 0.8, y: 0, z: 44.3}
-  - {x: 10.5, y: 0, z: 44.6}
   - {x: 51.3, y: 0, z: -73.4}
   - {x: 60.9, y: 0, z: -73.2}
   - {x: 10.8, y: 0, z: -3.5}
@@ -82932,7 +82937,6 @@ MonoBehaviour:
   - {x: 36.6, y: 0, z: -26.2}
   - {x: -59.1, y: 0, z: -14.2}
   - {x: 8.1, y: 0, z: 66.3}
-  - {x: 26.4, y: 0, z: 44.5}
   - {x: 62.6, y: 0, z: 25.5}
   - {x: -27.9, y: 0, z: -65.4}
   - {x: 28.8, y: 0, z: -35.5}
@@ -82966,7 +82970,6 @@ MonoBehaviour:
   - {x: -6.5, y: 0, z: 73.9}
   - {x: 74.5, y: 0, z: 10.7}
   - {x: 49.2, y: 0, z: -61.1}
-  - {x: -34.8, y: 0, z: 9.5}
   - {x: -20.1, y: 0, z: 20.7}
   - {x: 42.7, y: 0, z: 63.1}
   - {x: -34, y: 0, z: -15.4}
@@ -82981,7 +82984,6 @@ MonoBehaviour:
   - {x: 37, y: 0, z: -2.7}
   - {x: 76.9, y: 0, z: 71.1}
   - {x: 45.8, y: 0, z: -30.3}
-  - {x: -22.9, y: 0, z: -40.5}
   - {x: -1.8, y: 0, z: 61.2}
   - {x: -61.4, y: 0, z: 43}
   - {x: -29.4, y: 0, z: 23.4}
@@ -82991,6 +82993,7 @@ MonoBehaviour:
   - {x: 46.9, y: 0, z: 47}
   - {x: -0.4, y: 0, z: 31.2}
   - {x: 49.8, y: 0, z: 37.5}
+  - {x: -19.6, y: 0, z: -34}
   - {x: -38.1, y: 0, z: -26.8}
   - {x: -41.3, y: 0, z: -61.8}
   - {x: -4.5, y: 0, z: -62.1}
@@ -83016,11 +83019,10 @@ MonoBehaviour:
   - {x: 74.9, y: 0, z: -22.8}
   - {x: -46.9, y: 0, z: 35.4}
   - {x: -44.1, y: 0, z: 77.5}
-  - {x: 29.5, y: 0, z: 1.8}
   - {x: -15.2, y: 0, z: 1.8}
+  - {x: 15.1, y: 0, z: 41.9}
   - {x: -9.3, y: 0, z: 16.2}
   - {x: 45.3, y: 0, z: -5.2}
-  - {x: -29.8, y: 0, z: -56.6}
   - {x: 69.1, y: 0, z: -53.1}
   - {x: -48.6, y: 0, z: -57.4}
   - {x: 55.8, y: 0, z: -22.1}
@@ -83047,17 +83049,16 @@ MonoBehaviour:
   - {x: -60.7, y: 0, z: 35.5}
   - {x: 40.8, y: 0, z: -12.4}
   - {x: -49.6, y: 0, z: -67}
-  - {x: 18, y: 0, z: 42.2}
   - {x: -15.9, y: 0, z: 10.7}
   - {x: 31.3, y: 0, z: 64.8}
   - {x: -34.2, y: 0, z: 68.2}
   - {x: -25.8, y: 0, z: 66.8}
-  - {x: -14.8, y: 0, z: -28.9}
   - {x: -65.7, y: 0, z: 63}
   - {x: 19, y: 0, z: -69.4}
   - {x: 72.4, y: 0, z: -30.3}
   - {x: -71.4, y: 0, z: 76.4}
   - {x: -48.6, y: 0, z: 24.3}
+  - {x: -34.4, y: 0, z: 14.8}
   - {x: -62.8, y: 0, z: 53.7}
   - {x: -7.7, y: 0, z: -77.6}
   - {x: 39.1, y: 0, z: 23.2}
@@ -83065,12 +83066,10 @@ MonoBehaviour:
   - {x: 21.1, y: 0, z: -77.1}
   - {x: -57, y: 0, z: -29.6}
   - {x: -29.1, y: 0, z: 43.3}
-  - {x: 36.8, y: 0, z: 41.4}
   - {x: 57.9, y: 0, z: 36.9}
   - {x: 46.7, y: 0, z: 23.9}
   - {x: 36.5, y: 0, z: 58.3}
   - {x: 38.1, y: 0, z: -69.1}
-  - {x: -26.1, y: 0, z: 0}
   - {x: -76.8, y: 0, z: -51.4}
   - {x: -77.5, y: 0, z: -0.5}
   - {x: -54.8, y: 0, z: 5.5}
@@ -83080,13 +83079,15 @@ MonoBehaviour:
   - {x: -29.9, y: 0, z: -22.3}
   - {x: 47.6, y: 0, z: -50.7}
   - {x: -73.4, y: 0, z: 40.6}
-  - {x: 15.7, y: 0, z: 66.5}
+  - {x: 28.4, y: 0, z: 0.5}
+  - {x: 15.3, y: 0, z: 63.9}
   - {x: 68, y: 0, z: 65.8}
   - {x: 4.2, y: 0, z: -8.4}
   - {x: 38, y: 0, z: 5.1}
-  - {x: -15.8, y: 0, z: -37.4}
   - {x: 29.6, y: 0, z: -20.5}
+  - {x: -20, y: 0, z: -41.6}
   - {x: 8.4, y: 0, z: -15.1}
+  - {x: 39.4, y: 0, z: 42}
   - {x: -64, y: 0, z: -73.1}
   - {x: -56.6, y: 0, z: -45.4}
   - {x: -38.4, y: 0, z: 36.9}
@@ -83106,10 +83107,58 @@ MonoBehaviour:
   - {x: -14.5, y: 0, z: -13.4}
   - {x: -49, y: 0, z: -48.2}
   - {x: -40, y: 0, z: 4}
+  - {x: -35.1, y: 0, z: -56.7}
   - {x: 14, y: 0, z: -22.8}
+  - {x: -12.6, y: 0, z: -39.2}
   - {x: 44, y: 0, z: -77.9}
   - {x: 77.7, y: 0, z: 31.1}
---- !u!114 &304241
+  guardedPlaces: 
+  - {x: 5.75, y: 0, z: 6.75}
+  - {x: 3, y: 0, z: 5.25}
+  - {x: 7.25, y: 0, z: 5.75}
+  - {x: 6.5, y: 0, z: 8.25}
+  - {x: 32.25, y: 0, z: 10.25}
+  - {x: 29, y: 0, z: 12.5}
+  - {x: 27, y: 0, z: 8.25}
+  - {x: 30, y: 0, z: 8.5}
+  - {x: -27.25, y: 0, z: 8.75}
+  - {x: -26.25, y: 0, z: 12.25}
+  - {x: -29.25, y: 0, z: 6}
+  - {x: -24, y: 0, z: 8.25}
+  - {x: 13, y: 0, z: 30.5}
+  - {x: 11, y: 0, z: 32.75}
+  - {x: 9, y: 0, z: 32}
+  - {x: 11.5, y: 0, z: 34.5}
+  - {x: 30.75, y: 0, z: 34.5}
+  - {x: 25.5, y: 0, z: 34.5}
+  - {x: 24.75, y: 0, z: 37.25}
+  - {x: 31.25, y: 0, z: 37.25}
+  - {x: 25.5, y: 0, z: 55.75}
+  - {x: 14.25, y: 0, z: 55.75}
+  - {x: 13.75, y: 0, z: 50.5}
+  - {x: 26, y: 0, z: 50.5}
+  - {x: 71.75, y: 0, z: -10.25}
+  - {x: 66.25, y: 0, z: -10.75}
+  - {x: 69.75, y: 0, z: -7.5}
+  - {x: 68.5, y: 0, z: -11.5}
+  - {x: 67.5, y: 0, z: -38.5}
+  - {x: 67.75, y: 0, z: -43.5}
+  - {x: 72.75, y: 0, z: -43.75}
+  - {x: 73, y: 0, z: -39}
+  - {x: 18.75, y: 0, z: 74.7}
+  - {x: 23.25, y: 0, z: 74.7}
+  - {x: 16.5, y: 0, z: 72.95}
+  - {x: 21, y: 0, z: 72.95}
+  - {x: -70.25, y: 0, z: 5.5}
+  - {x: -70.75, y: 0, z: 9.25}
+  - {x: -72.5, y: 0, z: 5.25}
+  - {x: -68.75, y: 0, z: 6.75}
+  - {x: -25, y: 0, z: -48.5}
+  - {x: -32.75, y: 0, z: -48.5}
+  - {x: -27, y: 0, z: -45.5}
+  - {x: -29, y: 0, z: -51.75}
+  placesPerHouse: 4
+--- !u!114 &304242
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -83334,6 +83383,18 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 5f0e3113782345bde581b56cc66f9a85, type: 3}
     - {fileID: 8300000, guid: b2967300e36862a207addf8f250b8515, type: 3}
     volume: 0.657015
+  - kind: 38
+    clips:
+    - {fileID: 8300000, guid: dd4eaa4d79b84a19dcaf2babb8e0c4f7, type: 3}
+    - {fileID: 8300000, guid: ab3ca035355339b25f477a760c0dd576, type: 3}
+    - {fileID: 8300000, guid: b485c3fed917509bfa025261d165c619, type: 3}
+    volume: 0.503926
+  - kind: 39
+    clips:
+    - {fileID: 8300000, guid: 5a1d66f0382ed2e45f4bfb017d7502d6, type: 3}
+    - {fileID: 8300000, guid: 6d5145e937958bee540caf9853762b2e, type: 3}
+    - {fileID: 8300000, guid: 7237ef9eb92eb3676aef93d134ec58cb, type: 3}
+    volume: 0.561118
   hardGrounds: 
   - serializedVersion: 2
     x: -120

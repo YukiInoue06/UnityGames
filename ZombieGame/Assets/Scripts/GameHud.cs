@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 namespace ZombieGame
 {
     /// <summary>
-    /// 体力と経験値のバー、残りの敵ゾンビの数、小さい地図、ガスが動くまでの時間、見えない相手の音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
+    /// 体力と経験値のバー、残りの敵ゾンビの数、拾った物で強くなっている残り時間、小さい地図、ガスが動くまでの時間、見えない相手の音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
     /// 最後の1体のゾンビになると勝ち、プレイヤーが倒れると負けになり、順位の表示と、ロビーに戻ることも受け持つ。
     /// オンラインの試合では、倒れた後も、決着がつくまで残りのゾンビを見て回れる。
     /// </summary>
@@ -25,6 +25,8 @@ namespace ZombieGame
         // この距離 (m) まで近づくと、吸い取り方を教える
         private const float HintDistance = 2.5f;
         private const float GainTextTime = 1.2f;
+        // 強くなっているのがもうすぐ終わると気づけるように、残りがこれより短くなったら点滅させる (秒)
+        private const float PowerWarnTime = 5f;
         private const float LevelUpTime = 2.6f;
         // 始まってから、目標を画面に出しておく時間
         private const float GoalTime = 4f;
@@ -37,6 +39,8 @@ namespace ZombieGame
         private static readonly Color RivalColor = new Color(1f, 0.25f, 0.15f);
         private static readonly Color LifeColor = new Color(0.45f, 0.95f, 0.3f);
         private static readonly Color HealthColor = new Color(1f, 0.5f, 0.42f);
+        private static readonly Color AttackColor = new Color(1f, 0.38f, 0.12f);
+        private static readonly Color DefenseColor = new Color(0.4f, 0.72f, 1f);
         private static readonly Color GasColor = new Color(1f, 0.82f, 0.2f);
 
         [SerializeField] private Health player;
@@ -51,10 +55,13 @@ namespace ZombieGame
         private Texture2D disc;
         private Texture2D zombieIcon;
         private Texture2D gasIcon;
+        private Texture2D attackIcon;
+        private Texture2D defenseIcon;
         private Texture2D arrow;
         private Texture2D rim; // 画面の縁だけを塗る
         private ZombieLevel level;
         private ZombieBody character;
+        private PowerUp power;
         private Absorber absorber;
         private LeapAttack leap;
         private SpitAttack spit;
@@ -85,10 +92,13 @@ namespace ZombieGame
             disc = GuiShape.Create(64, GuiShape.Disc);
             zombieIcon = GuiShape.Create(128, ZombieShape);
             gasIcon = GuiShape.Create(64, GasShape);
+            attackIcon = GuiShape.Create(64, TouchControls.ClawShape);
+            defenseIcon = GuiShape.Create(64, ShieldShape);
             arrow = GuiShape.Create(64, MiniMap.ArrowShape);
             rim = GuiShape.Create(64, (x, y) => new Vector2(x, y).magnitude - 0.55f, 0.85f);
             level = player.GetComponent<ZombieLevel>();
             character = player.GetComponent<ZombieBody>();
+            power = player.GetComponent<PowerUp>();
             absorber = player.GetComponent<Absorber>();
             leap = player.GetComponent<LeapAttack>();
             spit = player.GetComponent<SpitAttack>();
@@ -216,8 +226,7 @@ namespace ZombieGame
             DrawStatus();
             miniMap.Draw(Unit);
             DrawGasTimer();
-            DrawGain();
-            DrawHeal();
+            DrawGains();
             DrawLevelUp();
             DrawGoal();
             if (!TouchControls.Visible) DrawKeyGuide();
@@ -241,6 +250,26 @@ namespace ZombieGame
             Rect below = new Rect(beside.x, top + Unit * 4.6f, beside.width, Unit * 2.8f);
             if (level.IsMax) GuiText.Draw("MAX", below, TextAnchor.MiddleLeft, Unit * 2.6f, LifeColor);
             DrawRivalCount(new Vector2(left, top + Unit * 12f));
+            DrawPowers(new Vector2(left + Unit * 22f, top + Unit * 12f));
+        }
+
+        // 拾った物で強くなっている間の、印と残りの秒数。placeは左の端のまん中
+        private void DrawPowers(Vector2 place)
+        {
+            if (DrawPower(place, attackIcon, power.AttackLeft, AttackColor)) place.x += Unit * 14f;
+            DrawPower(place, defenseIcon, power.DefenseLeft, DefenseColor);
+        }
+
+        private static bool DrawPower(Vector2 place, Texture2D icon, float left, Color color)
+        {
+            if (left <= 0f) return false;
+            if (left < PowerWarnTime) color.a = 0.65f + 0.35f * Mathf.Cos(left * 2f * Mathf.PI);
+            Vector2 center = place + new Vector2(Unit * 2.5f, 0f);
+            GuiShape.Draw(icon, center + Vector2.one * (Unit * 0.3f), Unit * 6f, new Color(0f, 0f, 0f, 0.7f * color.a));
+            GuiShape.Draw(icon, center, Unit * 6f, color);
+            Rect number = new Rect(place.x + Unit * 6.4f, place.y - Unit * 4f, Unit * 20f, Unit * 8f);
+            GuiText.Draw(Mathf.CeilToInt(left).ToString(), number, TextAnchor.MiddleLeft, Unit * 4.5f, new Color(1f, 1f, 1f, color.a));
+            return true;
         }
 
         private void DrawWatching()
@@ -347,6 +376,13 @@ namespace ZombieGame
             return Mathf.Max(Mathf.Max(left, middle), Mathf.Max(Mathf.Max(right, bottom), mist));
         }
 
+        // 上が平らで、下がとがった盾の形
+        private static float ShieldShape(float x, float y)
+        {
+            float half = 0.68f * (1f - Mathf.Pow(Mathf.Clamp01(0.15f - y), 2.2f));
+            return Mathf.Min(half - Mathf.Abs(x), 0.78f - y);
+        }
+
         // 両腕を前に出して歩くゾンビを、横から見た形
         private static float ZombieShape(float x, float y)
         {
@@ -391,8 +427,6 @@ namespace ZombieGame
         // 吸い取れる体の上に、緑の丸を出す。吸い取っている間は、進み具合のバーに変わる
         private void DrawRemains()
         {
-            if (absorber.IsFull) return; // もう吸い取れない
-
             HumanRemains nearest = null;
             float nearestDistance = HintDistance;
             for (int i = 0; i < HumanRemains.All.Count; i++)
@@ -443,34 +477,51 @@ namespace ZombieGame
             }
 
             if (nearest == null) return;
-            bool isTonic = nearest.Kind == ItemKind.Tonic;
             bool useful = nearest.IsUseful(player);
-            string label = useful ? nearest.Label : isTonic ? "HP IS FULL" : "LEVEL IS MAX";
-            Color color = !useful ? Color.white : isTonic ? HealthColor : LifeColor;
+            string label = useful ? nearest.Label : nearest.Kind == ItemKind.Tonic ? "HP IS FULL" : "LEVEL IS MAX";
+            Color color = useful ? ColorOf(nearest.Kind) : Color.white;
             color.a = 0.9f;
             DrawLine(label, ToGui(nearest.Position + Vector3.up * 1.1f), 2.8f, color);
         }
 
-        // 戻った体力を、プレイヤーの頭の上に浮かび上がらせる。経験値と同時なら、その下に並べる
-        private void DrawHeal()
+        private static Color ColorOf(ItemKind kind)
         {
-            float t = (Time.time - player.LastHealTime) / GainTextTime;
-            if (t >= 1f) return;
-            Vector2 above = ToGui(player.transform.position + Vector3.up * TextHeight) + Vector2.down * (Unit * 6f * t);
-            if (Mathf.Abs(player.LastHealTime - level.LastGainTime) < GainTextTime) above.y += Unit * 5.5f;
-            DrawLine($"+{player.LastHeal} HP", above, 5f,
-                new Color(HealthColor.r, HealthColor.g, HealthColor.b, Mathf.Min(1f, (1f - t) * 3f)));
+            return kind switch
+            {
+                ItemKind.Tonic => HealthColor,
+                ItemKind.Brain => LifeColor,
+                ItemKind.Syringe => AttackColor,
+                _ => DefenseColor
+            };
         }
 
-        // もらった経験値を、プレイヤーの頭の上に浮かび上がらせる。レベルが上がったときは、その知らせの下に並べる
-        private void DrawGain()
+        // もらった経験値、戻った体力、強くなったことを、プレイヤーの頭の上に浮かび上がらせる。続けて起きたときは、下に並べる
+        private void DrawGains()
         {
-            float t = (Time.time - level.LastGainTime) / GainTextTime;
+            float gained = level.LastGainTime;
+            float healed = player.LastHealTime;
+            float powered = power.LastTime;
+            DrawGain($"+{level.LastGain} EXP", gained, 0, LifeColor);
+            int line = IsJustAfter(gained, healed) ? 1 : 0;
+            if (player.LastHeal > 0) DrawGain($"+{player.LastHeal} HP", healed, line, HealthColor);
+            line = (IsJustAfter(gained, powered) ? 1 : 0) + (IsJustAfter(healed, powered) ? 1 : 0);
+            DrawGain(Item.NameOf(power.LastKind), powered, line, ColorOf(power.LastKind));
+        }
+
+        private static bool IsJustAfter(float one, float other)
+        {
+            return Mathf.Abs(one - other) < GainTextTime;
+        }
+
+        // lineは、上から何番目に並べるか。レベルが上がったときの経験値は、その知らせの下に並べる
+        private void DrawGain(string text, float time, int line, Color color)
+        {
+            float t = (Time.time - time) / GainTextTime;
             if (t >= 1f) return;
-            Vector2 above = ToGui(player.transform.position + Vector3.up * TextHeight) + Vector2.down * (Unit * 6f * t);
-            if (level.LastLevelUpTime == level.LastGainTime) above = LevelUpCenter + Vector2.up * (Unit * 15.5f);
-            DrawLine($"+{level.LastGain} EXP", above, 5f,
-                new Color(LifeColor.r, LifeColor.g, LifeColor.b, Mathf.Min(1f, (1f - t) * 3f)));
+            Vector2 above = ToGui(player.transform.position + Vector3.up * TextHeight) + Vector2.down * (Unit * (6f * t - 5.5f * line));
+            if (line == 0 && time == level.LastLevelUpTime) above = LevelUpCenter + Vector2.up * (Unit * 15.5f);
+            color.a = Mathf.Min(1f, (1f - t) * 3f);
+            DrawLine(text, above, 5f, color);
         }
 
         private static Vector2 LevelUpCenter => new Vector2(Screen.width * 0.5f, Screen.height * 0.5f - Unit * 33f);

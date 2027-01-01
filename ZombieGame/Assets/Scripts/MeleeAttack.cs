@@ -21,6 +21,7 @@ namespace ZombieGame
         [SerializeField] private int damage = 15;
 
         private Health self;
+        private PowerUp power; // 強くなることのない者はnull
         private float startTime = float.NegativeInfinity;
 
         public float Range => range;
@@ -28,7 +29,8 @@ namespace ZombieGame
         /// <summary>手が届く距離 (m)。腕を伸ばす分、攻撃を始める距離より少し遠い。</summary>
         public float Reach => range * 1.2f;
 
-        public int Damage => damage;
+        /// <summary>当たったときに減らす体力。物を拾って強くなっている間は増える。</summary>
+        public int Damage => power != null ? Mathf.RoundToInt(damage * power.AttackRate) : damage;
 
         /// <summary>振りかぶってから当たるまでの時間 (秒)。</summary>
         public float Windup => windup;
@@ -60,6 +62,7 @@ namespace ZombieGame
         private void Awake()
         {
             self = GetComponent<Health>();
+            power = GetComponent<PowerUp>();
         }
 
         /// <summary>ほかの者の攻撃と、同じ速さと届く距離にする。</summary>
@@ -93,7 +96,7 @@ namespace ZombieGame
             if (!IsWindingUp || Time.time - startTime < windup) return false;
 
             IsWindingUp = false;
-            if (Target != null && self.DistanceTo(Target) <= Reach) Target.TakeDamage(damage, self);
+            if (Target != null && self.DistanceTo(Target) <= Reach) Target.TakeDamage(Damage, self);
             return true;
         }
     }

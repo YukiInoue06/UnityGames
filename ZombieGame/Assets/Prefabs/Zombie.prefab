@@ -24,6 +24,7 @@ GameObject:
   - component: {fileID: 63510240226048874}
   - component: {fileID: 870356367695568435}
   - component: {fileID: 715256787527589162}
+  - component: {fileID: 122239412727258848}
   - component: {fileID: 247334846188229447}
   m_Layer: 2
   m_Name: Zombie
@@ -149,7 +150,7 @@ MonoBehaviour:
   spitDelay: 3
   foodDistance: 8
   tonicDistance: 12
-  brainDistance: 5
+  bonusDistance: 5
   safeDistance: 4.5
   alarmDistance: 3
   body: {fileID: 275753619941542063}
@@ -275,7 +276,7 @@ MonoBehaviour:
   recovery: 0.55
   speed: 9.5
   lead: 0
-  power: 0.75
+  power: 1
   cooldown: 8
   head: {fileID: 177151464774898869}
   effect: {fileID: 63510240226048874}
@@ -329,6 +330,21 @@ MonoBehaviour:
   chest: {fileID: 255318501707502809}
   range: 2.3
   duration: 1.6
+  healRate: 1.5
+--- !u!114 &122239412727258848
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 849162754939174053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5e9d2caa59b950915b00bf1df957ce4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  attackRate: 1.5
+  damageRate: 0.5
 --- !u!114 &247334846188229447
 MonoBehaviour:
   m_ObjectHideFlags: 0

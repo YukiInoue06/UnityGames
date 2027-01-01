@@ -68,7 +68,7 @@ def loudness(x):
 # すぐそばで鳴ったときの大きさ (dB)。unity.pyが、ファイルとの差を SoundPlayer の Volume に書き込む
 LOUD = dict(StepGrass=-23, StepHard=-23, StepWood=-23, ClawSwing=-21, BatSwing=-20, PunchSwing=-23, ClawHit=-14, BatHit=-13, PunchHit=-16, LeapJump=-20, LeapLand=-17, GunShot=-9, GunReady=-20, GunReload=-23,
             ZombieAttack=-17, ZombieLeap=-15, ZombieHurt=-17, ZombieDeath=-15, ZombieMoan=-23, ManHurt=-17, WomanHurt=-17, ManDeath=-14, WomanDeath=-15, BodyFall=-19, BatDrop=-23, GunDrop=-22, Absorb=-24, AbsorbDone=-19, LevelUp=-15, Win=-16, GameOver=-18, Begin=-18, GasAlarm=-20,
-            ZombieGargle=-17, SpitShot=-19, SpitHit=-15, Drink=-19, Devour=-19)
+            ZombieGargle=-17, SpitShot=-19, SpitHit=-15, Drink=-19, Devour=-19, Inject=-19, Shield=-19)
 def played(kind):
     """ゲームで鳴らす大きさ。大きい音ほど控えめにして、乱闘で重なっても割れないようにする。足音は、録音の4分の1くらいに聞こえるまで下げる。"""
     return LOUD[kind]-.35*max(LOUD[kind]+23, 0)-(18 if kind.startswith('Step') else 0)
@@ -167,16 +167,19 @@ def make():
         t = T(s); f = lo+(hi-lo)*np.interp(t/s, (0, .34, .52, 1), (0, 1, 1, .12))**1.1; at = np.cumsum(f*(1+.004*np.sin(t*31)))/SR; y = sum(np.sin(2*np.pi*h*at+h)*a for h, a in ((1, 1), (2, .55), (3, .42), (4, .2), (5, .16), (7, .07)))
         return fade(y*np.interp(t/s, (0, .12, .55, 1), (.2, 1, .9, 0)), .05, .5)
     K['GasAlarm'] = [cut(room(hp(lp(mix((siren(3.2, 170, 430), 0, 0), (siren(3.2, 204, 516), .02, -4), (bp(noise(3.2)*np.interp(T(3.2)/3.2, (0, .3, 1), (0, 1, 0)), 900, 4200), 0, -20)), 2600), 190), 2.6, 2200, -9), 0, 4.6, 1.6)]
-    # 拾う物: ビンの液を飲み干す音と、脳みそにかぶりつく音。どちらも、最後に明るい音を足して、よい物だと分かるようにする
+    # 拾う物: ビンの液を飲み干す音、脳みそにかぶりつく音、注射器を打って脈が速くなる音、盾を打ち鳴らす音。どれも、最後に明るい音を足して、よい物だと分かるようにする
     chime = lambda notes, k: glow([(a, note(n)) for a, n in notes], .75, k)
     K['Drink'] = [cut(mix((hp(oga(f'drink-{i}'), 120), 0, 0), (speed(imp(f'impactGlass_light_{j:03d}'), 1.15), 0, -9), (bubbles(.4, 12, 380, 1100, (.4,1,.6,0)), .08, -9), (chime(((.12, 76), (.2, 81), (.28, 88)), .2), .04, -7)), 0, 1.1, .5) for i, j in ((3, 0), (2, 2), (4, 3))]
     K['Devour'] = [cut(mix((hp(cut(oga(f'eat-{i}'), 0, .55, .15), 120), 0, 0), (hp(cut(wet, .02+.1*j, .2+.1*j), 700), .02, -8), (chime(((.06, 74), (.13, 78), (.2, 81)), .16), .04, -6)), 0, .95, .4) for i, j in ((1, 0), (4, 1), (5, 2))]
+    K['Inject'] = [cut(mix((speed(imp(f'impactMetal_light_{i:03d}'), 1.7), 0, -6), (sweep(.3, (5600, 3600, 1900), .5, .3), .03, -3), *[(thump(.22, 62, 150, .03, .06), t, g) for t, g in ((.16, -11), (.29, -13), (.52, -13), (.64, -15))], (chime(((.10, 69), (.17, 76), (.23, 81), (.28, 84)), .2), .04, -6)), 0, 1.15, .45) for i in (0, 2, 3)]
+    K['Shield'] = [cut(mix((speed(imp(f'impactMetal_heavy_{i:03d}'), 1.1), 0, 0), (thump(.25, 80, 160, .03, .07), 0, -12), (chime(((.05, 62), (.05, 69), (.17, 74), (.28, 78)), .3), .03, -5)), 0, 1.15, .5) for i in (0, 1, 3)]
     assert K.keys() == LOUD.keys(); return {k: level(k, v) for k, v in K.items()}
 
 if __name__ == '__main__':
     out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True); total = 0
+    made = make()                        # 途中で失敗しても、前の音が消えないように、全部できてから入れ替える
     for p in out.glob('*.wav'): p.unlink()
-    for kind, clips in make().items():
+    for kind, clips in made.items():
         for i, x in enumerate(clips):
             with wave.open(str(out/(kind+(str(i+1) if len(clips) > 1 else '')+'.wav')), 'wb') as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR); f.writeframes(np.round(np.clip(x, -1, 1)*32767).astype('<i2').tobytes())
             total += len(x)/SR

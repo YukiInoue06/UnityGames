@@ -6,7 +6,8 @@ namespace ZombieGame
 {
     /// <summary>
     /// 町に落ちている物の全部。ゾンビなら、プレイヤーもほかのゾンビも、触れるだけで手に入る。人間は拾わない。
-    /// 試合が始まるときに有効になり、決められた場所の中からくじで選んで置く。オンラインの試合では、どの端末でも同じ所に置く。
+    /// 試合が始まるときに有効になり、決められた場所の中からくじで選んで置く。人間が守っている建物の中には、ほかより多く置く。
+    /// オンラインの試合では、どの端末でも同じ所に置く。
     /// </summary>
     public class ItemField : MonoBehaviour
     {
@@ -20,10 +21,12 @@ namespace ZombieGame
         {
             public ItemKind kind;
             public Mesh mesh;
-            [Tooltip("戻る体力か、もらえる経験値の量")]
+            [Tooltip("戻る体力か、もらえる経験値の量か、強くなっている秒数")]
             public int amount;
-            [Tooltip("1試合に置く数")]
+            [Tooltip("1試合に、町のどこかに置く数")]
             public int count;
+            [Tooltip("そのほかに、人間が守っている建物の中に置く数")]
+            public int guarded;
         }
 
         [SerializeField] private Stock[] stocks;
@@ -31,6 +34,10 @@ namespace ZombieGame
         [SerializeField] private Material[] materials;
         [Tooltip("置いてよい場所。この中から、試合のたびに選ぶ")]
         [SerializeField] private Vector3[] places;
+        [Tooltip("人間が守っている建物の中の、置いてよい場所。建物ごとに、同じ数ずつ続けて並べる")]
+        [SerializeField] private Vector3[] guardedPlaces;
+        [Tooltip("人間が守っている建物1つに、置いてよい場所がいくつあるか")]
+        [SerializeField] private int placesPerHouse = 4;
 
         private readonly List<Item> items = new List<Item>();
 
@@ -54,15 +61,51 @@ namespace ZombieGame
 
         private void Place(System.Random random)
         {
-            List<Vector3> rest = new List<Vector3>(places);
+            Vector3[] anywhere = (Vector3[])places.Clone();
+            Shuffle(anywhere, 0, anywhere.Length, random);
+            Queue<Vector3> outside = new Queue<Vector3>(anywhere);
+            Queue<Vector3> inside = OrderGuarded(random);
             foreach (Stock stock in stocks)
             {
-                for (int i = 0; i < stock.count && rest.Count > 0; i++)
-                {
-                    int chosen = random.Next(rest.Count);
-                    items.Add(Item.Create(stock.kind, stock.amount, stock.mesh, materials, rest[chosen], transform));
-                    rest.RemoveAt(chosen);
-                }
+                Put(stock, stock.guarded, inside);
+                Put(stock, stock.count, outside);
+            }
+        }
+
+        private void Put(Stock stock, int count, Queue<Vector3> order)
+        {
+            for (int i = 0; i < count && order.Count > 0; i++)
+                items.Add(Item.Create(stock.kind, stock.amount, stock.mesh, materials, order.Dequeue(), transform));
+        }
+
+        // どの建物にも同じ数ずつ行き渡るように、すべての建物を1か所ずつ回ってから、2か所目に移る順に並べる
+        private Queue<Vector3> OrderGuarded(System.Random random)
+        {
+            Vector3[] spots = (Vector3[])guardedPlaces.Clone();
+            int[] houses = new int[spots.Length / placesPerHouse];
+            for (int i = 0; i < houses.Length; i++)
+            {
+                houses[i] = i;
+                Shuffle(spots, i * placesPerHouse, placesPerHouse, random);
+            }
+
+            Queue<Vector3> order = new Queue<Vector3>();
+            for (int round = 0; round < placesPerHouse; round++)
+            {
+                Shuffle(houses, 0, houses.Length, random);
+                foreach (int house in houses) order.Enqueue(spots[house * placesPerHouse + round]);
+            }
+
+            return order;
+        }
+
+        // firstからcount個の順番を、くじで入れ替える
+        private static void Shuffle<T>(T[] array, int first, int count, System.Random random)
+        {
+            for (int i = count - 1; i > 0; i--)
+            {
+                int other = random.Next(i + 1);
+                (array[first + i], array[first + other]) = (array[first + other], array[first + i]);
             }
         }
 

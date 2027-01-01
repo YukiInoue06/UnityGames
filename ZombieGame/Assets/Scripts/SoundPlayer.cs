@@ -19,7 +19,7 @@ namespace ZombieGame
         Begin,
         ZombieGargle, SpitShot, SpitHit,
         GasAlarm,
-        Drink, Devour
+        Drink, Devour, Inject, Shield
     }
 
     /// <summary>

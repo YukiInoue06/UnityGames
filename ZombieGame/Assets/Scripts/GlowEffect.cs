@@ -17,6 +17,10 @@ namespace ZombieGame
         // 大きな光は、体が白く飛ばないように弱くする (アルファが明るさになる)
         private static readonly Color SoftLifeColor = new Color(0.35f, 1f, 0.25f, 0.4f);
         private static readonly Color SoftLevelColor = new Color(1f, 0.7f, 0.2f, 0.32f);
+        private static readonly Color AttackColor = new Color(1f, 0.2f, 0.06f);
+        private static readonly Color SoftAttackColor = new Color(1f, 0.16f, 0.04f, 0.36f);
+        private static readonly Color DefenseColor = new Color(0.25f, 0.6f, 1f);
+        private static readonly Color SoftDefenseColor = new Color(0.12f, 0.45f, 1f, 0.36f);
         private static readonly Color AimColor = new Color(1f, 0.05f, 0.03f, 0.55f);
         private static readonly Color LockedAimColor = new Color(1f, 0.05f, 0.03f, 1f);
         private static readonly Color FireColor = new Color(1f, 0.7f, 0.3f);
@@ -57,6 +61,7 @@ namespace ZombieGame
         private Mesh mesh;
         private Transform view;
         private float nextDripTime;
+        private float nextSparkTime;
 
         private void Awake()
         {
@@ -117,11 +122,23 @@ namespace ZombieGame
             }
         }
 
-        /// <summary>拾った物が光ってはじけ、光の粒が体のまわりを立ちのぼる。healsなら体力が戻る緑、そうでなければ経験値の金色。</summary>
-        public void Collect(Transform owner, Vector3 item, bool heals)
+        // 拾う物の光の色。体力が戻る物は緑、経験値は金、攻撃力は赤、防御力は青。softは、大きな光に使う弱い色
+        private static Color ColorOf(ItemKind kind, bool soft)
         {
-            Color color = heals ? LifeColor : LevelColor;
-            Color soft = heals ? SoftLifeColor : SoftLevelColor;
+            return kind switch
+            {
+                ItemKind.Tonic => soft ? SoftLifeColor : LifeColor,
+                ItemKind.Brain => soft ? SoftLevelColor : LevelColor,
+                ItemKind.Syringe => soft ? SoftAttackColor : AttackColor,
+                _ => soft ? SoftDefenseColor : DefenseColor
+            };
+        }
+
+        /// <summary>拾った物が光ってはじけ、光の粒が体のまわりを立ちのぼる。</summary>
+        public void Collect(Transform owner, Vector3 item, ItemKind kind)
+        {
+            Color color = ColorOf(kind, false);
+            Color soft = ColorOf(kind, true);
             Vector3 feet = owner.position;
             Add(Motion.Swell, item + Vector3.up * 0.4f, Vector3.zero, null, 0f, 0.35f, 0.9f, soft);
             Add(Motion.Ring, feet + Vector3.up * 0.06f, Vector3.zero, null, 0f, 0.5f, 1.2f, soft);
@@ -132,6 +149,26 @@ namespace ZombieGame
                 Add(Motion.Fly, feet + side * Random.Range(0.25f, 0.6f), side * 0.15f + Vector3.up * Random.Range(1.6f, 3.2f),
                     null, Random.Range(0f, 0.35f), Random.Range(0.4f, 0.7f), Random.Range(0.03f, 0.065f), color);
             }
+        }
+
+        /// <summary>拾った物で強くなっている間の、体を包む光と、立ちのぼる粒。毎フレーム呼ぶ。両方なら、2つの色が混ざる。</summary>
+        public void Empower(Transform owner, bool attack, bool defense)
+        {
+            if (attack) Surround(owner, SoftAttackColor);
+            if (defense) Surround(owner, SoftDefenseColor);
+            if (Time.time < nextSparkTime) return;
+            nextSparkTime = Time.time + 0.045f;
+            float angle = Random.Range(0f, 2f * Mathf.PI);
+            Vector3 side = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            Add(Motion.Fly, owner.position + side * Random.Range(0.25f, 0.5f) + Vector3.up * Random.Range(0f, 0.8f),
+                Vector3.up * Random.Range(1.2f, 2.2f), null, 0f, Random.Range(0.4f, 0.7f), Random.Range(0.025f, 0.05f),
+                attack && (!defense || Random.value < 0.5f) ? AttackColor : DefenseColor);
+        }
+
+        private void Surround(Transform owner, Color color)
+        {
+            color.a *= 0.8f + 0.2f * Mathf.Sin(Time.time * 7f);
+            Add(Motion.Still, Vector3.up, Vector3.zero, owner, 0f, 0f, 1.25f, color);
         }
 
         /// <summary>体が進化したときの、全身から噴き出す緑の光。体の形が変わる瞬間を隠す。</summary>

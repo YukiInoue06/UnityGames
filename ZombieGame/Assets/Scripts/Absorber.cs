@@ -4,7 +4,8 @@ namespace ZombieGame
 {
     /// <summary>
     /// 倒れた人間のそばで立ち止まると、歩み寄って吸い取り、経験値にする。だれが倒した人間でもよい。
-    /// 動く、殴る、殴られると中断する。いつ吸うかは、持ち主が決める。最大レベルになったら、もう吸い取らない。
+    /// 最大レベルなら、経験値の代わりに、体力が少し戻る。
+    /// 動く、殴る、殴られると中断する。いつ吸うかは、持ち主が決める。
     /// </summary>
     [RequireComponent(typeof(Health), typeof(ZombieLevel), typeof(GlowEffect))]
     public class Absorber : MonoBehaviour
@@ -28,6 +29,8 @@ namespace ZombieGame
         [SerializeField] private float range = 2.3f;
         [Tooltip("1人を吸い取るのにかかる時間 (秒)")]
         [SerializeField] private float duration = 1.6f;
+        [Tooltip("最大レベルのときに戻る体力。その人間からもらえるはずだった経験値の何倍か")]
+        [SerializeField] private float healRate = 1.5f;
 
         private Health health;
         private ZombieLevel level;
@@ -45,9 +48,6 @@ namespace ZombieGame
         /// <summary>これまでに吸い取った人数。</summary>
         public int Count { get; private set; }
 
-        /// <summary>最大レベルなので、もう吸い取るものがない。</summary>
-        public bool IsFull => level.IsMax;
-
         private void Awake()
         {
             health = GetComponent<Health>();
@@ -60,7 +60,7 @@ namespace ZombieGame
         {
             bool ready = Time.time >= restUntil && Time.time - health.LastHitTime >= HurtTime;
             HumanRemains previous = Target;
-            Target = canAbsorb && ready && !IsFull ? FindRemains() : null;
+            Target = canAbsorb && ready ? FindRemains() : null;
             if (Target != previous)
             {
                 IsDraining = false;
@@ -90,7 +90,7 @@ namespace ZombieGame
             if (Target.Drained < 1f || !OnlineMatch.IsReferee) return;
             HumanRemains eaten = Target;
             Finish(Count + 1);
-            level.Gain(eaten.Experience);
+            if (!level.IsMax) level.Gain(eaten.Experience);
             eaten.Vanish();
         }
 
@@ -155,12 +155,13 @@ namespace ZombieGame
             for (; glowsToEmit >= 1f; glowsToEmit--) glow.Pull(Target.RandomPoint(), chest);
         }
 
-        /// <summary>吸い取り終えて、これまでに吸い取った人数がcountになる。経験値は、別に渡す。</summary>
+        /// <summary>吸い取り終えて、これまでに吸い取った人数がcountになる。最大レベルなら、体力が戻る。経験値は、別に渡す。</summary>
         public void Finish(int count)
         {
             Count = count;
             restUntil = Time.time + RestTime;
             if (Target != null && !health.IsHidden) glow.Burst(Target.Center);
+            if (Target != null && level.IsMax) health.Heal(Mathf.RoundToInt(Target.Experience * healRate));
             Target = null;
             IsDraining = false;
         }

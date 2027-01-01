@@ -47,8 +47,8 @@ namespace ZombieGame
         [SerializeField] private float foodDistance = 8f;
         [Tooltip("傷ついているときに、体力が戻るビンに気づく距離 (m)")]
         [SerializeField] private float tonicDistance = 12f;
-        [Tooltip("経験値になる脳みそに気づく距離 (m)")]
-        [SerializeField] private float brainDistance = 5f;
+        [Tooltip("脳みそ、注射器、盾に気づく距離 (m)")]
+        [SerializeField] private float bonusDistance = 5f;
         [Tooltip("敵がこれより近くにいる間は、吸い取りにも、拾いにも行かない (m)")]
         [SerializeField] private float safeDistance = 4.5f;
         [Tooltip("吸い取っている間に、敵がこれより近づいたら、やめて戦う (m)")]
@@ -56,9 +56,10 @@ namespace ZombieGame
 
         private Absorber absorber;
         private ZombieLevel level;
+        private PowerUp power;
         private Errand<HumanRemains> food; // 吸い取りに行く
         private Errand<Item> tonic;        // ビンを拾いに行く
-        private Errand<Item> brain;        // 脳みそを拾いに行く
+        private Errand<Item> bonus;        // 脳みそ、注射器、盾を拾いに行く
         private Health target;
         private Vector3 lastSeenPosition;
         private float lastSeenTime;
@@ -82,13 +83,24 @@ namespace ZombieGame
             patience = Random.Range(0.3f, 1.3f);
             absorber = GetComponent<Absorber>();
             level = GetComponent<ZombieLevel>();
+            power = GetComponent<PowerUp>();
             food = new Errand<HumanRemains>(remains => remains.IsReady, remains => remains.Center);
             // ビンは、むだなく使えるようになるまで取っておく
             tonic = new Errand<Item>(thing => thing.Kind == ItemKind.Tonic && Self.Missing >= thing.Amount, thing => thing.Position);
-            brain = new Errand<Item>(thing => thing.Kind == ItemKind.Brain && thing.IsUseful(Self), thing => thing.Position);
+            bonus = new Errand<Item>(WantsBonus, thing => thing.Position);
+        }
+
+        // もう強くなっている間は、同じ物を取りに行かない
+        private bool WantsBonus(Item thing)
+        {
+            if (thing.Kind == ItemKind.Brain) return thing.IsUseful(Self);
+            return thing.Kind != ItemKind.Tonic && !power.IsActive(thing.Kind);
         }
 
         private float ChaseSpeed => chaseSpeed * level.SpeedRate;
+
+        // 最大レベルになったら、体力が減っているときだけ吸い取る
+        private bool IsHungry => !level.IsMax || Self.Missing > 0;
 
         protected override void OnInterrupted()
         {
@@ -165,10 +177,10 @@ namespace ZombieGame
             else MoveTo(Gas.Place, ChaseSpeed);
         }
 
-        // 倒れた人間がいれば、吸い取りに行く。いないか、敵が近いか、もう最大レベルならfalse
+        // 倒れた人間がいれば、吸い取りに行く。いないか、敵が近いか、吸い取っても役に立たないならfalse
         private bool Eat(Health seen)
         {
-            bool safe = !absorber.IsFull && IsSafe(seen);
+            bool safe = IsHungry && IsSafe(seen);
             absorber.Tick(safe);
             if (absorber.Target != null)
             {
@@ -198,20 +210,20 @@ namespace ZombieGame
 
             if (tonic.Continue(field.All, Eye, tonicDistance))
             {
-                brain.Drop();
+                bonus.Drop();
                 MoveTo(tonic.Place, ChaseSpeed);
                 return true;
             }
 
-            if (!brain.Continue(field.All, Eye, brainDistance)) return false;
-            MoveTo(brain.Place, ChaseSpeed);
+            if (!bonus.Continue(field.All, Eye, bonusDistance)) return false;
+            MoveTo(bonus.Place, ChaseSpeed);
             return true;
         }
 
         private void DropItems()
         {
             tonic.Drop();
-            brain.Drop();
+            bonus.Drop();
         }
 
         private Vector3 Eye => transform.position + Vector3.up * EyeHeight;
