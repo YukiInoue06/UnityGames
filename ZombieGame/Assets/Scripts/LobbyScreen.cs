@@ -4,13 +4,13 @@ namespace ZombieGame
 {
     /// <summary>
     /// 試合の前の画面。町に立つプレイヤーのゾンビに寄って映し、その横にロゴとメニューを出す。
-    /// ロビーでキャラクターを選ぶと、映っているゾンビがすぐに変わる。
+    /// ロビーでキャラクターを選ぶと、映っているゾンビがすぐに変わる。スキルの行を押すと、その説明のページになる。
     /// 起動して最初の1度だけはタイトルから始まり、画面に触れるとロビーになる。試合が終わると、ロビーに戻ってくる。
     /// SINGLE PLAYERを選ぶとカメラが引き、そのまま試合が始まる。MULTIPLAYERを選ぶと、オンラインで集まるページになる。
     /// </summary>
     public class LobbyScreen : MonoBehaviour
     {
-        private enum Page { Title, Lobby, Options, Online }
+        private enum Page { Title, Lobby, Skill, Options, Online }
 
         private const float FadeInTime = 0.8f;
         // ページが切り替わる時間。この間は押せないので、続けてタップしても、次のページのボタンを押してしまわない
@@ -46,6 +46,7 @@ namespace ZombieGame
         private PlayerSight sight;
         private Texture2D shade;
         private LobbyPicker character;
+        private LobbySkill skill;
         private LobbyButton start;
         private LobbyButton multiplayer;
         private LobbyButton options;
@@ -53,6 +54,7 @@ namespace ZombieGame
         private LobbySwitch language;
         private LobbyButton back;
         private LobbyMenu lobbyMenu;
+        private LobbyMenu skillMenu;
         private LobbyMenu optionsMenu;
         private OnlineLobby online;
 
@@ -87,9 +89,9 @@ namespace ZombieGame
             ComeClose(1f);
             shade = GuiShape.Create(128, Shade, 1f);
 
-            const float aspect = LobbyLayout.Width / 11f;
-            Texture2D slab = GuiShape.Create(620, 110, (x, y) => LobbyButton.SlabShape(x, y, aspect), 0.03f);
+            Texture2D slab = LobbyButton.CreateSlab();
             character = new LobbyPicker(hero.Roster, slab, () => hero.Index, SetCharacter);
+            skill = new LobbySkill(() => hero.Skill, slab, () => Show(Page.Skill));
             start = new LobbyButton(Words.SinglePlayer, StartColor, slab, Begin);
             multiplayer = new LobbyButton(Words.Multiplayer, StartColor, slab, () => online.Open());
             options = new LobbyButton(Words.Options, LobbyItem.Stone, slab, () => Show(Page.Options));
@@ -97,7 +99,9 @@ namespace ZombieGame
             language = new LobbySwitch(Words.Language, new[] { Words.English, Words.Japanese }, slab,
                 () => (int)GameOptions.Language, value => GameOptions.Language = (Language)value);
             back = new LobbyButton(Words.Back, LobbyItem.Stone, slab, () => Show(Page.Lobby));
-            lobbyMenu = new LobbyMenu(character, start, multiplayer, options);
+            // スキルは、いちばん上から上のキーを押すと選べる。はじめに選ばれているのは、いつもstart
+            lobbyMenu = new LobbyMenu(character, start, multiplayer, options, skill);
+            skillMenu = new LobbyMenu(character, back);
             optionsMenu = new LobbyMenu(null, volume, language, back);
             online = new OnlineLobby(character, slab, StartColor,
                 () => Turn(Page.Online), () => Show(Page.Lobby),
@@ -156,13 +160,18 @@ namespace ZombieGame
             if (page == Page.Lobby) lobbyMenu.Update();
             else if (page == Page.Online) online.Update();
             else if (GameInput.Cancel) Show(Page.Lobby);
-            else optionsMenu.Update();
+            else MenuOf(page).Update();
         }
 
         private void Show(Page next)
         {
             Turn(next);
-            (page == Page.Lobby ? lobbyMenu : optionsMenu).Open();
+            MenuOf(page).Open();
+        }
+
+        private LobbyMenu MenuOf(Page shown)
+        {
+            return shown == Page.Lobby ? lobbyMenu : shown == Page.Skill ? skillMenu : optionsMenu;
         }
 
         private void Turn(Page next)
@@ -234,10 +243,11 @@ namespace ZombieGame
                 return;
             }
 
-            character.ShowsStats = true;
+            character.ShowsStats = page == Page.Lobby;
             character.Place = LobbyLayout.PlaceAt(24f, 10.5f);
-            start.Place = LobbyLayout.PlaceAt(56f, 11f);
-            multiplayer.Place = LobbyLayout.PlaceAt(69.5f, 11f);
+            skill.Place = LobbyLayout.PlaceAt(49.4f, 6.6f);
+            start.Place = LobbyLayout.PlaceAt(57.8f, 10.5f);
+            multiplayer.Place = LobbyLayout.PlaceAt(70.2f, 10.5f);
             options.Place = LobbyLayout.PlaceAt(82.5f, 10f);
             volume.Place = LobbyLayout.PlaceAt(44f, 9f);
             language.Place = LobbyLayout.PlaceAt(63.5f, 9f);
@@ -299,6 +309,13 @@ namespace ZombieGame
             if (page == Page.Lobby)
             {
                 lobbyMenu.Draw(Unit, alpha);
+                return;
+            }
+
+            if (page == Page.Skill)
+            {
+                skill.DrawDetail(37.5f, Unit, alpha);
+                skillMenu.Draw(Unit, alpha);
                 return;
             }
 

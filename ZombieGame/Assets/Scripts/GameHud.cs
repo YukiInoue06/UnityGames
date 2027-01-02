@@ -7,6 +7,7 @@ namespace ZombieGame
     /// 体力と経験値のバー、残りの敵ゾンビの数、拾った物で強くなっている残り時間、小さい地図、ガスが動くまでの時間、見えない相手の音の方向、吸い取れる体の印、攻撃を受けたときの赤い画面。
     /// 最後の1体のゾンビになると勝ち、プレイヤーが倒れると負けになり、順位の表示と、ロビーに戻ることも受け持つ。
     /// オンラインの試合では、倒れた後も、決着がつくまで残りのゾンビを見て回れる。
+    /// 決着がつくまでは、いつでもメニューを開いて、ロビーに戻れる。
     /// </summary>
     public class GameHud : MonoBehaviour
     {
@@ -69,6 +70,7 @@ namespace ZombieGame
         private SoundRadar radar;
         private MiniMap miniMap;
         private StatusBars statusBars;
+        private MatchMenu menu;
         private int zombies; // 最初にいたゾンビの数。プレイヤーも含む
         private int rivalsLeft;
         private float lastFallTime = float.NegativeInfinity;
@@ -106,6 +108,7 @@ namespace ZombieGame
             radar = new SoundRadar(player.transform, viewCamera);
             miniMap = new MiniMap(player.transform, map, mapSize, gasMap);
             statusBars = new StatusBars(player, level, bars);
+            menu = new MatchMenu(GoHome);
         }
 
         private void Start()
@@ -120,13 +123,33 @@ namespace ZombieGame
         {
             CheckResult();
             statusBars.Update();
-            TouchControls.Hidden = place > 0;
+            UpdateMenu();
+            TouchControls.Hidden = place > 0 || menu.IsOpen;
             TouchControls.LeapCharge = leap.Charge;
             Skill skill = character.Skill;
             TouchControls.ShowSkill(skill.Kind, skill.Charge, skill.Count, skill.Stock);
+            if (GameInput.IsLocked) return; // メニューで押したEnterを、次に進む合図にしない
             if (spectator != null) Watch();
             else if (CanLeave && GameInput.Confirm) Leave();
         }
+
+        // メニューを開いたまま画面が切り替わっても、止めた時間と操作を、次に持ち越さない
+        private void OnDestroy()
+        {
+            menu.Close();
+            GameInput.IsLocked = false;
+        }
+
+        private void UpdateMenu()
+        {
+            if (IsOver) menu.Close();
+            if (!IsOver && menu.IsCalled) menu.Open(MenuNote, match == null);
+            else menu.Update();
+        }
+
+        // 部屋の主がいなくなると、ほかの人も試合を続けられない
+        private Phrase MenuNote => match == null ? null
+            : match.IsHost && Room.Current.Members.Count > 1 ? Words.HostEndsMatch : Words.MatchGoesOn;
 
         private void CheckResult()
         {
@@ -152,7 +175,19 @@ namespace ZombieGame
                 return;
             }
 
-            // シーンを読み込み直すと、ロビーから始まる
+            LoadLobby();
+        }
+
+        // 試合の途中で抜ける。オンラインなら、部屋からも出る
+        private void GoHome()
+        {
+            Room.Leave();
+            LoadLobby();
+        }
+
+        // シーンを読み込み直すと、ロビーから始まる
+        private static void LoadLobby()
+        {
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
@@ -167,32 +202,8 @@ namespace ZombieGame
             }
 
             spectator.Update();
-            if (CanQuit && (GameInput.Cancel || (GameInput.PointerPressed && QuitPlace.Contains(PointerPlace))))
-            {
-                Room.Leave();
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-            }
-            else if (GameInput.Confirm) spectator.Next();
+            if (GameInput.Confirm) spectator.Next();
         }
-
-        // 部屋の主がいなくなると試合が続けられないので、抜けられるのはほかの人だけにする
-        private bool CanQuit => !match.IsHost;
-
-        // 右上の地図の下に置く、部屋を出るボタン
-        private static Rect QuitPlace
-        {
-            get
-            {
-                Rect safe = Screen.safeArea;
-                float width = Unit * MiniMap.Size;
-                return new Rect(safe.xMax - Unit * MiniMap.Margin - width,
-                    Screen.height - safe.yMax + Unit * (MiniMap.Margin * 2f + MiniMap.Size), width, Unit * 8f);
-            }
-        }
-
-        // 画面の座標は下が0、GUIの座標は上が0なので、上下を入れ替える
-        private static Vector2 PointerPlace =>
-            new Vector2(GameInput.PointerPosition.x, Screen.height - GameInput.PointerPosition.y);
 
         private int CountRivals()
         {
@@ -219,6 +230,7 @@ namespace ZombieGame
             if (spectator != null)
             {
                 DrawWatching();
+                menu.Draw();
                 return;
             }
 
@@ -236,6 +248,7 @@ namespace ZombieGame
             if (!TouchControls.Visible) DrawKeyGuide();
             float sinceHit = Time.time - player.LastHitTime;
             if (sinceHit < HitFlashTime) DrawScreen(new Color(0.8f, 0f, 0f, 0.4f * (1f - sinceHit / HitFlashTime)));
+            menu.Draw();
         }
 
         private void DrawStatus()
@@ -287,15 +300,7 @@ namespace ZombieGame
             DrawLine(Words.Watching.With(spectator.Name), bottom, 5f, Color.white);
             DrawLine(TouchControls.Visible ? Words.TapToWatch : Words.ClickToWatch,
                 bottom + Vector2.up * (Unit * 5.5f), 3.2f, new Color(1f, 1f, 1f, 0.75f));
-            if (!CanQuit)
-            {
-                DrawLine(Words.KeepPageOpen,
-                    bottom + Vector2.up * (Unit * 10f), 3.2f, LevelColor);
-                return;
-            }
-
-            Draw(QuitPlace, new Color(0f, 0f, 0f, 0.6f));
-            GuiText.Draw(Words.Leave, QuitPlace, TextAnchor.MiddleCenter, Unit * 4f, Color.white);
+            if (match.IsHost) DrawLine(Words.KeepPageOpen, bottom + Vector2.up * (Unit * 10f), 3.2f, LevelColor);
         }
 
         // ゾンビのアイコンと、残りの数。placeは左の端のまん中
@@ -410,11 +415,7 @@ namespace ZombieGame
             float time = Time.time - startTime;
             if (time >= GoalTime || level.LastLevelUpTime > startTime) return;
             float alpha = Mathf.Min(1f, GoalTime - time);
-            DrawLine(Words.Goal, LevelUpCenter, 6f, new Color(RivalColor.r, RivalColor.g, RivalColor.b, alpha));
-            DrawLine(Words.GoalDetail, LevelUpCenter + Vector2.up * (Unit * 6.5f), 3.6f,
-                new Color(1f, 1f, 1f, alpha));
-            DrawLine(Words.GoalHint, LevelUpCenter + Vector2.up * (Unit * 11.5f), 2.8f,
-                new Color(1f, 1f, 1f, 0.8f * alpha));
+            DrawLine(Words.Goal, LevelUpCenter, 3.6f, new Color(1f, 1f, 1f, alpha));
         }
 
         // キーボードとマウスで遊ぶときの操作を、画面の下に小さく書いておく

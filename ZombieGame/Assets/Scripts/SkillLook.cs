@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ZombieGame
 {
-    /// <summary>スキルの、画面での名前と絵。</summary>
+    /// <summary>スキルの、画面での名前、説明、絵。</summary>
     public static class SkillLook
     {
         /// <summary>画面のボタンに書く、短い名前。</summary>
@@ -31,8 +31,45 @@ namespace ZombieGame
             };
         }
 
-        /// <summary>ボタンの中に描く絵の形。GuiShape.Createに渡す。</summary>
-        public static float ShapeOf(SkillKind kind, float x, float y)
+        /// <summary>ロビーに出す説明。数字は、そのスキルの本当の値を入れる。行は改行で分ける。</summary>
+        public static string DetailOf(Skill skill)
+        {
+            return skill switch
+            {
+                AxeRampage axe => Words.AxeDetail.With(axe.Duration, Mathf.RoundToInt(axe.Protection * 100f)),
+                PistolAttack pistol => Words.PistolDetail.With(pistol.Stock),
+                CardThrow thrower => Words.CardsDetail.With(thrower.Cards),
+                ScreamAttack scream => Words.ScreamDetail.With(scream.Reach, scream.StunTime),
+                _ => Words.SpitDetail
+            };
+        }
+
+        /// <summary>当たったときに減る体力。何度も当たるスキルでは、1回分だと分かるように書く。</summary>
+        public static string DamageOf(Skill skill)
+        {
+            return skill.Kind switch
+            {
+                SkillKind.Axe => Words.PerSwing.With(skill.Damage),
+                SkillKind.Pistol => Words.PerShot.With(skill.Damage),
+                SkillKind.Cards => Words.PerCard.With(skill.Damage),
+                _ => skill.Damage.ToString()
+            };
+        }
+
+        /// <summary>全部のスキルの絵を、SkillKindの順に作る。</summary>
+        public static Texture2D[] CreateIcons()
+        {
+            Texture2D[] icons = new Texture2D[System.Enum.GetValues(typeof(SkillKind)).Length];
+            for (int i = 0; i < icons.Length; i++)
+            {
+                SkillKind kind = (SkillKind)i;
+                icons[i] = GuiShape.Create(128, (x, y) => ShapeOf(kind, x, y));
+            }
+
+            return icons;
+        }
+
+        private static float ShapeOf(SkillKind kind, float x, float y)
         {
             Vector2 point = new Vector2(x, y);
             return kind switch

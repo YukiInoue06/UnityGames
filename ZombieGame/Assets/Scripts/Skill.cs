@@ -46,6 +46,15 @@ namespace ZombieGame
 
         public float Range => range;
 
+        /// <summary>攻撃が届く距離 (m)。</summary>
+        public virtual float Reach => range;
+
+        /// <summary>1回当たったときに減る体力。</summary>
+        public int Damage => Mathf.Max(Mathf.RoundToInt(attack.Damage * power), 1);
+
+        /// <summary>1回分がたまるまでの時間 (秒)。</summary>
+        public float Cooldown => cooldown;
+
         public float Closest => closest;
 
         public float NoiseRange => noiseRange;
@@ -166,7 +175,7 @@ namespace ZombieGame
         protected void Hit(Health victim)
         {
             HitTime = Time.time;
-            victim.TakeDamage(Mathf.Max(Mathf.RoundToInt(attack.Damage * power), 1), Self);
+            victim.TakeDamage(Damage, Self);
         }
     }
 }

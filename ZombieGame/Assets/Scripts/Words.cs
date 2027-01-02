@@ -27,6 +27,33 @@ namespace ZombieGame
         public static readonly Phrase Speed = new Phrase("SPEED", "速さ");
         public static readonly Phrase Skill = new Phrase("SKILL", "スキル");
 
+        // スキルの説明のページ
+        public static readonly Phrase Damage = new Phrase("DAMAGE", "威力");
+        public static readonly Phrase PerSwing = new Phrase("{0} PER SWING", "1振り {0}");
+        public static readonly Phrase PerShot = new Phrase("{0} PER SHOT", "1発 {0}");
+        public static readonly Phrase PerCard = new Phrase("{0} PER CARD", "1枚 {0}");
+        public static readonly Phrase Range = new Phrase("RANGE", "届く距離");
+        public static readonly Phrase Meters = new Phrase("{0} m", "{0} m");
+        public static readonly Phrase Cooldown = new Phrase("COOLDOWN", "クールタイム");
+        public static readonly Phrase Seconds = new Phrase("{0} s", "{0} 秒");
+        public static readonly Phrase SpitDetail = new Phrase(
+            "Spit a green blob at a distant\ntarget. It drops a little as it flies,\nand hurts the first one it touches.",
+            "離れた相手に、緑の弾を吐く。\n弾は少し落ちながら飛び、\n最初に触れた相手に当たる。");
+        // {0}は暴れる時間、{1}は減らせるダメージの割合
+        public static readonly Phrase AxeDetail = new Phrase(
+            "Swing an axe wildly for {0} s, hitting\neveryone in front of you. Meanwhile\nyou run a little faster and take\n{1}% less damage.",
+            "{0}秒間、斧を振り回して暴れる。\n前にいる全員に、まとめて当たる。\nその間は少し速く走れて、\n受けるダメージが{1}%減る。");
+        public static readonly Phrase PistolDetail = new Phrase(
+            "Shoot a distant target. You can\nfire {0} shots in a row, and they\ncome back one at a time. Bullets\ndo not go through walls.",
+            "離れた相手を、拳銃で撃つ。\n{0}発まで続けて撃てて、\n時間がたつと1発ずつ戻る。\n壁の向こうには当たらない。");
+        public static readonly Phrase CardsDetail = new Phrase(
+            "Throw {0} business cards in a fan.\nThe closer the target, the more\nof them hit.",
+            "名刺{0}枚を、扇の形に投げる。\n近くの相手ほど、何枚も当たる。");
+        // {0}は届く距離、{1}は動けなくなる時間
+        public static readonly Phrase ScreamDetail = new Phrase(
+            "Hurt everyone within {0} m with a\nshriek, and stun them for {1} s.\nWalls block it.",
+            "まわり{0} mの全員を悲鳴で傷つけ、\n{1}秒間動けなくする。\n壁の向こうには届かない。");
+
         // ---- オンラインの部屋 ----
 
         public static readonly Phrase UpToFour = new Phrase("UP TO 4 PLAYERS", "最大4人で遊べます");
@@ -81,9 +108,15 @@ namespace ZombieGame
 
         // ---- 試合中 ----
 
-        public static readonly Phrase Goal = new Phrase("ZOMBIE BATTLE ROYALE", "ゾンビバトルロワイヤル");
-        public static readonly Phrase GoalDetail = new Phrase("BE THE LAST ZOMBIE STANDING", "最後の1体になるまで生き残れ");
-        public static readonly Phrase GoalHint = new Phrase("FOLLOW THE SOUND WAVES TO FIND OTHERS", "音の波をたどって敵を探せ");
+        public static readonly Phrase Goal = new Phrase("BE THE LAST ZOMBIE STANDING", "最後の1体になるまで生き残れ");
+
+        // メニュー
+        public static readonly Phrase Menu = new Phrase("MENU", "メニュー");
+        public static readonly Phrase Resume = new Phrase("RESUME", "続ける");
+        public static readonly Phrase ReturnHome = new Phrase("RETURN TO LOBBY", "ホームに戻る");
+        public static readonly Phrase MatchGoesOn = new Phrase("THE MATCH GOES ON MEANWHILE", "開いている間も、試合は続きます");
+        public static readonly Phrase HostEndsMatch = new Phrase(
+            "IF YOU LEAVE, IT ENDS FOR EVERYONE", "あなたが抜けると、全員の試合が終わります");
 
         public static readonly Phrase GasMovesIn = new Phrase("GAS MOVES IN", "ガスが動くまで");
         public static readonly Phrase GasIsClosing = new Phrase("GAS IS CLOSING IN", "ガスが接近中");
@@ -117,14 +150,13 @@ namespace ZombieGame
         public static readonly Phrase KeepPageOpen = new Phrase(
             "Keep this page open. Your device runs the match for everyone.",
             "この端末が全員の試合を動かしています。ページを閉じないでください");
-        public static readonly Phrase Leave = new Phrase("LEAVE", "退出");
 
         public static readonly Phrase YouWin = new Phrase("YOU WIN", "勝利");
         public static readonly Phrase GameOver = new Phrase("GAME OVER", "ゲームオーバー");
         // {0}は順位、{1}はゾンビの数
         public static readonly Phrase Place = new Phrase("#{0} OF {1} ZOMBIES", "{1}体中 {0}位");
         public static readonly Phrase Winner = new Phrase("WINNER: {0}", "優勝: {0}");
-        public static readonly Phrase ToLobby = new Phrase("Tap or press Enter to return to the lobby", "タップかEnterキーで、ロビーに戻る");
+        public static readonly Phrase ToLobby = new Phrase("Tap or press Enter to return to the lobby", "タップかEnterキーで、ホームに戻る");
         public static readonly Phrase ToRoom = new Phrase("Tap or press Enter to return to the room", "タップかEnterキーで、部屋に戻る");
         public static readonly Phrase ToWatch = new Phrase("Tap or press Enter to watch the others", "タップかEnterキーで、残りのゾンビを見る");
 

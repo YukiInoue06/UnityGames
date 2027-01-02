@@ -105,9 +105,10 @@ namespace ZombieGame
 
         private void Update()
         {
-            float wanted = Time.time < absorbUntil ? table[(int)SoundKind.Absorb].volume * absorbLoudness : 0f;
+            bool stopped = Time.timeScale == 0f; // 試合中のメニューで、時間が止まっている
+            float wanted = !stopped && Time.time < absorbUntil ? table[(int)SoundKind.Absorb].volume * absorbLoudness : 0f;
             if (wanted > 0f && !absorb.isPlaying) absorb.Play();
-            absorb.volume = Mathf.MoveTowards(absorb.volume, wanted * GameOptions.Loudness, Time.deltaTime / AbsorbFade);
+            absorb.volume = Mathf.MoveTowards(absorb.volume, wanted * GameOptions.Loudness, Time.unscaledDeltaTime / AbsorbFade);
             if (absorb.volume <= 0f && absorb.isPlaying) absorb.Stop();
             absorbLoudness = 0f; // 次のコマまでに吸っている者の中で、いちばん大きく聞こえるものを使う
         }

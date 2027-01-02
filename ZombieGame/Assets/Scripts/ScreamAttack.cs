@@ -20,6 +20,11 @@ namespace ZombieGame
 
         public override SkillKind Kind => SkillKind.Scream;
 
+        public override float Reach => radius;
+
+        /// <summary>動けなくなる時間 (秒)。</summary>
+        public float StunTime => stunTime;
+
         public override void LearnFrom(Skill other)
         {
             base.LearnFrom(other);

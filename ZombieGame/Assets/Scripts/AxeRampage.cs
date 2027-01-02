@@ -36,6 +36,14 @@ namespace ZombieGame
 
         public override SkillKind Kind => SkillKind.Axe;
 
+        public override float Reach => reach;
+
+        /// <summary>暴れ続ける時間 (秒)。</summary>
+        public float Duration => duration;
+
+        /// <summary>暴れている間に、減らせるダメージの割合 (0〜1)。</summary>
+        public float Protection => 1f - damageRate;
+
         public override float RunRate => runRate;
 
         public override float DamageRate => IsActive ? damageRate : 1f;

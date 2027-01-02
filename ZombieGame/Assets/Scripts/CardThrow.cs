@@ -27,6 +27,9 @@ namespace ZombieGame
 
         public override SkillKind Kind => SkillKind.Cards;
 
+        /// <summary>1回に投げる枚数。</summary>
+        public int Cards => cards;
+
         public override void LearnFrom(Skill other)
         {
             base.LearnFrom(other);

@@ -44,8 +44,15 @@ namespace ZombieGame
             else GuiText.Draw(Reason(), rect, TextAnchor.MiddleCenter, Place.height * 0.39f, Fade(Bone, alpha * 0.8f));
         }
 
-        /// <summary>ボタンの板の形。縁が、ロゴの文字のように少し欠けている。xは-aspect〜aspect。</summary>
-        public static float SlabShape(float x, float y, float aspect)
+        /// <summary>ボタンの板の絵を作る。</summary>
+        public static Texture2D CreateSlab()
+        {
+            const float aspect = LobbyLayout.Width / 11f;
+            return GuiShape.Create(620, 110, (x, y) => SlabShape(x, y, aspect), 0.03f);
+        }
+
+        // 縁が、ロゴの文字のように少し欠けている。xは-aspect〜aspect
+        private static float SlabShape(float x, float y, float aspect)
         {
             float edge = Mathf.Min(aspect - Mathf.Abs(x), 1f - Mathf.Abs(y));
             float rough = Mathf.PerlinNoise(x * 2.3f + 31.7f, y * 2.3f + 12.3f) * 0.1f;

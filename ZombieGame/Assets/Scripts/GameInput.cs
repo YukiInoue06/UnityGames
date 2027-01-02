@@ -9,11 +9,15 @@ namespace ZombieGame
     /// </summary>
     public static class GameInput
     {
+        /// <summary>trueの間は、ゾンビとカメラの操作を受け付けない。試合中にメニューを開いているときに使う。</summary>
+        public static bool IsLocked { get; set; }
+
         /// <summary>WASD / 矢印キー / 左スティック。xが画面の右、yが画面の上。斜めでも長さは1を超えない。</summary>
         public static Vector2 Move
         {
             get
             {
+                if (IsLocked) return Vector2.zero;
                 if (TouchControls.Move != Vector2.zero) return TouchControls.Move;
 
                 Keyboard keyboard = Keyboard.current;
@@ -30,23 +34,26 @@ namespace ZombieGame
 
         /// <summary>Shiftを押している間、または左スティックを端まで倒している間は走る。</summary>
         public static bool Run =>
-            TouchControls.Run || (Keyboard.current != null && Keyboard.current.shiftKey.isPressed);
+            !IsLocked && (TouchControls.Run || (Keyboard.current != null && Keyboard.current.shiftKey.isPressed));
 
         /// <summary>左クリックかSpaceを押している間、または画面の右半分に触れている間は攻撃する。</summary>
         public static bool Attack =>
-            TouchControls.Attack
-            || (!TouchControls.RecentlyTouched && Mouse.current != null && Mouse.current.leftButton.isPressed)
-            || (Keyboard.current != null && Keyboard.current.spaceKey.isPressed);
+            !IsLocked
+            && (TouchControls.Attack
+                || (!TouchControls.RecentlyTouched && Mouse.current != null && Mouse.current.leftButton.isPressed
+                    && !MatchMenu.IsOnButton(Mouse.current.position.ReadValue()))
+                || (Keyboard.current != null && Keyboard.current.spaceKey.isPressed));
 
         /// <summary>E か右クリックを押している間、または飛びつきのボタンに触れている間は飛びつく。</summary>
         public static bool Leap =>
-            TouchControls.Leap
-            || (!TouchControls.RecentlyTouched && Mouse.current != null && Mouse.current.rightButton.isPressed)
-            || (Keyboard.current != null && Keyboard.current.eKey.isPressed);
+            !IsLocked
+            && (TouchControls.Leap
+                || (!TouchControls.RecentlyTouched && Mouse.current != null && Mouse.current.rightButton.isPressed)
+                || (Keyboard.current != null && Keyboard.current.eKey.isPressed));
 
         /// <summary>Q を押している間、またはスキルのボタンに触れている間は、キャラクターのスキルを使う。</summary>
         public static bool Skill =>
-            TouchControls.Skill || (Keyboard.current != null && Keyboard.current.qKey.isPressed);
+            !IsLocked && (TouchControls.Skill || (Keyboard.current != null && Keyboard.current.qKey.isPressed));
 
         /// <summary>決定。タップ、左クリック、Enter、Spaceのどれかを押した瞬間だけtrue。</summary>
         public static bool Confirm =>
@@ -58,6 +65,10 @@ namespace ZombieGame
         public static bool Submit =>
             Keyboard.current != null
             && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame);
+
+        /// <summary>EnterかSpaceを押している間はtrue。</summary>
+        public static bool SubmitHeld =>
+            Keyboard.current != null && (Keyboard.current.enterKey.isPressed || Keyboard.current.spaceKey.isPressed);
 
         /// <summary>メニューで1つ前に戻る。Escを押した瞬間だけtrue。</summary>
         public static bool Cancel => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
@@ -131,6 +142,7 @@ namespace ZombieGame
         {
             get
             {
+                if (IsLocked) return 0f;
                 if (TouchControls.Zoom != 0f) return TouchControls.Zoom;
                 return Mouse.current != null ? Mathf.Clamp(Mouse.current.scroll.ReadValue().y, -1f, 1f) : 0f;
             }

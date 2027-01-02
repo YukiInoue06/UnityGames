@@ -129,13 +129,7 @@ namespace ZombieGame
             disc = GuiShape.Create(128, GuiShape.Disc);
             claw = GuiShape.Create(128, ClawShape);
             pounce = GuiShape.Create(128, PounceShape);
-            skillIcons = new Texture2D[System.Enum.GetValues(typeof(SkillKind)).Length];
-            for (int i = 0; i < skillIcons.Length; i++)
-            {
-                SkillKind kind = (SkillKind)i;
-                skillIcons[i] = GuiShape.Create(128, (x, y) => SkillLook.ShapeOf(kind, x, y));
-            }
-
+            skillIcons = SkillLook.CreateIcons();
             useGUILayout = false; // 描くだけなので、配置の計算は省く
         }
 
@@ -223,6 +217,7 @@ namespace ZombieGame
 
             lastTouchTime = Time.unscaledTime; // 1コマの中で離れた、ごく短いタップも覚えておく
 
+            if (MatchMenu.IsOnButton(position)) return; // 押されたことは、GameHudが見る
             if (IsOnButton(position, ZoomInCenter, ZoomRadius * 1.6f)) Zoom = 1f;
             else if (IsOnButton(position, ZoomOutCenter, ZoomRadius * 1.6f)) Zoom = -1f;
             else if (IsOnButton(position, LeapCenter, LeapRadius * 1.6f))

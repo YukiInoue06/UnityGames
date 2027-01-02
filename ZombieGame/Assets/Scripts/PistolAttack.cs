@@ -20,6 +20,8 @@ namespace ZombieGame
 
         public override SkillKind Kind => SkillKind.Pistol;
 
+        public override float Reach => reach;
+
         public override void LearnFrom(Skill other)
         {
             base.LearnFrom(other);

@@ -5,7 +5,7 @@ namespace ZombieGame
 {
     /// <summary>
     /// ロビーの、キャラクターを選ぶもの。左半分を押すと前の1人に、右半分を押すと次の1人に変わる。
-    /// 名前の下に、ほかのキャラクターと比べた強さを棒で出し、その下にスキルの名前を書く。
+    /// 名前の下に、ほかのキャラクターと比べた強さを棒で出す。
     /// </summary>
     public class LobbyPicker : LobbyItem
     {
@@ -41,7 +41,7 @@ namespace ZombieGame
             };
         }
 
-        /// <summary>名前の下に、強さの棒とスキルの名前を出す。</summary>
+        /// <summary>名前の下に、強さの棒を出す。</summary>
         public bool ShowsStats { get; set; } = true;
 
         public string NameOf(int index)
@@ -81,10 +81,6 @@ namespace ZombieGame
 
             if (!ShowsStats) return;
             for (int i = 0; i < stats.Length; i++) stats[i].Draw(LineAt(i, unit), unit, roster[index], alpha);
-            Rect skill = LineAt(stats.Length, unit);
-            GuiText.Draw(Words.Skill, skill, TextAnchor.MiddleLeft, unit * 3.2f, Fade(Bone, alpha));
-            skill.xMin += unit * 22f; // 棒の左の端にそろえる
-            GuiText.Draw(SkillLook.NameOf(roster[index].Skill), skill, TextAnchor.MiddleLeft, unit * 3.2f, Fade(Bone, alpha));
         }
 
         // 名前の下の、index行目

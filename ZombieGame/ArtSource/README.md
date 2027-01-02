@@ -77,8 +77,9 @@ Blenderは `bpy` としてPythonに入るので、別にインストールしな
 | 一般人A | `Spit` 緑の弾 | 離れた1人に当たる |
 | 一般人B | `Scream` 悲鳴 | まわりの全員が傷つき、1秒あまり動けなくなる。壁の裏には届かない |
 
+- ロビーでスキルの行を押すと出る説明は、`Assets/Scripts/Words.cs` の `SpitDetail` など。威力、届く距離、待ち時間、秒数は、スキルの部品の値をそのまま出すので、文は直さなくてよい。
 - だれがどれを使うかは `unity.py` の `CHARACTERS` の最後の列、威力や待ち時間は `skillset` にある。`p(a, b)` は、aがプレイヤー、bがほかのゾンビの数値。1発の威力は同じにして、ほかのゾンビだけ、よける時間ができるように、放つまで (`windup`) を長くしてある。
-- どのスキルの動きも、`Assets/Scripts` の `Skill.cs` を受け継いで作る。種類を増やすときは、`SkillKind`、`SkillLook.cs` (名前とボタンの絵)、`clips.py` と `anims.py` の動き、`BodySounds.cs` の音、`unity.py` の `SKILLS` と `skillset` に足す。
+- どのスキルの動きも、`Assets/Scripts` の `Skill.cs` を受け継いで作る。種類を増やすときは、`SkillKind`、`SkillLook.cs` (名前、説明、ボタンの絵)、`clips.py` と `anims.py` の動き、`BodySounds.cs` の音、`unity.py` の `SKILLS` と `skillset` に足す。
 - 手に持つ道具は、使っている間だけ手に出て、終わると体に掛けてある所へ戻る。掛ける場所は `unity.py` の `BACK` と `HOLSTER`。
 - 気絶すると、その前に始めた攻撃やスキルは途切れる。続けて何度も気絶しないように、覚めてから3秒は効かない (`Health.cs`)。
 
